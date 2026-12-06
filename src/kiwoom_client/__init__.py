@@ -82,7 +82,7 @@ from kiwoom_client.tick_size import (
     ticks_between,
     ticks_in,
 )
-from kiwoom_client.websocket import KiwoomWebSocket, KiwoomWebSocketError
+from kiwoom_client.websocket import KiwoomWebSocket, KiwoomWebSocketError, Market
 
 try:
     # Single source of truth is pyproject.toml — never hardcode it here.
@@ -396,19 +396,26 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         """
         self.close()
 
-    def create_websocket(self) -> KiwoomWebSocket:
+    def create_websocket(self, market: Market = "domestic") -> KiwoomWebSocket:
         """Create a WebSocket client for real-time data.
+
+        Args:
+            market: ``"domestic"`` (default, ``/api/dostk/websocket``) or
+                ``"us"`` — the US-stock socket ``/api/us/websocket`` with types
+                FE·FT·F4·F5 and :func:`kiwoom_client.websocket.us_item` items
+                (실서버 미검증, not yet verified live).
 
         Returns:
             KiwoomWebSocket instance configured with current auth.
         """
         if self._demo_backend is not None:
-            return self._demo_backend.websocket()
+            return self._demo_backend.websocket(market=market)
         auth = self._auth
         return KiwoomWebSocket(
             auth.get_valid_token(), self._is_mock,
             # Reconnects call this, so a socket outliving its token logs in again.
             token_provider=lambda: asyncio.to_thread(auth.get_valid_token),
+            market=market,
         )
 
     # --- 연속조회 (cont-yn/next-key, every page) ---
@@ -776,18 +783,23 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         """
         await self.close()
 
-    async def create_websocket(self) -> KiwoomWebSocket:
+    async def create_websocket(self, market: Market = "domestic") -> KiwoomWebSocket:
         """Create a WebSocket client for real-time data.
+
+        Args:
+            market: ``"domestic"`` (default) or ``"us"`` — see
+                :meth:`KiwoomAPI.create_websocket`.
 
         Returns:
             KiwoomWebSocket instance configured with current auth.
         """
         if self._demo_backend is not None:
-            return self._demo_backend.websocket()
+            return self._demo_backend.websocket(market=market)
         return KiwoomWebSocket(
             await self._auth.get_valid_token(), self._is_mock,
             # Reconnects call this, so a socket outliving its token logs in again.
             token_provider=self._auth.get_valid_token,
+            market=market,
         )
 
     # --- 연속조회 — see KiwoomAPI ---

@@ -152,6 +152,34 @@ await ws.send(api.condition_search.condition_search_realtime(seq="1"))
 > names (`item`/`values`) are still unconfirmed, since the market was closed during testing.
 > Run `python tests/integration_ws_smoke.py --prod` to check for yourself.
 
+### US-stock real-time (not yet verified live)
+
+US stocks use their own socket, `/api/us/websocket` (same hosts, port 10000). Open it with `create_websocket(market="us")`; registration items are `{"jmcode", "stex_tp"}` maps instead of codes (`us_item("NVDA", "ND")` — ND NASDAQ, NY NYSE, NA AMEX). LOGIN, PING, re-subscribing after a reconnect and `named=True` work as on the domestic socket.
+
+| Type | Name |
+|---|---|
+| `FE` | US trade price (미국주식 실시간 체결가) |
+| `FT` | US 10-level order book (미국주식 10호가) |
+| `F4` | US order confirmation — notices about your own orders, receive-only |
+| `F5` | US fill — notices about your own fills, receive-only |
+
+```python
+from kiwoom_client.websocket import us_item
+
+ws = await api.create_websocket(market="us")  # no await with the sync KiwoomAPI
+await ws.connect()
+ws.on("FE", lambda d: print(d["item"], d["values"]["현재가"]), named=True)
+await ws.subscribe(["FE", "FT"], us_item("NVDA", "ND"))
+
+# US condition search: trnm GCNSRLST / GCNSRREQ / GCNSRCLR
+ws.on_trnm("GCNSRLST", lambda d: print(d["data"]))
+await ws.send(api.us.condition_search.condition_list())
+await ws.send(api.us.condition_search.condition_search_realtime(seq="0"))
+await ws.listen()
+```
+
+> **Not yet verified live (실서버 미검증)**: the URL, REG payload and `trnm` names come from the US-stock examples and spec in Kiwoom's official repository and have not been checked against the live server. The MCP server does not expose US real-time. Under `KiwoomAPI.demo()`, `create_websocket(market="us")` pushes FE/FT with **made-up dollar prices** (F4/F5 never arrive in the demo).
+
 ### Pagination (`request_all`)
 
 Endpoints with large result sets return paginated data (`cont-yn="Y"`). `request_all()` fetches every page:
@@ -294,6 +322,8 @@ flowchart LR
 | Themes | `api.theme` | 2 |
 | Short Selling | `api.short_selling` | 1 |
 | Real-time WebSocket | `api.create_websocket()` | 19 types |
+| US real-time WebSocket (not yet verified live) | `api.create_websocket(market="us")` | 4 types |
+| US Condition Search (not yet verified live) | `api.us.condition_search` | 4 |
 
 Every method with its api_id and Korean/English TR name: [the endpoint list](https://younghwan91.github.io/kiwoom-client/en/endpoints/) (generated from the code). API IDs (`ka10001` etc.) match the TR codes in Kiwoom's official guide.
 

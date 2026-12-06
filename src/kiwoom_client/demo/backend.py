@@ -47,6 +47,7 @@ from kiwoom_client.demo.paper import (
     sell_tax,
 )
 from kiwoom_client.tick_size import tick_size
+from kiwoom_client.websocket import Market as SocketMarket
 
 #: Key and text of the marker every demo response carries.
 DEMO_KEY = "_demo"
@@ -203,11 +204,15 @@ class DemoBackend:
         """An httpx transport answering from this backend (sync and async clients)."""
         return httpx.MockTransport(self.handle)
 
-    def websocket(self) -> Any:
-        """A :class:`~kiwoom_client.demo.websocket.DemoWebSocket` on this backend."""
+    def websocket(self, market: SocketMarket = "domestic") -> Any:
+        """A :class:`~kiwoom_client.demo.websocket.DemoWebSocket` on this backend.
+
+        Args:
+            market: ``"domestic"`` or ``"us"`` (synthetic US tickers, FE/FT).
+        """
         from kiwoom_client.demo.websocket import DemoWebSocket
 
-        return DemoWebSocket(self)
+        return DemoWebSocket(self, market=market)
 
     def attach(self, api: Any) -> Any:
         """Point a ``KiwoomAPI``/``AsyncKiwoomAPI`` at this backend and return it.
