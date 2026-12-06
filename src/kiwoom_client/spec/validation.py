@@ -139,7 +139,7 @@ def resolve_mode(validate_params: bool | str) -> ValidateMode | None:
 
 
 class ValidatingClient(Generic[ResponseT]):
-    """엔드포인트 모듈과 실제 클라이언트 사이에서 ``request()``·``request_all()`` 바디만 검사하고 그대로 넘긴다.
+    """모듈과 실제 클라이언트 사이에서 ``request()``·``request_all()`` 바디만 검사하고 넘긴다.
 
     응답·재시도·토큰 처리는 감싼 클라이언트가 전부 한다. 검사를 통과하거나 경고만 낸 요청은
     검증이 없을 때와 똑같이 나간다.
@@ -199,7 +199,7 @@ class ValidatingClient(Generic[ResponseT]):
         """바디를 검사한 뒤 감싼 클라이언트의 ``request_all()`` 로 그대로 넘긴다.
 
         ``request_all`` 은 모든 쪽에 같은 바디를 보내므로 한 번 검사하면 모든 쪽에 걸린다.
-        (예전엔 ``__getattr__`` 이 감싼 클라이언트의 ``request_all`` 을 바로 내줘 검사를 건너뛰었다.)
+        (예전엔 ``__getattr__`` 이 ``request_all`` 을 그대로 내줘 검사를 건너뛰었다.)
 
         Args:
             resource_url: 엔드포인트 경로.
