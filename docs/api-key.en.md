@@ -118,6 +118,40 @@ print(info["stk_nm"])
 
 The library gets the access token on the first call and renews it before it expires (after 24 hours).
 
+### Several accounts: profiles
+
+You can keep mock and live keys, or several accounts, side by side and pick one by name. Give each account its own `.env` file (or store it with `kiwoomcli setup` in the keychain) and register it as a profile. Mock or live must be stated.
+
+```bash
+kiwoom profiles add paper --env-file ~/kiwoom/paper.env --mock
+kiwoom profiles add main --keychain 실전계좌 --live      # pip install "kiwoom-client[keychain]"
+kiwoom profiles list                                     # name, mock/live, where the keys are; never a key
+kiwoom --profile paper quote 005930
+```
+
+```python
+from kiwoom_client import KiwoomAPI
+
+api = KiwoomAPI.from_profile("paper", is_mock=True)  # is_mock is a check: a mismatch raises
+```
+
+The profiles file is `~/.kiwoom-client/profiles.json` (or `KIWOOM_PROFILES_FILE`) and looks like this:
+
+```json
+{
+  "version": 1,
+  "profiles": {
+    "paper": {"is_mock": true, "env_file": "/home/me/kiwoom/paper.env"},
+    "main": {"is_mock": false, "keychain": "실전계좌"}
+  }
+}
+```
+
+- Keys never go in this file; a field that looks like one (`app_key`, `secret` ...) is refused. The file is written `0600` (a current-user-only ACL on Windows), and a file other users can write is refused.
+- Only the profile's own `.env` is read; a `KIWOOM_APP_KEY` exported in the shell is not mixed in. A `KIWOOM_IS_MOCK` in that `.env`, or the kiwoomcli alias's server, that disagrees with the profile is an error.
+- There is no default profile. Without `--profile` or `from_profile()` the environment is used exactly as before.
+- For the MCP server start `kiwoom-client-mcp --profile NAME`. The active profile shows in order previews and the audit log, and confirm tokens are bound to it ([MCP server — several accounts](mcp.en.md#several-accounts-profiles)).
+
 ## Common errors
 
 | Error code | Meaning | What to do |

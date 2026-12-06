@@ -751,7 +751,9 @@ async def build_preview(
             or ``None``.
 
     Returns:
-        The preview dict plus ``errors``, ``checks`` (when facts were found)
+        The preview dict plus ``errors``, ``checks`` (when facts were found),
+        ``profile`` (``{"name", "server"}``, when the server runs under
+        ``--profile``; the summary then starts with ``[프로필 NAME · 모의/실전]``)
         and, when issued, ``confirm_token``/``confirm_expires_in``.
 
     Raises:
@@ -764,6 +766,14 @@ async def build_preview(
         instrument=instrument_of(api, resolved),
     )
     result["errors"] = []
+    profile = gate.profile if gate is not None else None
+    if profile is not None:
+        # Which account this order is for, in the output the user confirms.
+        result["profile"] = {"name": profile.name, "server": profile.server}
+        result["summary"] = (
+            f"[프로필 {profile.name} · {'모의투자' if profile.is_mock else '실전투자'}] "
+            + result["summary"]
+        )
     if api is not None:
         checks = await market_checks(api, result)
         result["errors"] = checks.errors

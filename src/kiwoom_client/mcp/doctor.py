@@ -18,6 +18,7 @@ import platform
 import sys
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from kiwoom_client import __version__
@@ -101,6 +102,7 @@ class Overrides:
         max_rows: Row limit from ``--max-rows``.
         demo: ``--demo`` given.
         spec_only: ``--spec-only`` given.
+        profile: ``--profile`` name.
     """
 
     mock: bool = False
@@ -110,6 +112,7 @@ class Overrides:
     max_rows: int | None = None
     demo: bool = False
     spec_only: bool = False
+    profile: str | None = None
 
 
 def _mcp_version() -> str | None:
@@ -308,18 +311,32 @@ def diagnose(
     except ValueError as exc:
         report.add(ERROR, str(exc))
         spec_only = False
-    if spec_only:
+    if flags.profile is not None:
+        if spec_only:
+            report.add(ERROR, "--profile 은 명세 전용 모드와 함께 쓸 수 없습니다")
+            return report
+        profile = _check_profile(report, env, flags)
+        if profile is None:
+            return report
+    elif spec_only:
         return _diagnose_spec_only(report, env, mcp_ok=mcp_ok)
+    else:
+        profile = None
 
-    keys_present = all(env.get(name, "").strip() for name in (ENV_APP_KEY, ENV_APP_SECRET))
+    keys_present = profile is not None or all(
+        env.get(name, "").strip() for name in (ENV_APP_KEY, ENV_APP_SECRET)
+    )
     try:
         demo = flags.demo or demo_from_env(env, have_keys=keys_present)
     except ValueError as exc:
         report.add(ERROR, str(exc))
         demo = False
+    if demo and profile is not None:
+        report.add(ERROR, "--profile 은 데모 모드와 함께 쓸 수 없습니다")
+        return report
     for name in ENV_VARS:
         present = bool(env.get(name, "").strip())
-        required = name in (ENV_APP_KEY, ENV_APP_SECRET) and not demo
+        required = name in (ENV_APP_KEY, ENV_APP_SECRET) and not demo and profile is None
         level = (OK if present else ERROR) if required else INFO
         report.add(level, f"{name}: {'설정됨' if present else '없음'}")
     if demo:
@@ -339,6 +356,8 @@ def diagnose(
     if settings is None:
         return report
 
+    if profile is not None:
+        settings["is_mock"] = profile.is_mock  # _check_profile refused any contradiction
     is_mock = settings["is_mock"] or demo  # demo orders are paper trades
     try:
         locked = read_only(dict(env))
@@ -348,6 +367,11 @@ def diagnose(
     allow = order_tools_allowed(is_mock=is_mock, env=dict(env))
     server = "모의투자 (mockapi.kiwoom.com)" if is_mock else "실전 (api.kiwoom.com)"
     report.add(OK, f"서버: {'데모 (프로세스 안 가짜 서버, 연결 없음)' if demo else server}")
+    if profile is not None:
+        report.add(
+            WARN if not profile.is_mock else OK,
+            f"활성 프로필: {profile.name} ({profile.server_label}) — 주문·조회가 이 계좌로 갑니다",
+        )
     toolsets = settings["toolsets"]
     chosen = ", ".join(sorted(toolsets)) if toolsets else "전부"
     report.add(OK, f"모드: {settings['mode']} · toolset: {chosen}")
@@ -381,12 +405,65 @@ def diagnose(
         report.add(ERROR, "인증: 앱키·시크릿이 없어 확인할 수 없습니다")
     else:
         try:
-            asyncio.run(issue_token(env[ENV_APP_KEY], env[ENV_APP_SECRET], is_mock=is_mock))
+            if profile is not None:
+                from kiwoom_client.profiles import default_profiles_path, resolve_profile
+
+                creds = resolve_profile(profile.name, path=default_profiles_path(env))
+                app_key, app_secret = creds.app_key, creds.app_secret
+            else:
+                app_key, app_secret = env[ENV_APP_KEY], env[ENV_APP_SECRET]
+            asyncio.run(issue_token(app_key, app_secret, is_mock=is_mock))
         except Exception as exc:  # report any failure; the message never holds the keys
             report.add(ERROR, f"인증: 토큰 발급 실패 — {type(exc).__name__}: {exc}")
         else:
             report.add(OK, "인증: 토큰 발급 성공")
     return report
+
+
+def _check_profile(report: Report, env: Mapping[str, str], flags: Overrides) -> Any:
+    """Report the ``--profile`` entry without reading its keys.
+
+    Args:
+        report: Report to add findings to.
+        env: Environment (``KIWOOM_PROFILES_FILE``, ``KIWOOM_IS_MOCK``).
+        flags: CLI flags; ``flags.profile`` is set.
+
+    Returns:
+        The :class:`~kiwoom_client.profiles.Profile`, or ``None`` after an
+        error (unknown profile, invalid file, a contradicting ``--mock`` or
+        ``KIWOOM_IS_MOCK``, a missing env file).
+    """
+    from kiwoom_client.profiles import KiwoomProfileError, default_profiles_path, get_profile
+
+    assert flags.profile is not None
+    path = default_profiles_path(env)
+    try:
+        profile = get_profile(flags.profile, path)
+    except KiwoomProfileError as exc:
+        report.add(ERROR, f"프로필: {exc}")
+        return None
+    report.add(
+        OK, f"프로필 {profile.name}: {profile.server_label} · 키 위치 {profile.source} ({path})"
+    )
+    raw = env.get(ENV_IS_MOCK, "")
+    try:
+        declared = parse_bool(raw) if raw.strip() else None
+    except ValueError as exc:
+        report.add(ERROR, f"{ENV_IS_MOCK}: {exc}")
+        return None
+    if flags.mock and not profile.is_mock:
+        report.add(ERROR, f"프로필 {profile.name} 은 실전투자인데 --mock 을 줬습니다")
+        return None
+    if declared is not None and declared != profile.is_mock:
+        report.add(
+            ERROR,
+            f"프로필 {profile.name} 은 {profile.server_label} 인데 {ENV_IS_MOCK}={raw.strip()}",
+        )
+        return None
+    if profile.env_file is not None and not Path(profile.env_file).is_file():
+        report.add(ERROR, f"프로필 {profile.name} 의 env 파일이 없습니다: {profile.env_file}")
+        return None
+    return profile
 
 
 def run(*, env: Mapping[str, str], flags: Overrides = Overrides(), check_auth: bool = False) -> int:

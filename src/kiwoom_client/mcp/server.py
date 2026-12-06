@@ -23,6 +23,7 @@ from kiwoom_client import AsyncKiwoomAPI, __version__
 from kiwoom_client.base import KiwoomAPIError
 from kiwoom_client.domestic.condition_search import ConditionSearch
 from kiwoom_client.mcp import resources as mcp_resources
+from kiwoom_client.mcp.active_profile import ActiveProfile
 from kiwoom_client.mcp.annotations import tool_annotations, tool_title
 from kiwoom_client.mcp.condition_search_session import (
     ConditionSearchSession,
@@ -98,6 +99,7 @@ def build_server(
     order_policy: OrderPolicy | None = None,
     mask_accounts: bool = True,
     demo: bool = False,
+    profile: ActiveProfile | None = None,
 ) -> tuple[Server, list[RestToolSpec]]:
     """Assemble the MCP Server, wired with its ``tools/list``/``tools/call``
     handlers, and the filtered list of tool specs.
@@ -133,6 +135,11 @@ def build_server(
     synthetic, and every tool result gets ``"_demo"`` (errors a ``[데모]``
     prefix) so the agent can't present it as real.
 
+    ``profile`` is the named auth profile the server runs under
+    (``--profile``): its name and mock/live open the instructions, and the
+    order gate shows it in ``order_preview``, writes it on every audit line
+    and binds every confirm token to it. ``None`` changes nothing.
+
     Args:
         api: The client the handlers call, or ``None`` for listing only.
         allow_live_orders: Whether order tools are registered (the guard's
@@ -145,6 +152,7 @@ def build_server(
         order_policy: Checks applied by the order gate; ``None`` = strict defaults.
         mask_accounts: Whether to mask account numbers in tool responses.
         demo: Whether ``api`` is a demo client.
+        profile: The active auth profile, or ``None``.
 
     Returns:
         ``(server, specs)``: the wired server and the REST/condition-search tool
@@ -159,6 +167,7 @@ def build_server(
     gate = OrderGate(
         order_policy if order_policy is not None else OrderPolicy(),
         quote=upper_limit_quote(api) if api is not None else None,
+        profile=profile,
     )
     rest_specs = [
         spec for spec in discover_rest_tools() if not spec.guarded or allow_live_orders
@@ -177,7 +186,8 @@ def build_server(
         "kiwoom-client",
         version=__version__,
         title="Kiwoom Securities REST API",
-        instructions=(
+        instructions=(profile.instructions() if profile is not None else "")
+        + (
             mcp_resources.DEMO_INSTRUCTIONS + mcp_resources.INSTRUCTIONS
             if demo
             else mcp_resources.INSTRUCTIONS
@@ -463,6 +473,7 @@ def run_server(
     mode: str | None = None,
     mask_accounts: bool | None = None,
     demo: bool = False,
+    profile: str | None = None,
 ) -> None:
     """Start the stdio MCP server and block until the client disconnects.
 
@@ -483,11 +494,15 @@ def run_server(
         mask_accounts: Whether to mask account numbers; ``None`` reads
             ``KIWOOM_MCP_MASK_ACCOUNTS``.
         demo: Whether to run on the demo client.
+        profile: Name of the auth profile the keys came from (``--profile``);
+            shown with ``is_mock`` in the instructions, previews and audit log,
+            and bound into every confirm token. Not used in demo mode.
 
     Raises:
         ValueError: for an invalid order, read-only or masking setting.
     """
     logging.basicConfig(level=logging.INFO)
+    active = ActiveProfile(profile, is_mock) if profile is not None and not demo else None
 
     api, allow_live_orders, order_policy = client_and_order_settings(
         app_key=app_key, app_secret=app_secret, is_mock=is_mock, demo=demo
@@ -506,7 +521,10 @@ def run_server(
         order_policy=order_policy,
         mask_accounts=mask_accounts,
         demo=demo,
+        profile=active,
     )
+    if active is not None:
+        logger.info("활성 프로필: %s", active.label)
     if demo:
         logger.info(
             "데모 모드 — 가상 데이터, 키움 서버에 연결하지 않습니다. 주문은 메모리 안의 "

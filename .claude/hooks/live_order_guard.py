@@ -9,7 +9,8 @@
   (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, /api/dostk/(crd)ordr,
       미국주식 ust200xx·/api/us/ordr, 환전 신청 request_exchange·ust31302) 또는
       토큰 폐기(logout(, revoke_token, /oauth2/revoke) 가 있고
-  (2) 키를 불러오는 흔적(.env·--env-file·KIWOOM_APP_KEY) 이 있는 경우.
+  (2) 키를 불러오는 흔적(.env·--env-file·KIWOOM_APP_KEY·--profile·from_profile·from_keychain)
+      이 있는 경우.
 그리고 MCP 실주문 opt-in(KIWOOM_MCP_ALLOW_LIVE_ORDERS=true) 을 켜는 명령.
 pytest 단위 테스트(pytest-httpx 목)는 키를 불러오지 않으니 걸리지 않는다.
 
@@ -29,7 +30,11 @@ ORDER = re.compile(
     r"|\bust200[0-9]{2}\b|/api/us/ordr\b|\brequest_exchange\b|\bust31302\b"
     r"|\blogout\s*\(|\brevoke_token\b|/oauth2/revoke\b"
 )
-CREDS = re.compile(r"\.env\b|--env-file|KIWOOM_APP_KEY|KIWOOM_APP_SECRET")
+# 프로필(--profile·from_profile)과 kiwoomcli 키체인(from_keychain)도 실키를 불러온다.
+CREDS = re.compile(
+    r"\.env\b|--env-file|KIWOOM_APP_KEY|KIWOOM_APP_SECRET"
+    r"|--profile\b|\bfrom_profile\b|\bfrom_keychain\b|KIWOOM_PROFILES_FILE"
+)
 EXECS = re.compile(r"\b(?:python3?|ipython|uv\s+run|uvx|pytest|kiwoom-client-mcp|curl|wget|http|httpie)\b")
 # opt-in 을 '켜는' 위치만: 명령 앞 환경변수 대입이나 export. grep 패턴·커밋 메시지·문서 heredoc 은 아님.
 MCP_LIVE = re.compile(r"(?:^|[;&|\n(]\s*|\bexport\s+|\benv\s+)(?:[A-Za-z_]\w*=\S*\s+)*KIWOOM_MCP_ALLOW_LIVE_ORDERS=['\"]?true", re.I)

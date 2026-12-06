@@ -8,7 +8,11 @@ with a token that
   a model can't make one up, and a restart invalidates every token),
 - matches the order's parameters exactly (after the same normalisation),
 - has not expired (default 120 s), and
-- has not been used before.
+- has not been used before, and
+- was issued under the same scope — the server's active profile
+  (``--profile``), so a token from one profile can't place an order under
+  another even if the HMAC key were shared. No profile = empty scope, the
+  same MAC as before profiles existed.
 
 The parameters are not inside the token; it carries only an expiry, a nonce
 and the MAC, so it reveals nothing about the order.
@@ -50,17 +54,21 @@ def normalize_params(params: Mapping[str, Any]) -> dict[str, str]:
     return normalized
 
 
-def canonical(tool: str, params: Mapping[str, Any]) -> bytes:
+def canonical(tool: str, params: Mapping[str, Any], scope: str = "") -> bytes:
     """The byte string a token's MAC covers for one order.
 
     Args:
         tool: Order TR tool name.
         params: The order's request body (normalised with :func:`normalize_params`).
+        scope: The active profile's scope; empty adds nothing (the old bytes).
 
     Returns:
-        Compact, key-sorted UTF-8 JSON of ``{"tool": ..., "params": ...}``.
+        Compact, key-sorted UTF-8 JSON of ``{"tool": ..., "params": ...}``
+        (plus ``"scope"`` when ``scope`` is non-empty).
     """
-    body = {"tool": tool, "params": normalize_params(params)}
+    body: dict[str, Any] = {"tool": tool, "params": normalize_params(params)}
+    if scope:
+        body["scope"] = scope
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
@@ -96,36 +104,42 @@ class ConfirmTokens:
         self._clock = clock
         self._used: dict[str, float] = {}  # nonce -> expiry
 
-    def _mac(self, expires: int, nonce: str, tool: str, params: Mapping[str, Any]) -> str:
-        """HMAC-SHA256 over the expiry, the nonce and the canonical order.
+    def _mac(
+        self, expires: int, nonce: str, tool: str, params: Mapping[str, Any], scope: str = ""
+    ) -> str:
+        """HMAC-SHA256 over the expiry, the nonce, the canonical order and the scope.
 
         Args:
             expires: Expiry in epoch seconds.
             nonce: The token's random nonce.
             tool: Order TR tool name.
             params: The order's request body.
+            scope: The active profile's scope (empty = none).
 
         Returns:
             The MAC as a hex string.
         """
-        message = f"{expires}.{nonce}.".encode() + canonical(tool, params)
+        message = f"{expires}.{nonce}.".encode() + canonical(tool, params, scope)
         return hmac.new(self._secret, message, hashlib.sha256).hexdigest()
 
-    def issue(self, tool: str, params: Mapping[str, Any]) -> str:
+    def issue(self, tool: str, params: Mapping[str, Any], *, scope: str = "") -> str:
         """Issue a token for one exact order.
 
         Args:
             tool: Order TR tool name the order will be sent with.
             params: The order's request body.
+            scope: The active profile's scope; the token is valid only there.
 
         Returns:
             ``"<expires>.<nonce>.<mac>"``, valid for :attr:`ttl` seconds.
         """
         expires = int(self._clock()) + self.ttl
         nonce = secrets.token_hex(8)
-        return f"{expires}.{nonce}.{self._mac(expires, nonce, tool, params)}"
+        return f"{expires}.{nonce}.{self._mac(expires, nonce, tool, params, scope)}"
 
-    def check(self, token: str, tool: str, params: Mapping[str, Any]) -> str:
+    def check(
+        self, token: str, tool: str, params: Mapping[str, Any], *, scope: str = ""
+    ) -> str:
         """Validate ``token`` for this order without using it up.
 
         Returns the nonce to pass to :meth:`consume`.
@@ -134,13 +148,15 @@ class ConfirmTokens:
             token: The ``confirm_token`` the caller sent.
             tool: Order TR tool name about to be called.
             params: The order's request body.
+            scope: The active profile's scope; a token issued under another
+                scope is refused like one for another order.
 
         Returns:
             The token's nonce.
 
         Raises:
-            ConfirmError: missing, malformed, for different parameters,
-                expired or already used.
+            ConfirmError: missing, malformed, for different parameters or
+                another profile, expired or already used.
         """
         if not token or not isinstance(token, str):
             raise ConfirmError(
@@ -153,10 +169,10 @@ class ConfirmTokens:
                 "confirm_token 형식이 올바르지 않습니다 — order_preview 를 다시 부르세요"
             )
         expires, nonce, mac = int(parts[0]), parts[1], parts[2]
-        if not hmac.compare_digest(mac, self._mac(expires, nonce, tool, params)):
+        if not hmac.compare_digest(mac, self._mac(expires, nonce, tool, params, scope)):
             raise ConfirmError(
                 "confirm_token 이 이 주문과 맞지 않습니다 — 미리보기 뒤에 종목·수량·단가 등이 "
-                "바뀌었거나 다른 주문(또는 재시작 전 서버)의 토큰입니다. "
+                "바뀌었거나 다른 주문(또는 다른 프로필·재시작 전 서버)의 토큰입니다. "
                 "order_preview 를 다시 부르세요"
             )
         if self._clock() > expires:
@@ -180,18 +196,21 @@ class ConfirmTokens:
         """
         self._used[nonce] = expires_at if expires_at is not None else self._clock() + self.ttl
 
-    def redeem(self, token: str, tool: str, params: Mapping[str, Any]) -> None:
+    def redeem(
+        self, token: str, tool: str, params: Mapping[str, Any], *, scope: str = ""
+    ) -> None:
         """:meth:`check` then :meth:`consume`.
 
         Args:
             token: The ``confirm_token`` the caller sent.
             tool: Order TR tool name about to be called.
             params: The order's request body.
+            scope: The active profile's scope.
 
         Raises:
             ConfirmError: if :meth:`check` refuses the token.
         """
-        self.consume(self.check(token, tool, params))
+        self.consume(self.check(token, tool, params, scope=scope))
 
     def _prune(self) -> None:
         """Forget used nonces whose expiry has passed."""

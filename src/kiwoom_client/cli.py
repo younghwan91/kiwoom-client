@@ -14,11 +14,19 @@
     kiwoom --json quote 005930       # 원 응답 JSON (= --format json)
     kiwoom call ka10099 mrkt_tp=0 --all --format csv                  # 연속조회 전부, CSV
     kiwoom --demo quote 삼성전자     # 키 없이 가상 데이터로 체험
+    kiwoom --profile paper balance   # 이름 붙인 프로필의 키·서버로
+    kiwoom profiles list             # 프로필 목록 (키는 출력하지 않음)
     eval "$(kiwoom completion bash)" # 셸 자동완성 (zsh·fish·powershell 도)
 
 Credentials come from ``KIWOOM_APP_KEY`` / ``KIWOOM_APP_SECRET`` /
 ``KIWOOM_IS_MOCK`` (see :meth:`KiwoomAPI.from_env`), optionally from
 ``--env-file``. ``--mock`` / ``--live`` override ``KIWOOM_IS_MOCK``.
+
+``--profile NAME`` takes the keys and the server from a named profile
+(:mod:`kiwoom_client.profiles`) instead; ``--mock``/``--live`` and
+``KIWOOM_IS_MOCK`` may then only agree with the profile. There is no default
+profile. ``kiwoom profiles list|add|remove`` manages the profiles file and
+never prints or stores a key.
 
 ``--demo`` needs no key and connects nowhere (:meth:`KiwoomAPI.demo`): the
 prices are synthetic, and the first line of output says so. A key in the
@@ -274,6 +282,8 @@ def _open_api(args: argparse.Namespace, validate_params: bool | str = False) -> 
     """
     from kiwoom_client import KiwoomAPI
 
+    if getattr(args, "profile", None) is not None:
+        return _open_profile(args, validate_params)
     if getattr(args, "demo", False):
         if os.environ.get("KIWOOM_APP_KEY") or getattr(args, "env_file", None):
             print("kiwoom: --demo 라서 설정된 앱키는 쓰지 않습니다 (데모가 우선).", file=sys.stderr)
@@ -285,6 +295,95 @@ def _open_api(args: argparse.Namespace, validate_params: bool | str = False) -> 
         is_mock = False
     return KiwoomAPI.from_env(getattr(args, "env_file", None), is_mock=is_mock,
                               validate_params=validate_params)
+
+
+def _open_profile(args: argparse.Namespace, validate_params: bool | str) -> Any:
+    """Build the client of ``--profile``; the profile decides mock/live.
+
+    Args:
+        args: Parsed arguments (``args.profile`` is set).
+        validate_params: Passed to the client.
+
+    Returns:
+        A :class:`~kiwoom_client.KiwoomAPI`.
+
+    Raises:
+        ValueError: ``--demo``/``--env-file`` given too, or ``--mock``/``--live``/
+            ``KIWOOM_IS_MOCK`` that contradict the profile
+            (:class:`~kiwoom_client.errors.KiwoomProfileError` is a ValueError).
+    """
+    from kiwoom_client import KiwoomAPI
+    from kiwoom_client._env import parse_bool
+    from kiwoom_client.profiles import get_profile
+
+    if getattr(args, "demo", False):
+        raise ValueError("--profile 과 --demo 는 함께 쓸 수 없습니다")
+    if getattr(args, "env_file", None):
+        raise ValueError("--profile 과 --env-file 은 함께 쓸 수 없습니다 (키 위치는 프로필에 있음)")
+    is_mock: bool | None = None
+    if getattr(args, "mock", False):
+        is_mock = True
+    elif getattr(args, "live", False):
+        is_mock = False
+    raw = os.environ.get("KIWOOM_IS_MOCK", "")
+    declared = parse_bool(raw) if raw.strip() else None
+    if is_mock is not None and declared is not None and is_mock != declared:
+        declared = None  # an explicit --mock/--live overrides the variable, as without a profile
+    api = KiwoomAPI.from_profile(
+        args.profile, is_mock=is_mock if is_mock is not None else declared,
+        validate_params=validate_params,
+    )  # fmt: skip
+    print(f"kiwoom: 프로필 {args.profile} ({get_profile(args.profile).server_label})",
+          file=sys.stderr)  # fmt: skip
+    return api
+
+
+def _cmd_profiles(args: argparse.Namespace) -> None:
+    """``kiwoom profiles list|add|remove`` — the profiles file, never a key.
+
+    Args:
+        args: Parsed arguments.
+    """
+    from kiwoom_client.profiles import (
+        Profile,
+        default_profiles_path,
+        load_profiles,
+        remove_profile,
+        save_profile,
+    )
+
+    path = default_profiles_path()
+    action = args.profiles_action
+    if action == "add":
+        env_file = args.add_env_file
+        if env_file is not None:
+            env_file = os.path.abspath(os.path.expanduser(env_file))
+        profile = Profile(
+            name=args.name, is_mock=args.add_mock, env_file=env_file, keychain=args.add_keychain
+        )
+        save_profile(profile, path)
+        print(f"프로필 {profile.name} 추가: {profile.server_label} · {profile.source} ({path})")
+        return
+    if action == "remove":
+        remove_profile(args.name, path)
+        print(f"프로필 {args.name} 삭제 ({path}) — .env 파일·키체인 항목은 그대로 둡니다")
+        return
+    profiles = load_profiles(path)
+    if args.format == "json":
+        _print_json({
+            "file": str(path),
+            "profiles": [
+                {"name": p.name, "server": p.server, "source": p.source} for p in profiles.values()
+            ],
+        })  # fmt: skip
+        return
+    if not profiles:
+        print(f"프로필이 없습니다 ({path}). 추가: kiwoom profiles add NAME "
+              "--env-file PATH --mock")  # fmt: skip
+        return
+    print(_table(["name", "server", "keys from"],
+                 [[p.name, p.server_label, p.source] for p in profiles.values()]))  # fmt: skip
+    print(f"({path})")
 
 
 def _resolve_code(api: Any, text: str) -> str:
@@ -690,6 +789,9 @@ def _common(suppress: bool) -> argparse.ArgumentParser:
                         help="키 없이 가상 데이터로 체험 (어디에도 연결하지 않음, 시세는 가짜)")
     complete_files(common.add_argument("--env-file", metavar="PATH", default=default,
                                        help=".env 파일 경로 (환경변수가 우선)"))
+    common.add_argument("--profile", metavar="NAME", default=default,
+                        help="이름 붙인 인증 프로필의 키·서버로 (kiwoom profiles list). "
+                             "--mock/--live 는 프로필과 같아야 함")
     common.add_argument("--json", action="store_true", default=flag_default,
                         help="가공하지 않은 응답 JSON 출력 (= --format json)")
     common.add_argument("--format", choices=FORMATS, default=default,
@@ -759,6 +861,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="연속조회로 모든 페이지 (request_all)")
     p.add_argument("--max-pages", type=_positive, metavar="N",
                    help="--all 의 최대 페이지 수 (주면 --all 로 봄)")
+
+    p = sub.add_parser("profiles", help="인증 프로필 목록·추가·삭제 (키는 출력·저장하지 않음)",
+                       description="이름 → (키 위치, 모의/실전) 파일을 관리합니다. 키 자체는 "
+                                   ".env 파일이나 kiwoomcli 키체인에 두고, 이 파일엔 넣지 "
+                                   "않습니다. 파일: ~/.kiwoom-client/profiles.json "
+                                   "(KIWOOM_PROFILES_FILE).")
+    actions = p.add_subparsers(dest="profiles_action", metavar="ACTION")
+    actions.add_parser("list", help="프로필 목록 (기본)")
+    add = actions.add_parser("add", help="프로필 추가 — 서버(--mock/--live)를 꼭 적는다")
+    add.add_argument("name", help="프로필 이름")
+    source = add.add_mutually_exclusive_group(required=True)
+    complete_files(source.add_argument("--env-file", dest="add_env_file", metavar="PATH",
+                                       help="KIWOOM_APP_KEY/SECRET 이 든 .env 파일"))
+    source.add_argument("--keychain", dest="add_keychain", metavar="ALIAS",
+                        help="kiwoomcli setup 의 계좌 별칭 (keychain extra 필요)")
+    server = add.add_mutually_exclusive_group(required=True)
+    server.add_argument("--mock", dest="add_mock", action="store_true", default=None,
+                        help="모의투자 프로필")
+    server.add_argument("--live", dest="add_mock", action="store_false",
+                        help="실전투자 프로필")
+    rm = actions.add_parser("remove", help="프로필 삭제 (.env·키체인은 그대로)")
+    rm.add_argument("name", help="프로필 이름")
 
     add_completion_command(sub, "kiwoom")
     return parser
@@ -864,6 +988,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         _resolve_format(args)
         if args.command == "endpoints":
             _cmd_endpoints(args)
+            return 0
+        if args.command == "profiles":
+            _cmd_profiles(args)
             return 0
         if args.command == "completion":
             sys.stdout.write(render_completion(build_parser(), args.shell))

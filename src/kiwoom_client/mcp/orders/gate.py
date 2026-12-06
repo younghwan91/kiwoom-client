@@ -8,6 +8,10 @@ Both kinds of order tool go through :meth:`OrderGate.send`:
 
 The gate only ever adds refusals. It runs after the live-order opt-in guard,
 which already decided at registration whether order tools exist at all.
+
+With an active profile (``--profile``) the gate binds every confirm token to
+it and writes its name and mock/live on every audit line
+(:mod:`kiwoom_client.mcp.active_profile`).
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from kiwoom_client.base import KiwoomAPIError
+from kiwoom_client.mcp.active_profile import ActiveProfile
 from kiwoom_client.mcp.codes import price_bounded
 from kiwoom_client.mcp.orders.audit import AuditLog, summarize_response
 from kiwoom_client.mcp.orders.confirm import ConfirmTokens, canonical, normalize_params
@@ -245,6 +250,7 @@ class OrderGate:
         audit: Audit log, or ``None`` when auditing is off.
         tokens: Confirmation token store.
         sent_today: Orders sent to Kiwoom on the current KST day.
+        profile: The server's active profile, or ``None`` (no ``--profile``).
     """
 
     def __init__(
@@ -256,6 +262,7 @@ class OrderGate:
         now: Callable[[], datetime] = lambda: datetime.now(_KST),
         monotonic: Callable[[], float] = time.monotonic,
         audit: AuditLog | None = None,
+        profile: ActiveProfile | None = None,
     ) -> None:
         """Set up the gate for one server process.
 
@@ -267,8 +274,12 @@ class OrderGate:
             now: Clock for the daily count (KST by default).
             monotonic: Clock for the duplicate window.
             audit: Audit log; ``None`` opens ``policy.audit_log`` when set.
+            profile: Active profile: scopes every token and is written on
+                every audit line. ``None`` = no profile (the old behaviour).
         """
         self.policy = policy
+        self.profile = profile
+        self._scope = profile.token_scope if profile is not None else ""
         if audit is None and policy.audit_log is not None:
             audit = AuditLog(policy.audit_log)
         self.audit = audit
@@ -290,7 +301,7 @@ class OrderGate:
             ``{"confirm_token": ..., "confirm_expires_in": <seconds>}``.
         """
         return {
-            TOKEN_ARGUMENT: self.tokens.issue(call.tool, call.body),
+            TOKEN_ARGUMENT: self.tokens.issue(call.tool, call.body, scope=self._scope),
             "confirm_expires_in": self.tokens.ttl,
         }
 
@@ -467,7 +478,9 @@ class OrderGate:
             found.append(duplicate)
         if not found and (token is not None or require_token):
             try:
-                nonce: str | None = self.tokens.check(token or "", call.tool, call.body)
+                nonce: str | None = self.tokens.check(
+                    token or "", call.tool, call.body, scope=self._scope
+                )
             except ValueError as exc:
                 found.append(str(exc))
         else:
@@ -512,9 +525,20 @@ class OrderGate:
             via: Tool name the agent called; ``None`` logs ``call.tool``.
             **fields: Extra fields for the line.
         """
-        if self.audit is not None:
-            self.audit.record(event, via=via or call.tool, tool=call.tool,
-                              params=dict(call.params), **fields)  # fmt: skip
+        self._record(event, via=via or call.tool, tool=call.tool, params=dict(call.params),
+                     **fields)  # fmt: skip
+
+    def _record(self, event: str, **fields: Any) -> None:
+        """Write one audit line, with the active profile's name and server first.
+
+        Args:
+            event: Event name.
+            **fields: The line's fields.
+        """
+        if self.audit is None:
+            return
+        context = self.profile.fields() if self.profile is not None else {}
+        self.audit.record(event, **context, **fields)
 
     def audit_refused(
         self, via: str, arguments: Mapping[str, Any], reasons: list[str], *, token_given: bool
@@ -528,9 +552,8 @@ class OrderGate:
             reasons: Why the call was refused.
             token_given: Whether the caller sent a token.
         """
-        if self.audit is not None:
-            self.audit.record("rejected", via=via, arguments=dict(arguments),
-                              reasons=reasons, token_given=token_given)  # fmt: skip
+        self._record("rejected", via=via, arguments=dict(arguments),
+                     reasons=reasons, token_given=token_given)  # fmt: skip
 
     def audit_preview(self, preview: Mapping[str, Any]) -> None:
         """Log one ``order_preview`` result (never its token).
@@ -539,9 +562,7 @@ class OrderGate:
             preview: The preview dict; only its call, params, errors, warning
                 count and whether a token was issued are logged.
         """
-        if self.audit is None:
-            return
-        self.audit.record(
+        self._record(
             "preview",
             via="order_preview",
             tool=preview.get("would_call"),
