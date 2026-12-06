@@ -1028,12 +1028,14 @@ The subclasses only *narrow* what was already raised: every one of them is a
 ``KiwoomAPIError`` with the same ``code``/``message``/``response`` as before,
 so existing ``except KiwoomAPIError`` blocks catch them unchanged. The extra
 ``error_code`` attribute holds the 4-digit code Kiwoom embeds in
-``return_msg`` (``"...[8005:Token이 유효하지 않습니다]"``).
+``return_msg`` (``"...[8005:Token이 유효하지 않습니다]"``), ``official_message`` the
+official table's text for it, and ``hint`` a one-line next step.
 
 HTTP failures that survive the built-in retries (429, 401 after a refresh)
 still surface as ``httpx.HTTPStatusError``, as before.
 
 Error codes: 키움 REST API 가이드 "오류코드" (https://openapi.kiwoom.com/guide/apiguide).
+The whole official table is :func:`kiwoom_client.spec.error_codes` (``spec.error_code(8005)``).
 
 - `KiwoomAPIError(KiwoomError)`: Kiwoom API error with return_code and return_msg.
 - `KiwoomAuthError(KiwoomError)`: Token issuance or revocation failed.
@@ -1069,6 +1071,17 @@ def parse_error_code(message: object) -> int | None
 Pull Kiwoom's 4-digit error code (``[8005:...]``) out of a message.
 
 ## TR field catalog (`kiwoom_client.spec`)
+
+### `spec.ErrorCode`
+
+```
+class ErrorCode
+```
+
+키움 공식 오류코드 하나 (``return_msg`` 안의 ``[8005:...]``).
+
+``code``·``message`` 는 공식 명세의 오류코드 표 그대로다 (Apache-2.0, ``SOURCE.md``).
+``message`` 의 ``{?}`` 는 키움이 실제 응답에서 채우는 자리다.
 
 ### `spec.Field`
 
@@ -1123,6 +1136,30 @@ def endpoint_index() -> Mapping[tuple[str, str], str]
 모듈 경로는 국내면 ``"chart"``, 미국주식이면 ``"us.chart"`` (``api.us.chart``) 다.
 소스를 파싱하지 않고 각 메서드를 기록용 가짜 클라이언트로 한 번씩 불러 얻는다
 (네트워크 없음). 조건검색(WebSocket)은 api_id 가 아니라 trnm 이라 뺀다.
+
+### `spec.error_code`
+
+```
+def error_code(code: int | str) -> ErrorCode
+```
+
+키움 오류코드(``8005`` 또는 ``"8005"``)의 공식 메시지. 표에 없으면 ``KeyError``.
+
+::
+
+    spec.error_code(8030).message    # '투자구분(실전/모의)이 달라서 Appkey를 ...'
+    spec.error_code(8030).exception  # KiwoomServerMismatchError
+    spec.error_code(8030).hint       # 'is_mock 을 키 종류에 맞추세요' 류의 한 줄
+
+예외에서는 ``exc.error_code`` 로 코드를, ``exc.official_message`` 로 이 메시지를 바로 얻는다.
+
+### `spec.error_codes`
+
+```
+def error_codes() -> list[ErrorCode]
+```
+
+키움 공식 오류코드 표 전체 (코드 순).
 
 ### `spec.field_names`
 

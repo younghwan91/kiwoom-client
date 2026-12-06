@@ -8,6 +8,8 @@ description: "Common Kiwoom Securities REST API errors from Python and how to fi
 Common errors and how to fix them. Error-code meanings are summarised from Kiwoom's official
 [REST API guide](https://openapi.kiwoom.com/guide/apiguide) ("오류코드") and the official
 [REST API spec](https://github.com/Kiwoom-Securities/Kiwoom-REST-API).
+All 37 official codes, with Kiwoom's message, the exception class and the hint, are in the
+[error-code table](error-codes.md).
 
 ## First: what to read on the exception
 
@@ -22,6 +24,7 @@ except KiwoomAPIError as e:
     print(e.code)            # return_code from the payload (3, 5, ...)
     print(e.error_code)      # Kiwoom's 4-digit code inside return_msg ("[8005:...]" -> 8005), or None
     print(e.message)         # return_msg as sent
+    print(e.official_message)  # Kiwoom's official message for error_code, or None if not in the table
     print(e.hint)            # a one-line next step added by the library, or None
 ```
 

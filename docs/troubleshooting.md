@@ -7,6 +7,7 @@ description: "키움증권 REST API 를 파이썬으로 쓸 때 자주 만나는
 
 자주 만나는 에러와 고치는 법입니다. 에러 코드의 뜻은 키움 공식 [REST API 가이드](https://openapi.kiwoom.com/guide/apiguide)
 "오류코드" 와 공식 [REST API 스펙](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)을 기준으로 줄여 적었습니다.
+공식 오류코드 37개 전부의 원문 메시지·예외 클래스·힌트는 [오류코드 전체 표](error-codes.md)에 있습니다.
 
 ## 먼저: 에러 객체에서 볼 것
 
@@ -21,6 +22,7 @@ except KiwoomAPIError as e:
     print(e.code)            # 응답의 return_code (3, 5 …)
     print(e.error_code)      # return_msg 안의 키움 4자리 코드 ("[8005:…]" → 8005), 없으면 None
     print(e.message)         # return_msg 원문
+    print(e.official_message)  # error_code 의 키움 공식 메시지 (오류코드 표에 없으면 None)
     print(e.hint)            # 라이브러리가 붙이는 다음 할 일 한 줄 (없으면 None)
 ```
 
