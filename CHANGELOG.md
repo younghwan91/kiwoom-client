@@ -46,6 +46,11 @@
 - REST 응답 본문이 JSON 객체가 아닌 JSON(배열·문자열·숫자)이면 맨 `TypeError` 대신 `KiwoomAPIError`(`code` -1)를 냅니다. JSON 이 아닌 본문은 전처럼 `ValueError` 입니다(#179)
 - 종목 검색: 종목 목록 캐시가 비어 있을 때 `find_stock`·`stock_code`·`stock_list` 를 동시에 부르면(MCP 병렬 도구 호출, 여러 스레드) 호출마다 ka10099 전체 목록을 따로 받던 것을 고쳤습니다. 이제 시장마다 한 번만 받고 나머지 호출은 그 결과를 기다려 씁니다(동기는 `threading.Lock`, 비동기는 `asyncio.Lock`). `refresh=True` 는 전처럼 매번 받습니다
 - `extract_records(resp, key=...)`·`to_dataframe(resp, key=...)`: 지정한 키의 값이 문자열(또는 bytes)이면 글자 하나하나를 레코드로 돌려주던 것 — 이제 레코드가 없는 것으로 봅니다(#179)
+- MCP `order_preview`·`place_order`·`modify_order`: 클라이언트의 ka10099 종목 캐시에 ETF·ETN·ELW 로 올라 있는 종목은 주식 호가단위 표로 단가를 맞추지 않습니다. 전에는 올바른 ETF 매수가(35,045원)가 35,000원으로 내려가고, `side` 없는 정정 35,055원이 "호가단위 아님" 으로 거절됐습니다. 이제 넣은 단가를 원 단위 정수로만 받아 그대로 보내고(키움이 호가단위를 검사합니다) 경고를 붙입니다. 캐시에 없는 종목은 전처럼 주식 표로 맞춥니다
+- MCP 주문: 수량·단가에 `"Infinity"`·`"NaN"`·`"sNaN"` 을 넣으면 `OverflowError`·`decimal.InvalidOperation` 이 새어 나가 감사 로그에 `rejected` 가 남지 않던 것. 이제 `order_preview` 는 "유한한 숫자" 오류를 돌려주고, 주문 게이트는 이런 값을 거부하며 `rejected` 를 기록합니다(전송은 전에도 되지 않았습니다)
+- `RateLimiter`·`PerKeyRateLimiter`(async 포함)와 `BaseClient`·`KiwoomAPI` 가 `rate_limit<=0`·`rate_burst<=0` 을 생성할 때 `ValueError` 로 거부합니다. 전에는 0 이 세 번째 요청에서 `ZeroDivisionError` 로, 음수가 음수 sleep 으로 터졌습니다. 제한을 끄려면 전처럼 `rate_limit=None` 을 씁니다
+- `tick_size(nan)` 이 docstring 대로 `ValueError` 를 냅니다(전에는 `decimal.InvalidOperation`). `round_to_tick`·`round_up_to_tick`·`add_ticks`·`ticks_between` 도 NaN·무한대에 `ValueError` 를 내고, `is_on_tick` 은 `False` 를 돌려줍니다. 유한한 가격의 결과는 그대로입니다
+- `.env` 읽기: `KEY="값" # 주석` 처럼 따옴표 값 뒤에 붙은 주석을 먼저 떼고 따옴표를 벗깁니다. 전에는 따옴표가 남아 `KIWOOM_IS_MOCK="true" # 모의` 가 파싱에 실패했습니다. 따옴표 안의 `#` 은 그대로 값입니다
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다

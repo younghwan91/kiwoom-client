@@ -20,9 +20,10 @@ never as passed. Every request here is a lookup; none goes to an order TR.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import httpx
@@ -59,10 +60,32 @@ def _int(value: Any) -> int | None:
         value: A Kiwoom numeric value.
 
     Returns:
-        The truncated absolute value, or ``None`` if not a number.
+        The truncated absolute value, or ``None`` if not a finite number.
     """
     number = to_price(value)
-    return None if number is None else int(number)
+    return None if number is None or not math.isfinite(number) else int(number)
+
+
+def _whole(value: Any, *, truncate: bool = False) -> int | None:
+    """An order field's quantity or price as an int, ``,`` separators allowed.
+
+    Args:
+        value: The request body value (usually a string).
+        truncate: Drop a fraction instead of refusing it (prices).
+
+    Returns:
+        The int, or ``None`` when it is not a finite number (``Infinity``,
+        ``NaN``, ``sNaN``, text) or, without ``truncate``, has a fraction.
+    """
+    try:
+        number = Decimal(str(value).strip().replace(",", ""))
+    except InvalidOperation:
+        return None
+    if not number.is_finite():
+        return None
+    if not truncate and number != number.to_integral_value():
+        return None
+    return int(number)
 
 
 async def _quote(api: Any, stk_cd: str, out: CheckResult) -> dict[str, int | None] | None:
@@ -234,9 +257,18 @@ async def market_checks(api: Any, preview: dict[str, Any]) -> CheckResult:
     if tool not in _NEW and tool != _MODIFY:
         return out
     stk_cd = params["stk_cd"]
-    qty = int(params.get("ord_qty") or params.get("mdfy_qty") or 0)
+    raw_qty = params.get("ord_qty") or params.get("mdfy_qty") or "0"
     raw_price = params.get("ord_uv") or params.get("mdfy_uv") or ""
-    limit_price = int(Decimal(raw_price)) if raw_price else None
+    qty = _whole(raw_qty)
+    limit_price = _whole(raw_price, truncate=True) if raw_price else None
+    if qty is None or (raw_price and limit_price is None):
+        # A raw TR preview passes params through unparsed: "Infinity", "sNaN"
+        # or "abc" must become an error, not OverflowError/InvalidOperation.
+        out.errors.append(
+            "수량·단가를 유한한 숫자로 읽지 못해 검사할 수 없습니다: "
+            f"수량={raw_qty!r}, 단가={raw_price!r}"
+        )
+        return out
 
     quote = await _quote(api, stk_cd, out)
     if quote is not None and limit_price is not None:

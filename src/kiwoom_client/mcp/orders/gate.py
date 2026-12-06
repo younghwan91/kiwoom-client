@@ -152,13 +152,51 @@ def _int(value: Any) -> int | None:
         value: Any value; converted with ``str``.
 
     Returns:
-        The integer, or ``None`` when it is not a number or has a fraction.
+        The integer, or ``None`` when it is not a number, not finite
+        (``Infinity``, ``NaN``, ``sNaN``) or has a fraction.
     """
-    try:
-        number = Decimal(str(value).strip().replace(",", ""))
-    except InvalidOperation:
+    number = _decimal(value)
+    if number is None or not number.is_finite():
         return None
     return int(number) if number == number.to_integral_value() else None
+
+
+def _decimal(value: Any) -> Decimal | None:
+    """``value`` as a Decimal (``,`` separators allowed), or ``None`` if it isn't one.
+
+    Args:
+        value: Any value; converted with ``str``.
+
+    Returns:
+        The Decimal, which may be ``Infinity`` or ``NaN``; ``None`` when unreadable.
+    """
+    try:
+        return Decimal(str(value).strip().replace(",", ""))
+    except InvalidOperation:
+        return None
+
+
+#: Body fields holding a quantity or a price. ``Infinity``/``NaN`` there is
+#: never an order, and would otherwise read as "no price" (bounded by 상한가).
+_NUMBER_FIELDS = ("ord_qty", "ord_uv", "cond_uv", "mdfy_qty", "mdfy_uv", "mdfy_cond_uv", "cncl_qty")
+
+
+def non_finite_fields(body: Mapping[str, Any]) -> list[str]:
+    """Quantity/price fields of ``body`` whose value is ``Infinity`` or ``NaN``.
+
+    Args:
+        body: An order's request body.
+
+    Returns:
+        ``key=value`` texts, in :data:`_NUMBER_FIELDS` order; empty when none.
+    """
+    found: list[str] = []
+    for key in _NUMBER_FIELDS:
+        if key in body:
+            number = _decimal(body[key])
+            if number is not None and not number.is_finite():
+                found.append(f"{key}={body[key]!r}")
+    return found
 
 
 def order_facts(call: OrderCall) -> OrderFacts:
@@ -286,6 +324,11 @@ class OrderGate:
             found.append(
                 f"{call.tool} 가 받지 않는 필드가 있습니다: {', '.join(unknown)} — "
                 "TR 카탈로그의 요청 필드만 보낼 수 있습니다(입력 스키마 참고)"
+            )
+        not_finite = non_finite_fields(call.body)
+        if not_finite:
+            found.append(
+                f"수량·단가가 유한한 숫자가 아닙니다(Infinity·NaN): {', '.join(not_finite)}"
             )
         if policy.allowed_stocks is not None and facts.stock not in policy.allowed_stocks:
             found.append(

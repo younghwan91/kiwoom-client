@@ -53,6 +53,40 @@ _TICK_BANDS: tuple[tuple[Decimal, Decimal], ...] = (
 _TOP_TICK = Decimal("1000")
 
 
+def _reject_nan(price: Decimal, name: str = "price") -> None:
+    """Raise ``ValueError`` for a NaN price (quiet or signalling).
+
+    Without this, NaN reaches a comparison and leaks as
+    ``decimal.InvalidOperation`` instead of the documented ``ValueError``.
+
+    Args:
+        price: The price, already a Decimal.
+        name: Argument name used in the error message.
+
+    Raises:
+        ValueError: If ``price`` is NaN.
+    """
+    if price.is_nan():
+        raise ValueError(f"{name} must be a number, not NaN")
+
+
+def _require_finite(price: Decimal, name: str = "price") -> None:
+    """Raise ``ValueError`` for NaN or an infinite price.
+
+    Rounding to a tick (``price // tick``) has no answer for infinity.
+
+    Args:
+        price: The price, already a Decimal.
+        name: Argument name used in the error message.
+
+    Raises:
+        ValueError: If ``price`` is NaN or infinite.
+    """
+    _reject_nan(price, name)
+    if price.is_infinite():
+        raise ValueError(f"{name} must be finite")
+
+
 def tick_size(price: Decimal | int | float) -> Decimal:
     """Return the KRX minimum quote increment (호가가격단위) for a price.
 
@@ -66,6 +100,7 @@ def tick_size(price: Decimal | int | float) -> Decimal:
         ValueError: If price is not positive.
     """
     price = Decimal(str(price))
+    _reject_nan(price)
     if price <= 0:
         raise ValueError("price must be positive")
     for upper_bound, tick in _TICK_BANDS:
@@ -84,6 +119,7 @@ def round_to_tick(price: Decimal | int | float) -> Decimal:
         `price` rounded down to the nearest multiple of its tick size.
     """
     price = Decimal(str(price))
+    _require_finite(price)
     tick = tick_size(price)
     return (price // tick) * tick
 
@@ -96,6 +132,7 @@ def ticks_in(width: Decimal | int | float, price: Decimal | int | float) -> Deci
     noise risk at low price bands) should not round this themselves.
     """
     width = Decimal(str(width))
+    _reject_nan(width, "width")
     return abs(width) / tick_size(price)
 
 
@@ -127,7 +164,7 @@ def is_on_tick(price: Decimal | int | float) -> bool:
     (True, False)
     """
     price = _to_decimal(price)
-    if price <= 0:
+    if not price.is_finite() or price <= 0:
         return False
     return price % tick_size(price) == 0
 
@@ -142,6 +179,7 @@ def round_up_to_tick(price: Decimal | int | float) -> Decimal:
         ValueError: If price is not positive.
     """
     price = _to_decimal(price)
+    _require_finite(price)
     tick = tick_size(price)
     floored = (price // tick) * tick
     return floored if floored == price else floored + tick
@@ -157,6 +195,7 @@ def _require_on_tick(price: Decimal, name: str = "price") -> None:
     Raises:
         ValueError: If ``price`` is not positive or not a multiple of its tick.
     """
+    _require_finite(price, name)
     if not is_on_tick(price):
         raise ValueError(
             f"{name}={price} 는 유효한 호가가 아닙니다 (호가단위 {tick_size(price)}원). "
