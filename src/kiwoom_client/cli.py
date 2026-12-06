@@ -11,6 +11,7 @@
     kiwoom endpoints 체결            # 어떤 메서드가 어떤 TR 인지 (키 필요 없음)
     kiwoom --json quote 005930       # 원 응답 JSON
     kiwoom --demo quote 삼성전자     # 키 없이 가상 데이터로 체험
+    eval "$(kiwoom completion bash)" # 셸 자동완성 (zsh·fish·powershell 도)
 
 Credentials come from ``KIWOOM_APP_KEY`` / ``KIWOOM_APP_SECRET`` /
 ``KIWOOM_IS_MOCK`` (see :meth:`KiwoomAPI.from_env`), optionally from
@@ -38,6 +39,8 @@ from typing import Any
 
 import httpx
 
+from kiwoom_client._completion import add_completion_command, complete_files, complete_words
+from kiwoom_client._completion import render as render_completion
 from kiwoom_client._console import tolerate_legacy_encoding
 from kiwoom_client._errors import KiwoomError
 from kiwoom_client.parsing import _unsigned_number, extract_records
@@ -377,8 +380,8 @@ def _common(suppress: bool) -> argparse.ArgumentParser:
                         help="실전투자 서버 (KIWOOM_IS_MOCK 무시)")
     server.add_argument("--demo", action="store_true", default=flag_default,
                         help="키 없이 가상 데이터로 체험 (어디에도 연결하지 않음, 시세는 가짜)")
-    common.add_argument("--env-file", metavar="PATH", default=default,
-                        help=".env 파일 경로 (환경변수가 우선)")
+    complete_files(common.add_argument("--env-file", metavar="PATH", default=default,
+                                       help=".env 파일 경로 (환경변수가 우선)"))
     common.add_argument("--json", action="store_true", default=flag_default,
                         help="가공하지 않은 응답 JSON 출력")
     common.add_argument("-v", "--verbose", action="store_true", default=flag_default,
@@ -427,8 +430,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-n", type=int, default=10, help="최대 결과 수")
 
     p = sub.add_parser("endpoints", parents=common, help="메서드 ↔ TR 목록 검색 (키 불필요)")
-    p.add_argument("query", nargs="?", help="api_id·메서드·TR 이름 일부")
+    complete_words(p.add_argument("query", nargs="?", help="api_id·메서드·TR 이름 일부"),
+                   _endpoint_words)
+
+    add_completion_command(sub, "kiwoom")
     return parser
+
+
+def _endpoint_words() -> list[str]:
+    """``endpoints`` query completions: every api_id and ``module.method``, offline.
+
+    Returns:
+        Sorted api_ids, then sorted ``module.method`` names, from the bundled catalog.
+    """
+    from kiwoom_client import spec
+
+    index = spec.endpoint_index()
+    return sorted(set(index.values())) + sorted(f"{m}.{n}" for m, n in index)
 
 
 _COMMANDS: dict[str, Callable[[Any, argparse.Namespace], None]] = {
@@ -459,6 +477,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "endpoints":
             _cmd_endpoints(args)
+            return 0
+        if args.command == "completion":
+            sys.stdout.write(render_completion(build_parser(), args.shell))
             return 0
         if args.demo:
             # With --json, stdout stays valid JSON (each response carries "_demo").

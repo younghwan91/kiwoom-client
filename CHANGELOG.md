@@ -7,6 +7,7 @@
 
 ### Added
 
+- 셸 자동완성 — `kiwoom completion <bash|zsh|fish|powershell>` 와 `kiwoom-client-mcp completion <셸>` 이 자동완성 스크립트를 출력합니다. 스크립트는 argparse 파서에서 만들어 서브커맨드·옵션·선택지가 저절로 맞고, `kiwoom endpoints` 검색어(api_id·`모듈.메서드`)와 MCP `config` 클라이언트·`--toolsets` 모듈 이름도 완성합니다. 추가 의존성·키·네트워크가 필요 없습니다 (#199)
 - 미국주식 REST 엔드포인트 121개 — `api.us.<모듈>`(`kiwoom_client.overseas`)로 계좌(28)·종목정보(33)·시세(5)·차트(7)·주문(5)·순위정보(35)·업종(2)·투자정보(1)·관심종목(2)·환전(3)을 sync·async 둘 다 부릅니다. 시그니처·전송·토큰·연속조회·호출 제한은 국내와 같고, `.pyi` 스텁·필드 레퍼런스(`docs/reference/us_*.md`)·`spec.for_method("us.chart", "daily_chart")` 를 갖습니다. **실서버 미검증**입니다(not yet verified against the live server). `api.us.order`(ust20000~ust20003)와 `api.us.currency_exchange.request_exchange`(ust31302 환전 신청)는 실계좌에서 실제로 주문·환전합니다. MCP 서버는 미국주식을 도구로 내놓지 않고, 데모 백엔드는 미국주식 주문·환전 신청을 거부합니다. 미국주식 실시간(`/api/us/websocket`)은 아직 감싸지 않았습니다
 - TR 카탈로그에 키움 공식 명세의 `미국주식` 메뉴 129개(REST 121·WebSocket 8)를 더했습니다. 같은 고정 커밋에서 사실 정보만 옮기며, 국내 TR 항목은 그대로입니다
 - `KiwoomAPI.from_keychain()` / `AsyncKiwoomAPI.from_keychain()` — 키움 공식 CLI 가 `kiwoomcli setup` 으로 OS 키체인(macOS 키체인·Windows 자격 증명 관리자·Linux Secret Service)에 저장한 앱키·시크릿을 읽어 클라이언트를 만듭니다. 새 선택 설치 `pip install "kiwoom-client[keychain]"`(keyring·platformdirs)가 필요하고, 기본 설치와 `from_env()` 동작은 그대로입니다. `profile=`(setup 때의 계좌 별칭)·`is_mock=`·공식 `settings.json` 의 현재 별칭 순으로 항목을 고르며, 정할 수 없거나 별칭의 서버와 `is_mock` 이 다르면 실전 서버로 짐작하지 않고 `KiwoomKeychainError` 를 냅니다. 키체인에 쓰거나 지우지 않고, 키·시크릿을 로그나 예외 메시지에 넣지 않습니다

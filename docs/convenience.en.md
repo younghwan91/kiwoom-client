@@ -162,6 +162,23 @@ take precedence over `KIWOOM_IS_MOCK`.
 **It only queries** — there are deliberately no commands for orders or token revocation. `python -m kiwoom_client`
 runs it too.
 
+### Shell completion
+
+`completion <shell>` prints a completion script. It needs no key, no network and no `--demo`, and nothing extra to install.
+
+```bash
+eval "$(kiwoom completion bash)"                                  # ~/.bashrc
+eval "$(kiwoom completion zsh)"                                   # ~/.zshrc
+kiwoom completion fish > ~/.config/fish/completions/kiwoom.fish   # fish
+kiwoom completion powershell | Out-String | Invoke-Expression     # PowerShell $PROFILE
+```
+
+It completes subcommands, options, choices (`--exchange KRX|NXT`) and the `--env-file` path, and after
+`kiwoom endpoints ` it completes api_ids (`ka10081`) and `module.method` names (`chart.stock_daily_chart`). The script is
+built from the command definitions each time it is printed, so print it again after an upgrade to pick up new options.
+The MCP server has the same command: `kiwoom-client-mcp completion bash` (including `config` client names and `--toolsets`
+module names).
+
 ## Debugging — repr · logs · timeout
 
 ```python
