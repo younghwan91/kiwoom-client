@@ -69,6 +69,30 @@ claude mcp add kiwoom -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --dem
 
 파이썬에서는 `KiwoomAPI.demo()`·`AsyncKiwoomAPI.demo(seed=...)`, CLI 에서는 `kiwoom --demo quote 삼성전자` 로 같은 데모 백엔드를 씁니다. 날짜는 오늘 기준 과거 영업일이고, 같은 `seed` 면 같은 데이터가 나옵니다.
 
+## 명세 전용 모드 (키 없이 TR 명세 검색)
+
+키 없이 "어떤 TR 을 어떻게 부르나"만 묻고 싶을 때 씁니다. `--spec-only`(또는 `KIWOOM_MCP_SPEC_ONLY=true`)로 띄우면 패키지 안 TR 카탈로그(국내·미국주식, 필드 설명·코드값·공식 오류코드 표)만 읽는 도구 4개와 `kiwoom://tr/{api_id}` 리소스만 등록합니다.
+
+```bash
+uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --spec-only
+claude mcp add kiwoom-spec -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --spec-only
+```
+
+다른 클라이언트용 설정은 `kiwoom-client-mcp config <클라이언트> --spec-only` 가 출력합니다.
+
+| 도구 | 하는 일 |
+|---|---|
+| `spec_search` | TR 을 키워드로 찾습니다(한글·영문·api_id, `market` 으로 `domestic`·`us` 를 좁힘). 결과마다 kiwoom-client 메서드 경로가 붙습니다 |
+| `spec_show` | TR 하나의 요청·응답 필드(필수 여부·길이·설명·코드값)와 URL |
+| `spec_snippet` | 그 TR 을 부르는 파이썬 코드. 국내는 `api.chart.stock_daily_chart(...)`, 미국주식은 `api.us.chart.daily_chart(...)` 이고, 늘 `is_mock=True`(모의투자)로 만들며 필수 필드는 인자, 선택 필드는 주석입니다. 주문·환전 TR 에는 실계좌 경고가 붙습니다 |
+| `spec_error_code` | 키움 공식 오류코드(예: 8005) — 메시지, kiwoom-client 가 내는 예외 클래스, 다음 할 일 힌트 |
+
+- **연결하지 않습니다.** 클라이언트 객체를 만들지 않고, 시세·계좌·주문 도구가 하나도 없습니다(`call_tool` 도 없음). 앱키가 환경에 있어도 쓰지 않고 그렇다고 stderr 에 알립니다. 데모(`--demo`)보다 우선합니다.
+- 명시적으로만 켜집니다. `KIWOOM_MCP_DEMO=auto`(키가 없으면 데모)는 그대로이고, 키가 없다고 명세 전용으로 바뀌지는 않습니다.
+- `kiwoom-client-mcp --spec-only doctor` 가 이 모드의 도구 수를 보여 주고 `--check-auth` 를 주어도 토큰을 발급하지 않습니다. Claude Desktop 번들에는 "명세 전용 모드" 스위치가 있습니다(기본 꺼짐).
+
+파이썬에서는 같은 정보를 `kiwoom_client.spec` 으로 봅니다(`spec.search("일봉")`, `spec.describe("ka10081")`, `spec.error_code(8005)`).
+
 ## 클라이언트에 붙이기
 
 ### Claude Desktop: 원클릭 번들 (.mcpb)
@@ -82,6 +106,7 @@ claude mcp add kiwoom -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --dem
 | 도구 목록 모드 | `smart` | `full`·`discovery` (아래 "컨텍스트 줄이기") |
 | 노출할 모듈 | 비움(전부) | 예: `market,chart,account` |
 | 데모 모드 | `auto` | `auto` 는 키가 비어 있으면 [데모](#데모-모드-키-없이-체험)(가상 데이터, 연결 없음), `true` 는 항상 데모, `false` 는 끔 |
+| 명세 전용 모드 | 꺼짐 | 켜면 키와 상관없이 [명세 전용](#명세-전용-모드-키-없이-tr-명세-검색)(TR 검색·코드 스니펫, 연결 없음) |
 
 번들에는 서버 코드가 들어 있지 않습니다. 처음 실행할 때 uv 가 PyPI 에서 번들과 같은 버전의 `kiwoom-client[mcp]` 를 받습니다. 직접 만들려면 `python scripts/build_mcpb.py` 를 실행합니다(Node.js 필요, 공식 `@anthropic-ai/mcpb` CLI 로 검증하고 팩).
 
@@ -104,6 +129,7 @@ kiwoom-client-mcp config gemini-cli       # ~/.gemini/settings.json
 |---|---|
 | `--live` | `KIWOOM_IS_MOCK=false`(실전 서버 조회). 주문 도구는 여전히 꺼져 있음 |
 | `--demo` | 키 없이 `--demo` 로 띄우는 설정([데모 모드](#데모-모드-키-없이-체험)) |
+| `--spec-only` | 키 없이 `--spec-only` 로 띄우는 설정([명세 전용 모드](#명세-전용-모드-키-없이-tr-명세-검색)) |
 | `--toolsets market,chart` | 노출할 모듈만 넣음 |
 | `--full` | TR 도구 전부를 목록에 올림(아래 "컨텍스트 줄이기") |
 | `--discovery` | 메타 도구 3개만 노출 |
@@ -122,6 +148,7 @@ claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_A
 |---|---|---|---|
 | `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET` | — | 앱키·시크릿키 (서버 실행 시 필수) | — |
 | `KIWOOM_IS_MOCK` | `--mock` | 모의투자 서버. true/false·1/0·yes/no 만 받고 그 밖의 값은 에러 | `false` (실전) |
+| `KIWOOM_MCP_SPEC_ONLY` | `--spec-only` | [명세 전용 모드](#명세-전용-모드-키-없이-tr-명세-검색): TR 검색·필드·코드 스니펫·오류코드 도구만, 키·연결·주문 도구 없음. 데모보다 우선 | `false` |
 | `KIWOOM_MCP_DEMO` | `--demo` | [데모 모드](#데모-모드-키-없이-체험): 키 불필요, 가상 데이터, 연결 없음. `auto` = 키가 없을 때만 | `false` |
 | `KIWOOM_MCP_TOOLSETS` | `--toolsets` | 노출할 모듈, 쉼표 구분. `all` = 전부 | 전부 |
 | `KIWOOM_MCP_MODE` | `--full`, `--discovery` | `smart`·`full`·`discovery` (아래 "컨텍스트 줄이기") | `smart` |

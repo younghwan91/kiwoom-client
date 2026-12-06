@@ -28,6 +28,7 @@ from kiwoom_client.mcp.guard import order_tools_allowed
 from kiwoom_client.mcp.modes import DEFAULT_MODE, MODES
 from kiwoom_client.mcp.modes import ENV_VAR as MODE_ENV_VAR
 from kiwoom_client.mcp.server import build_server
+from kiwoom_client.mcp.spec_only import ENV_VAR as SPEC_ONLY_ENV_VAR
 from kiwoom_client.mcp.toolsets import ENV_VAR as TOOLSETS_ENV_VAR
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +85,7 @@ def test_env_uses_the_package_variable_names():
         MODE_ENV_VAR,
         TOOLSETS_ENV_VAR,
         DEMO_ENV_VAR,
+        SPEC_ONLY_ENV_VAR,
         LIVE_ORDERS_ENV_VAR,
     }
 
@@ -158,7 +160,12 @@ def _host_env(monkeypatch, values: dict[str, str]) -> None:
     """Set the env the way Claude Desktop does: ${user_config.x} replaced, literals as is."""
     for name, template in ENV.items():
         key = re.fullmatch(r"\$\{user_config\.(\w+)\}", template)
-        monkeypatch.setenv(name, values[key.group(1)] if key else template)
+        if key is None:
+            monkeypatch.setenv(name, template)
+            continue
+        default = USER_CONFIG[key.group(1)].get("default", "")
+        fallback = str(default).lower() if isinstance(default, bool) else str(default)
+        monkeypatch.setenv(name, values.get(key.group(1), fallback))
 
 
 def test_bundle_env_overrides_a_live_order_opt_in_from_the_user_environment(monkeypatch):
@@ -217,3 +224,19 @@ def test_entry_point_runs_the_cli():
         check=True,
     )
     assert __version__ in proc.stdout
+
+
+def test_spec_only_is_off_by_default_and_wins_when_switched_on(monkeypatch):
+    """The bundle's defaults stay (demo=auto, spec-only off); switching spec-only on
+    starts the keyless spec server even with keys entered, never run_server."""
+    assert USER_CONFIG["spec_only"] == {
+        **USER_CONFIG["spec_only"], "type": "boolean", "default": False, "required": False
+    }
+    from kiwoom_client.mcp import spec_tools
+
+    calls: list[str] = []
+    monkeypatch.setattr(server_module, "run_server", lambda **kw: calls.append("server"))
+    monkeypatch.setattr(spec_tools, "run_spec_only_server", lambda: calls.append("spec"))
+    _host_env(monkeypatch, {"app_key": "k", "app_secret": "s", "spec_only": "true"})
+    cli.main([])
+    assert calls == ["spec"]
