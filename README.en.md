@@ -71,7 +71,7 @@ claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_A
   -e KIWOOM_IS_MOCK=true -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp
 ```
 
-**Try it without a key** (from the release after 0.5.0): add `--demo` and it runs with no account or app key, on synthetic quotes and a made-up account. It connects to nothing, orders are paper trades in memory, and every response is marked as synthetic (these are not real quotes).
+**Try it without a key** (0.6.0 and later): add `--demo` and it runs with no account or app key, on synthetic quotes and a made-up account. It connects to nothing, orders are paper trades in memory, and every response is marked as synthetic (these are not real quotes).
 
 ```bash
 uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --demo                         # just start the server

@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 ### Added
 
 - `KiwoomAPI.request_all()` / `AsyncKiwoomAPI.request_all()` — 연속조회를 끝까지 따라가 한 리스트로 돌려주는 공개 메서드입니다. 비공개 `api._client.request_all()` 대신 쓰며, 모듈 메서드처럼 `validate_params` 검사를 거칩니다. `request_all()` 에 키워드 인자 `strict=True` 를 주면 `max_pages` 에서 잘릴 때 경고 대신 `KiwoomError` 를 냅니다(기본은 경고). 쿡북·가이드·AI 규칙 파일이 공개 메서드를 안내합니다 (#180)

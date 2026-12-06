@@ -3,10 +3,10 @@
 # 같아야 한다 — tests/test_mcpb_bundle.py 가 본다.
 [project]
 name = "kiwoom-client-mcpb"
-version = "0.5.0"
+version = "0.6.0"
 description = "Claude Desktop bundle for the kiwoom-client MCP server"
 requires-python = ">=3.10"
-dependencies = ["kiwoom-client[mcp]==0.5.0"]
+dependencies = ["kiwoom-client[mcp]==0.6.0"]
 
 [tool.uv]
 package = false
