@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- 종목 검색: 종목 목록 캐시가 비어 있을 때 `find_stock`·`stock_code`·`stock_list` 를 동시에 부르면(MCP 병렬 도구 호출, 여러 스레드) 호출마다 ka10099 전체 목록을 따로 받던 것을 고쳤습니다. 이제 시장마다 한 번만 받고 나머지 호출은 그 결과를 기다려 씁니다(동기는 `threading.Lock`, 비동기는 `asyncio.Lock`). `refresh=True` 는 전처럼 매번 받습니다
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다
