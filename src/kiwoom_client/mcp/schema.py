@@ -27,7 +27,14 @@ _PAGING = {
 
 
 def field_description(field: spec.Field) -> str:
-    """필드 하나의 사람이 읽을 설명: ``한글명`` 또는 ``한글명 (필수)``."""
+    """필드 하나의 사람이 읽을 설명: ``한글명`` 또는 ``한글명 (필수)``.
+
+    Args:
+        field: 카탈로그 요청 필드.
+
+    Returns:
+        한글명(없으면 필드 id), 필수면 뒤에 ``" (필수)"``.
+    """
     head = field.name or field.id
     if field.required:
         head += " (필수)"
@@ -35,11 +42,27 @@ def field_description(field: spec.Field) -> str:
 
 
 def _field_schema(field: spec.Field) -> dict[str, Any]:
+    """요청 필드 하나의 JSON Schema.
+
+    Args:
+        field: 카탈로그 요청 필드.
+
+    Returns:
+        :func:`field_description` 을 설명으로 단 문자열 스키마.
+    """
     return {"type": "string", "description": field_description(field)}
 
 
 def params_schema(tr: spec.TRSpec) -> dict[str, Any]:
-    """TR 요청 바디(``params``)의 JSON Schema."""
+    """TR 요청 바디(``params``)의 JSON Schema.
+
+    Args:
+        tr: TR 카탈로그 항목.
+
+    Returns:
+        :data:`RESERVED_ARGUMENTS` 를 뺀 요청 필드를 ``properties`` 로, 필수 필드가
+        있으면 ``required`` 로 담은 object 스키마 (``additionalProperties`` 허용).
+    """
     fields = [f for f in tr.request_fields if f.id not in RESERVED_ARGUMENTS]
     schema: dict[str, Any] = {
         "type": "object",
@@ -54,7 +77,11 @@ def params_schema(tr: spec.TRSpec) -> dict[str, Any]:
 
 
 def generic_rest_input_schema() -> dict[str, Any]:
-    """카탈로그에 없는 메서드용 — 예전 스키마 그대로."""
+    """카탈로그에 없는 메서드용 — 예전 스키마 그대로.
+
+    Returns:
+        ``cont_yn``·``next_key``·자유 형식 ``params`` 를 받는 object 스키마.
+    """
     return {
         "type": "object",
         "properties": {
@@ -65,7 +92,17 @@ def generic_rest_input_schema() -> dict[str, Any]:
 
 
 def rest_input_schema(module_name: str, method_name: str) -> dict[str, Any]:
-    """``api.<module_name>.<method_name>`` 도구의 입력 스키마."""
+    """``api.<module_name>.<method_name>`` 도구의 입력 스키마.
+
+    Args:
+        module_name: 엔드포인트 모듈 이름.
+        method_name: 그 모듈의 메서드 이름.
+
+    Returns:
+        카탈로그에 있으면 :func:`params_schema` 를 ``params`` 로 담은 스키마
+        (필수 요청 필드가 있으면 ``params`` 도 필수), 없으면
+        :func:`generic_rest_input_schema`.
+    """
     try:
         tr = spec.for_method(module_name, method_name)
     except KeyError:
@@ -85,6 +122,16 @@ def split_arguments(arguments: dict[str, Any]) -> tuple[dict[str, Any], str, str
 
     스키마는 ``params`` 로 감싸지만, 필드를 최상위에 평평하게 넣는 클라이언트도 받는다.
     둘 다 있으면 ``params`` 쪽이 이긴다.
+
+    Args:
+        arguments: MCP 도구 호출 인자.
+
+    Returns:
+        ``(요청 바디, cont_yn, next_key)``. ``cont_yn`` 기본값 ``"N"``,
+        ``next_key`` 기본값 ``""``.
+
+    Raises:
+        ValueError: ``params`` 가 객체(dict)가 아닐 때.
     """
     nested = arguments.get("params") or {}
     if not isinstance(nested, dict):
@@ -100,13 +147,28 @@ _RESPONSE_PREVIEW = 6
 
 
 def _preview(fields: list[spec.Field]) -> str:
+    """응답 필드 목록을 앞 :data:`_RESPONSE_PREVIEW` 개만 한 줄로 줄인다.
+
+    Args:
+        fields: 응답 필드들.
+
+    Returns:
+        ``"id(한글명), ..."``, 남는 필드가 있으면 뒤에 ``" 외 N개"``.
+    """
     shown = ", ".join(f"{f.id}({f.name})" if f.name else f.id for f in fields[:_RESPONSE_PREVIEW])
     rest = len(fields) - _RESPONSE_PREVIEW
     return f"{shown} 외 {rest}개" if rest > 0 else shown
 
 
 def response_summary(tr: spec.TRSpec) -> list[str]:
-    """응답에서 무엇이 돌아오는지 — 최상위 필드와 목록(list) 필드별 핵심 항목."""
+    """응답에서 무엇이 돌아오는지 — 최상위 필드와 목록(list) 필드별 핵심 항목.
+
+    Args:
+        tr: TR 카탈로그 항목.
+
+    Returns:
+        설명에 넣을 줄들: 최상위 필드 한 줄(있으면), 목록 필드마다 한 줄.
+    """
     top = [f for f in tr.response if f.parent is None and f.type != "list"]
     lists = [f for f in tr.response if f.type == "list"]
     lines = []
@@ -120,7 +182,16 @@ def response_summary(tr: spec.TRSpec) -> list[str]:
 
 
 def rest_tool_description(module_name: str, method_name: str, docstring: str) -> str:
-    """REST 도구 설명 — 독스트링 첫 줄 + 공식 TR 이름·api_id·URL·응답 핵심 필드 (카탈로그에서)."""
+    """REST 도구 설명 — 독스트링 첫 줄 + 공식 TR 이름·api_id·URL·응답 핵심 필드 (카탈로그에서).
+
+    Args:
+        module_name: 엔드포인트 모듈 이름.
+        method_name: 그 모듈의 메서드 이름.
+        docstring: 엔드포인트 메서드의 독스트링.
+
+    Returns:
+        줄바꿈으로 이은 설명. 카탈로그에 없는 메서드면 독스트링 전체(앞뒤 공백 제거).
+    """
     first = docstring.strip().splitlines()[0] if docstring.strip() else method_name
     try:
         tr = spec.for_method(module_name, method_name)

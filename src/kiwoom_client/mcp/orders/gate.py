@@ -35,6 +35,13 @@ def with_token_argument(schema: dict[str, Any]) -> dict[str, Any]:
 
     ``params`` is closed (``additionalProperties: false``): the gate refuses
     any field the TR catalog doesn't list, and the schema says so up front.
+
+    Args:
+        schema: The raw TR tool's input schema; not modified.
+
+    Returns:
+        A new schema with ``confirm_token`` added and, when ``params`` lists
+        properties, ``params`` closed with a note in its description.
     """
     properties = dict(schema.get("properties", {}))
     params = properties.get("params")
@@ -74,19 +81,35 @@ OUTCOME_UNKNOWN = (
 
 @dataclass(frozen=True)
 class OrderCall:
-    """One order as it would reach Kiwoom: the TR tool and its request body."""
+    """One order as it would reach Kiwoom: the TR tool and its request body.
+
+    Attributes:
+        tool: Raw TR order tool name (e.g. ``order_buy_order``).
+        params: Request body as it will be sent.
+    """
 
     tool: str
     params: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def body(self) -> dict[str, str]:
+        """The request body normalised as tokens see it (:func:`normalize_params`)."""
         return normalize_params(self.params)
 
 
 def pop_token(arguments: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
     """Take ``confirm_token`` out of tool arguments (top level or inside
-    ``params``) so it is never sent to Kiwoom as a request field."""
+    ``params``) so it is never sent to Kiwoom as a request field.
+
+    A top-level token wins over one inside ``params``; both are removed.
+
+    Args:
+        arguments: Tool arguments; not modified.
+
+    Returns:
+        ``(arguments without the token, token)``; the token is ``None`` when
+        absent or empty.
+    """
     arguments = dict(arguments)
     token = arguments.pop(TOKEN_ARGUMENT, None)
     nested = arguments.get("params")
@@ -107,7 +130,14 @@ _KST = timezone(timedelta(hours=9))
 
 @dataclass(frozen=True)
 class OrderFacts:
-    """What the limits look at, read from a TR call's body."""
+    """What the limits look at, read from a TR call's body.
+
+    Attributes:
+        kind: ``new``, ``modify``, ``cancel`` or ``other``.
+        stock: Upper-cased ``stk_cd`` (empty when missing).
+        qty: Order quantity, or ``None`` when absent or unreadable.
+        price: Positive unit price, or ``None`` (market-type orders included).
+    """
 
     kind: str  # "new" | "modify" | "cancel" | "other"
     stock: str
@@ -116,14 +146,72 @@ class OrderFacts:
 
 
 def _int(value: Any) -> int | None:
-    try:
-        number = Decimal(str(value).strip().replace(",", ""))
-    except InvalidOperation:
+    """Parse a whole number, allowing ``,`` separators.
+
+    Args:
+        value: Any value; converted with ``str``.
+
+    Returns:
+        The integer, or ``None`` when it is not a number, not finite
+        (``Infinity``, ``NaN``, ``sNaN``) or has a fraction.
+    """
+    number = _decimal(value)
+    if number is None or not number.is_finite():
         return None
     return int(number) if number == number.to_integral_value() else None
 
 
+def _decimal(value: Any) -> Decimal | None:
+    """``value`` as a Decimal (``,`` separators allowed), or ``None`` if it isn't one.
+
+    Args:
+        value: Any value; converted with ``str``.
+
+    Returns:
+        The Decimal, which may be ``Infinity`` or ``NaN``; ``None`` when unreadable.
+    """
+    try:
+        return Decimal(str(value).strip().replace(",", ""))
+    except InvalidOperation:
+        return None
+
+
+#: Body fields holding a quantity or a price. ``Infinity``/``NaN`` there is
+#: never an order, and would otherwise read as "no price" (bounded by 상한가).
+_NUMBER_FIELDS = ("ord_qty", "ord_uv", "cond_uv", "mdfy_qty", "mdfy_uv", "mdfy_cond_uv", "cncl_qty")
+
+
+def non_finite_fields(body: Mapping[str, Any]) -> list[str]:
+    """Quantity/price fields of ``body`` whose value is ``Infinity`` or ``NaN``.
+
+    Args:
+        body: An order's request body.
+
+    Returns:
+        ``key=value`` texts, in :data:`_NUMBER_FIELDS` order; empty when none.
+    """
+    found: list[str] = []
+    for key in _NUMBER_FIELDS:
+        if key in body:
+            number = _decimal(body[key])
+            if number is not None and not number.is_finite():
+                found.append(f"{key}={body[key]!r}")
+    return found
+
+
 def order_facts(call: OrderCall) -> OrderFacts:
+    """Read the kind, stock, quantity and price the limits check from ``call``.
+
+    The kind comes from the tool name suffix. For a new order whose ``trde_tp``
+    is not a pure limit type (see :func:`price_bounded`) the price is left
+    ``None`` so the amount limit uses the upper price limit instead.
+
+    Args:
+        call: The order.
+
+    Returns:
+        The facts.
+    """
     body = call.body
     stock = body.get("stk_cd", "").strip().upper()
     if call.tool.endswith(("_buy_order", "_sell_order")):
@@ -150,7 +238,14 @@ def order_facts(call: OrderCall) -> OrderFacts:
 
 
 class OrderGate:
-    """Holds this server process's tokens, order policy and daily count."""
+    """Holds this server process's tokens, order policy and daily count.
+
+    Attributes:
+        policy: The order policy enforced.
+        audit: Audit log, or ``None`` when auditing is off.
+        tokens: Confirmation token store.
+        sent_today: Orders sent to Kiwoom on the current KST day.
+    """
 
     def __init__(
         self,
@@ -162,6 +257,17 @@ class OrderGate:
         monotonic: Callable[[], float] = time.monotonic,
         audit: AuditLog | None = None,
     ) -> None:
+        """Set up the gate for one server process.
+
+        Args:
+            policy: The order policy to enforce.
+            tokens: Token store; ``None`` makes one with ``policy.confirm_ttl``.
+            quote: Upper-limit price lookup for market orders' amount check;
+                ``None`` means such orders can't be bounded.
+            now: Clock for the daily count (KST by default).
+            monotonic: Clock for the duplicate window.
+            audit: Audit log; ``None`` opens ``policy.audit_log`` when set.
+        """
         self.policy = policy
         if audit is None and policy.audit_log is not None:
             audit = AuditLog(policy.audit_log)
@@ -175,13 +281,21 @@ class OrderGate:
         self._recent: dict[bytes, float] = {}  # canonical order -> when it was sent
 
     def issue(self, call: OrderCall) -> dict[str, Any]:
-        """Token fields to add to a preview of ``call``."""
+        """Token fields to add to a preview of ``call``.
+
+        Args:
+            call: The previewed order.
+
+        Returns:
+            ``{"confirm_token": ..., "confirm_expires_in": <seconds>}``.
+        """
         return {
             TOKEN_ARGUMENT: self.tokens.issue(call.tool, call.body),
             "confirm_expires_in": self.tokens.ttl,
         }
 
     def _roll_day(self) -> None:
+        """Reset the daily count when the KST date has changed."""
         today = self._now().date()
         if today != self._day:
             self._day, self.sent_today = today, 0
@@ -192,6 +306,12 @@ class OrderGate:
 
         Used both by ``order_preview`` (as errors, no token) and right before
         sending (as a refusal). Unset limits check nothing.
+
+        Args:
+            call: The order.
+
+        Returns:
+            Human-readable reasons in Korean; empty when the order may go.
         """
         policy, facts = self.policy, order_facts(call)
         found: list[str] = []
@@ -204,6 +324,11 @@ class OrderGate:
             found.append(
                 f"{call.tool} 가 받지 않는 필드가 있습니다: {', '.join(unknown)} — "
                 "TR 카탈로그의 요청 필드만 보낼 수 있습니다(입력 스키마 참고)"
+            )
+        not_finite = non_finite_fields(call.body)
+        if not_finite:
+            found.append(
+                f"수량·단가가 유한한 숫자가 아닙니다(Infinity·NaN): {', '.join(not_finite)}"
             )
         if policy.allowed_stocks is not None and facts.stock not in policy.allowed_stocks:
             found.append(
@@ -229,7 +354,17 @@ class OrderGate:
         return found
 
     def duplicate_of_recent(self, call: OrderCall) -> float | None:
-        """Seconds since the exact same order was sent, if within the window."""
+        """Seconds since the exact same order was sent, if within the window.
+
+        Entries older than the window are forgotten on each call.
+
+        Args:
+            call: The order.
+
+        Returns:
+            Seconds since the same order was sent, or ``None`` when it wasn't
+            sent within the window or the window is off.
+        """
         window = self.policy.duplicate_window
         if window <= 0:
             return None
@@ -240,6 +375,14 @@ class OrderGate:
         return None if sent is None else now - sent
 
     def _duplicate_problem(self, call: OrderCall) -> str | None:
+        """Refusal reason when ``call`` repeats a recent order.
+
+        Args:
+            call: The order.
+
+        Returns:
+            The Korean reason, or ``None`` when it is not a duplicate.
+        """
         ago = self.duplicate_of_recent(call)
         if ago is None:
             return None
@@ -250,6 +393,18 @@ class OrderGate:
         )
 
     async def _amount_problems(self, facts: OrderFacts, limit: int) -> list[str]:
+        """Check the order amount (price x quantity) against ``limit``.
+
+        Without a unit price the upper price limit from the quote lookup is
+        used; if that can't be had, the order is refused as uncheckable.
+
+        Args:
+            facts: The order's facts; ``qty`` must not be ``None``.
+            limit: Largest amount allowed (원).
+
+        Returns:
+            One Korean reason, or an empty list when within the limit.
+        """
         assert facts.qty is not None
         price, basis = facts.price, "단가"
         if price is None:
@@ -288,6 +443,16 @@ class OrderGate:
         to ``sender`` and again when the outcome is known (answer, error or
         cancellation), so the window counts from the moment a retry becomes
         possible — not from a send whose reply took longer than the window.
+
+        Args:
+            call: The order to send.
+            token: The ``confirm_token`` given, or ``None``.
+            require_token: Whether a token is mandatory for this call.
+            sender: Coroutine factory that actually sends the order.
+            via: Tool name the agent called; defaults to ``call.tool`` in the log.
+
+        Returns:
+            Whatever ``sender`` returned.
 
         Raises:
             OrderRejected: any check failed — ``sender`` was not called.
@@ -339,6 +504,14 @@ class OrderGate:
             self._recent[key] = self._monotonic()
 
     def _audit(self, event: str, call: OrderCall, via: str | None, **fields: Any) -> None:
+        """Record one event for ``call`` when auditing is on.
+
+        Args:
+            event: Event name (``rejected``, ``sent``, ``failed``).
+            call: The order.
+            via: Tool name the agent called; ``None`` logs ``call.tool``.
+            **fields: Extra fields for the line.
+        """
         if self.audit is not None:
             self.audit.record(event, via=via or call.tool, tool=call.tool,
                               params=dict(call.params), **fields)  # fmt: skip
@@ -347,13 +520,25 @@ class OrderGate:
         self, via: str, arguments: Mapping[str, Any], reasons: list[str], *, token_given: bool
     ) -> None:
         """Log a refusal that came before any TR call could be built (bad or
-        unknown tool arguments). ``arguments`` must already be without the token."""
+        unknown tool arguments). ``arguments`` must already be without the token.
+
+        Args:
+            via: Tool name the agent called.
+            arguments: Tool arguments, token removed.
+            reasons: Why the call was refused.
+            token_given: Whether the caller sent a token.
+        """
         if self.audit is not None:
             self.audit.record("rejected", via=via, arguments=dict(arguments),
                               reasons=reasons, token_given=token_given)  # fmt: skip
 
     def audit_preview(self, preview: Mapping[str, Any]) -> None:
-        """Log one ``order_preview`` result (never its token)."""
+        """Log one ``order_preview`` result (never its token).
+
+        Args:
+            preview: The preview dict; only its call, params, errors, warning
+                count and whether a token was issued are logged.
+        """
         if self.audit is None:
             return
         self.audit.record(
@@ -375,7 +560,22 @@ class OrderGate:
         body_of: Callable[[dict[str, Any]], Mapping[str, Any]],
     ) -> Any:
         """Raw TR order tool: strip the token, check, then ``dispatch`` the
-        remaining arguments. ``body_of`` extracts the request body."""
+        remaining arguments. ``body_of`` extracts the request body.
+
+        A token is required when ``policy.require_confirm`` is on.
+
+        Args:
+            tool: Raw TR order tool name.
+            arguments: Tool arguments, token possibly included.
+            dispatch: Coroutine that sends the token-free arguments.
+            body_of: Extracts the request body from the token-free arguments.
+
+        Returns:
+            Whatever ``dispatch`` returned.
+
+        Raises:
+            OrderRejected: any check failed — nothing was sent.
+        """
         clean, token = pop_token(arguments)
         call = OrderCall(tool, body_of(clean))
         return await self.send(

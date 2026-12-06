@@ -76,12 +76,26 @@ class ModuleRegistry(Generic[ResponseT]):
 
         ``target`` 은 api_id(``"ka10001"``), ``"stock_info.basic_stock_info"``, 또는
         ``api.stock_info.basic_stock_info`` 같은 메서드. ``print(api.describe("ka10001"))``.
+
+        Args:
+            target: :func:`kiwoom_client.spec.resolve` 가 받는 것 무엇이든.
+
+        Returns:
+            :func:`kiwoom_client.spec.describe` 의 여러 줄 도움말.
+
+        Raises:
+            KeyError: 카탈로그에 없는 api_id 이거나 엔드포인트 메서드가 아닐 때.
         """
         from kiwoom_client import spec
 
         return spec.describe(target)
 
     def _init_modules(self) -> None:
+        """Reset every module slot to None; each property builds its module on first use.
+
+        The facades call it at the end of ``__init__``; the properties read
+        ``self._client`` only when they build a module.
+        """
         self._account: Account[ResponseT] | None = None
         self._stock_info: StockInfo[ResponseT] | None = None
         self._market: Market[ResponseT] | None = None

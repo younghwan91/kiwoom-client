@@ -88,11 +88,29 @@ class TRSpec:
         return tuple(f.id for f in self.request_fields if f.required)
 
     def request_field(self, field_id: str) -> Field | None:
-        """최상위 요청 필드 하나를 id 로 찾는다."""
+        """최상위 요청 필드 하나를 id 로 찾는다.
+
+        Args:
+            field_id: 찾을 필드 id (예: ``"stk_cd"``).
+
+        Returns:
+            :attr:`request_fields` 중 id 가 같은 첫 필드. list 자식이거나 없으면 ``None``.
+        """
         return next((f for f in self.request_fields if f.id == field_id), None)
 
 
 def _field(raw: Mapping[str, Any]) -> Field:
+    """카탈로그 JSON 의 필드 항목 하나를 :class:`Field` 로 만든다.
+
+    Args:
+        raw: ``id`` 는 필수, 나머지 키는 없으면 기본값 (``type`` 은 ``"string"``).
+
+    Returns:
+        만든 필드. ``codes`` 는 읽기 전용 매핑으로 감싼다.
+
+    Raises:
+        KeyError: ``id`` 가 없을 때.
+    """
     return Field(
         id=raw["id"],
         name=raw.get("name", ""),
@@ -106,6 +124,18 @@ def _field(raw: Mapping[str, Any]) -> Field:
 
 
 def _tr(raw: Mapping[str, Any]) -> TRSpec:
+    """카탈로그 JSON 의 TR 항목 하나를 :class:`TRSpec` 으로 만든다.
+
+    Args:
+        raw: ``api_id`` 는 필수, 나머지 키는 없으면 기본값 (``method`` 는 ``"POST"``,
+            ``transport`` 는 ``"rest"``, ``source`` 는 ``"official"``).
+
+    Returns:
+        요청·응답 필드까지 :func:`_field` 로 바꾼 명세.
+
+    Raises:
+        KeyError: ``api_id`` 나 필드의 ``id`` 가 없을 때.
+    """
     return TRSpec(
         api_id=raw["api_id"],
         name=raw.get("name", ""),
@@ -122,6 +152,11 @@ def _tr(raw: Mapping[str, Any]) -> TRSpec:
 
 @lru_cache(maxsize=1)
 def _raw_catalog() -> dict[str, Any]:
+    """패키지에 든 ``catalog.json`` 을 읽는다 (한 번만 읽고 캐시).
+
+    Returns:
+        ``"trs"``·``"source"`` 키를 가진 JSON 객체 그대로.
+    """
     text = resources.files(__name__).joinpath("catalog.json").read_text(encoding="utf-8")
     data: dict[str, Any] = json.loads(text)
     return data
@@ -129,6 +164,11 @@ def _raw_catalog() -> dict[str, Any]:
 
 @lru_cache(maxsize=1)
 def _specs() -> Mapping[str, TRSpec]:
+    """api_id → :class:`TRSpec` 읽기 전용 매핑 (한 번만 만들고 캐시).
+
+    Returns:
+        카탈로그 ``"trs"`` 의 모든 TR.
+    """
     return MappingProxyType({k: _tr(v) for k, v in _raw_catalog()["trs"].items()})
 
 
@@ -164,9 +204,18 @@ class _Recorder:
     """메서드를 불러 보고 어떤 (url, api_id) 로 나가는지만 적는 가짜 클라이언트."""
 
     def __init__(self) -> None:
+        """빈 기록으로 시작한다. ``calls`` 에 ``(url, api_id)`` 가 순서대로 쌓인다."""
         self.calls: list[tuple[str, str]] = []
 
     def request(self, resource_url: str, api_id: str, *args: Any, **kwargs: Any) -> None:
+        """요청을 보내지 않고 ``(resource_url, api_id)`` 만 ``calls`` 에 더한다.
+
+        Args:
+            resource_url: 엔드포인트 경로.
+            api_id: TR 코드.
+            *args: 무시한다.
+            **kwargs: 무시한다 (바디·연속조회 키 등).
+        """
         self.calls.append((resource_url, api_id))
 
 
@@ -203,7 +252,13 @@ def endpoint_index() -> Mapping[tuple[str, str], str]:
 @lru_cache(maxsize=1)
 def _module_classes() -> Mapping[type, str]:
     """엔드포인트 모듈 클래스 → 모듈 경로 (``Account`` → ``"account"``,
-    ``USAccount`` → ``"us.account"``)."""
+    ``USAccount`` → ``"us.account"``).
+
+    :class:`_Recorder` 를 끼운 레지스트리로 모듈을 한 번씩 만들어 얻는다 (한 번만, 캐시).
+
+    Returns:
+        ``REST_MODULE_PATHS`` 의 모든 모듈 (조건검색·미국주식 포함) 에 대한 읽기 전용 매핑.
+    """
     from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 
     registry: ModuleRegistry[Any] = ModuleRegistry()
@@ -285,6 +340,8 @@ def describe(target: Any) -> str:
         suffix = " (list)" if f.type == "list" else ""
         lines.append(f"  {label:<24} {f.name}{suffix}")
     return "\n".join(lines)
+
+
 def field_names(api_id: str) -> dict[str, str]:
     """응답 필드 id → 한글명. 실시간 타입(``"0B"``)이면 FID(``"10"``) → ``"현재가"``.
 

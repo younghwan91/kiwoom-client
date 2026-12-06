@@ -113,11 +113,6 @@ class TestOddBodies:
             with pytest.raises(ValueError):
                 client.request(PATH, "ka10001")
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="a JSON array/scalar body hits data['cont-yn'] = ... and raises a bare "
-        "TypeError instead of a KiwoomError (base.py:399-402)",
-    )
     def test_non_object_json_body_is_a_kiwoom_error(self, httpx_mock):
         httpx_mock.add_response(url=URL, json=[{"return_code": 0}])
         with _client() as client:
@@ -201,12 +196,11 @@ class TestRequestAllLimits:
         with _client() as client:
             assert client.request_all(PATH, "ka10099", data_key="list") == [{"n": 1}]
 
-    def test_missing_data_key_appends_whole_page(self, httpx_mock):
+    def test_missing_data_key_adds_nothing(self, httpx_mock):
+        # Before #180 the whole page dict was appended as if it were a row.
         httpx_mock.add_response(url=URL, json={"return_code": 0, "other": [1]})
         with _client() as client:
-            items = client.request_all(PATH, "ka10099", data_key="list")
-        assert len(items) == 1
-        assert items[0]["other"] == [1]
+            assert client.request_all(PATH, "ka10099", data_key="list") == []
 
     def test_non_list_data_key_value_adds_nothing(self, httpx_mock):
         httpx_mock.add_response(url=URL, json={"return_code": 0, "list": {"n": 1}})

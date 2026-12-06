@@ -42,9 +42,9 @@ if not holdings.empty:
           .sort_values("evlt_amt", ascending=False).to_string(index=False))
 ```
 
-- `to_number()` · `normalize()` · `to_dataframe()` treat zero-padded strings (`"005930"`) as **codes and leave them as
-  strings.** So that amount fields still compute when they arrive zero-padded, this example converts them itself with
-  `num()`.
+- Balance amounts arrive zero-padded (`"000000070000"`). Up to 0.5.0, `to_dataframe()` · `normalize()` treated such
+  values as **codes and left them as strings**; later versions turn them into numbers unless the field is a code, date
+  or type. So the result is the same on any version, this example reads with `numeric=False` and converts with `num()`.
 - With many holdings a continuation query kicks in — put `evaluation_balance_detail` into the loop from
   [pagination](pagination.md).
 - TRs the mock-trading server does not support come back as `KiwoomUnsupportedError` (Kiwoom error 8104).

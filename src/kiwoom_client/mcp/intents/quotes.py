@@ -39,7 +39,14 @@ QUOTE_FIELDS: dict[str, tuple[str, Any]] = {
 
 
 def parse_stock_list(value: Any) -> list[str]:
-    """``["삼성전자", "000660"]`` or ``"삼성전자, 000660"`` → list of non-blank strings."""
+    """``["삼성전자", "000660"]`` or ``"삼성전자, 000660"`` → list of non-blank strings.
+
+    Args:
+        value: A comma-separated string, an iterable of items, or ``None``.
+
+    Returns:
+        The stripped, non-blank items in order (empty for ``None``).
+    """
     if value is None:
         return []
     items = value.split(",") if isinstance(value, str) else list(value)
@@ -50,6 +57,17 @@ async def fetch_quotes(api: Any, codes: Sequence[str]) -> dict[str, dict[str, An
     """Quotes for ``codes`` (at most :data:`MAX_STOCKS`), keyed by plain code.
 
     Codes Kiwoom doesn't return are simply absent from the result.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        codes: Plain stock codes; duplicates are sent once.
+
+    Returns:
+        Plain code -> quote row (``code`` plus :data:`QUOTE_FIELDS`); empty
+        when ``codes`` is empty (no request is made).
+
+    Raises:
+        ValueError: if more than :data:`MAX_STOCKS` distinct codes are given.
     """
     unique = list(dict.fromkeys(codes))
     if not unique:
@@ -68,6 +86,22 @@ async def fetch_quotes(api: Any, codes: Sequence[str]) -> dict[str, dict[str, An
 
 
 async def get_quotes(api: Any, stocks: Any) -> dict[str, Any]:
+    """Serve ``get_quotes``: resolve each stock, then fetch all quotes in one call.
+
+    A stock that can't be resolved, or that Kiwoom doesn't return, becomes an
+    ``error`` row while the others still answer.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        stocks: Stock names or codes, as a list or a comma-separated string.
+
+    Returns:
+        ``{"source", "requested", "failed", "quotes"}``, with one row per
+        requested stock in request order.
+
+    Raises:
+        ValueError: if no stock is given or more than :data:`MAX_STOCKS` are.
+    """
     queries = parse_stock_list(stocks)
     if not queries:
         raise ValueError("stocks(종목명 또는 코드 목록)이 필요합니다")
@@ -100,7 +134,17 @@ async def get_quotes(api: Any, stocks: Any) -> dict[str, Any]:
 
 @register
 def quote_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the ``get_quotes`` intent tool.
+
+    Args:
+        _context: Unused; this tool needs no WebSocket session.
+
+    Returns:
+        A one-item list with the ``get_quotes`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`get_quotes` with the ``stocks`` argument."""
         return await get_quotes(api, arguments.get("stocks"))
 
     return [

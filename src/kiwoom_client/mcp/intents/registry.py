@@ -29,6 +29,9 @@ class IntentContext:
     ``session`` is the server's shared WebSocket session (condition search,
     real-time watch). ``None`` when the server was built without one, e.g. in
     tests that only list tools.
+
+    Attributes:
+        session: The server's WebSocket session, or ``None``.
     """
 
     session: Any = None
@@ -41,13 +44,27 @@ _FACTORIES: list[Factory] = []
 
 def register(factory: Factory) -> Factory:
     """Decorator: add a factory of intent tools. Order of registration is
-    the order tools are listed in."""
+    the order tools are listed in.
+
+    Args:
+        factory: Function that builds a module's tools from an :class:`IntentContext`.
+
+    Returns:
+        ``factory`` itself, unchanged.
+    """
     _FACTORIES.append(factory)
     return factory
 
 
 def build_intent_tools(context: IntentContext | None = None) -> list[LocalTool]:
     """Every registered intent tool, in registration order.
+
+    Args:
+        context: Context passed to every factory; ``None`` uses a default
+            :class:`IntentContext` (no session).
+
+    Returns:
+        The tools of every registered factory, concatenated.
 
     Raises:
         RuntimeError: if two tools share a name.
@@ -76,6 +93,19 @@ def read_only_tool(
 
     ``example`` is appended to the description (``예: {...}``) so the agent
     sees a valid call, and tests call every tool with it.
+
+    Args:
+        name: Tool name.
+        title: Human-readable title (also the annotation title).
+        description: Tool description; the example is appended to it.
+        properties: JSON schema ``properties`` of the arguments.
+        toolset: Toolset the tool belongs to.
+        handler: ``handler(api, arguments)`` coroutine.
+        example: Arguments of a valid call.
+        required: Names of required arguments; omitted from the schema when empty.
+
+    Returns:
+        The tool, annotated read-only, non-destructive and open-world.
     """
     description = f"{description} 예: {json.dumps(example, ensure_ascii=False)}"
     schema: dict[str, Any] = {"type": "object", "properties": properties}

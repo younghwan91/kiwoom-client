@@ -298,11 +298,6 @@ class TestIssueTokenFailures:
                 auth.get_valid_token()
         assert not cache.exists()
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="a 200 reply with a non-JSON body escapes as json.JSONDecodeError: "
-        "issue_token() only wraps httpx.HTTPError (auth.py:288-297)",
-    )
     def test_non_json_200_is_an_auth_error(self, httpx_mock):
         httpx_mock.add_response(url=TOKEN_URL, text="<html>maintenance</html>")
         with KiwoomAuth("key", "secret", BASE) as auth:

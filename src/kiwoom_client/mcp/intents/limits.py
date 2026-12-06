@@ -19,6 +19,14 @@ MAX_ROWS = 500
 def row_count(value: Any, *, default: int = DEFAULT_ROWS, maximum: int = MAX_ROWS) -> int:
     """``value`` as a row count in ``[1, maximum]``; ``default`` when unset.
 
+    Args:
+        value: The raw ``count`` argument (int, numeric string, blank or ``None``).
+        default: Count returned when ``value`` is ``None`` or a blank string.
+        maximum: Upper bound the count is clamped to.
+
+    Returns:
+        The count clamped into ``[1, maximum]``.
+
     Raises:
         ValueError: if ``value`` is not an integer.
     """
@@ -34,7 +42,15 @@ def row_count(value: Any, *, default: int = DEFAULT_ROWS, maximum: int = MAX_ROW
 
 
 def count_schema(default: int = DEFAULT_ROWS, maximum: int = MAX_ROWS) -> dict[str, Any]:
-    """JSON schema for a ``count`` argument."""
+    """JSON schema for a ``count`` argument.
+
+    Args:
+        default: Default row count advertised in the schema.
+        maximum: Maximum row count advertised in the schema.
+
+    Returns:
+        An integer schema bounded to ``[1, maximum]`` with a Korean description.
+    """
     return {
         "type": "integer",
         "minimum": 1,

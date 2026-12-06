@@ -25,6 +25,13 @@ def demo_from_env(env: Mapping[str, str] | None = None, *, have_keys: bool = Tru
 
     ``auto`` is ``True`` exactly when ``have_keys`` is false.
 
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+        have_keys: Whether an app key and secret are set (decides ``auto``).
+
+    Returns:
+        Whether the server should run in demo mode.
+
     Raises:
         ValueError: a value that is neither ``auto`` nor a recognised boolean.
     """

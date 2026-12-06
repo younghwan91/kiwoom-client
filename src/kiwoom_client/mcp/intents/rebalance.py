@@ -35,6 +35,16 @@ NOTE = (
 
 @dataclass(frozen=True)
 class Position:
+    """One holding as the planner sees it.
+
+    Attributes:
+        code: Stock code.
+        name: Stock name, if known.
+        qty: Shares held.
+        sellable_qty: Shares that can be sold now.
+        price: Current price (원).
+    """
+
     code: str
     name: str | None
     qty: int
@@ -44,6 +54,16 @@ class Position:
 
 @dataclass
 class Plan:
+    """A rebalancing plan; nothing in it has been sent.
+
+    Attributes:
+        orders: Sell rows first, then buy rows, each with ``order_preview_args``.
+        holds: Rows for stocks left as they are.
+        basis: Amounts the plan was computed from.
+        summary: Sell/buy totals and the estimated cash afterwards.
+        warnings: Things the person should know (cut quantities, fees ...).
+    """
+
     orders: list[dict[str, Any]] = field(default_factory=list)
     holds: list[dict[str, Any]] = field(default_factory=list)
     basis: dict[str, Any] = field(default_factory=dict)
@@ -57,6 +77,13 @@ def normalize_weights(raw: dict[str, Any]) -> tuple[dict[str, float], float]:
     Weights may be fractions (0.3) or percents (30); if any weight is above
     1 they are all read as percents. The stock and cash weights may not add
     up to more than 100%.
+
+    Args:
+        raw: Stock name/code (or a :data:`CASH_KEYS` key) -> weight; a
+            trailing ``%`` is allowed.
+
+    Returns:
+        ``(stock fractions keyed by the stripped key, explicit cash fraction)``.
 
     Raises:
         ValueError: negative, non-numeric or over-100% weights, or no stocks.
@@ -85,6 +112,15 @@ def normalize_weights(raw: dict[str, Any]) -> tuple[dict[str, float], float]:
 
 
 def _limit_price(price: float, side: str) -> int:
+    """A KRX tick-valid limit price near ``price``.
+
+    Args:
+        price: Current price (원).
+        side: ``buy`` (round down) or ``sell`` (round up).
+
+    Returns:
+        ``price`` itself when already on a tick, else the rounded tick price.
+    """
     value = Decimal(str(price))
     if is_on_tick(value):
         return int(value)
@@ -92,6 +128,15 @@ def _limit_price(price: float, side: str) -> int:
 
 
 def _pct(part: float, whole: float) -> float:
+    """``part`` as a percentage of ``whole``, rounded to 2 decimals.
+
+    Args:
+        part: The share's amount.
+        whole: The total amount.
+
+    Returns:
+        The percentage, or ``0.0`` when ``whole`` is not positive.
+    """
     return round(part / whole * 100, 2) if whole > 0 else 0.0
 
 
@@ -112,6 +157,21 @@ def plan_rebalance(
     of the positions being rebalanced plus ``cash`` minus ``cash_buffer``.
     Positions not in ``targets`` are left alone (and excluded from that
     amount) unless ``sell_unlisted``, which targets them at 0.
+
+    Args:
+        positions: Current holdings.
+        cash: Cash available (원, D+2).
+        targets: Stock code -> fraction of the investable amount.
+        prices: Fresh prices by code; held positions' prices fill the gaps.
+        names: Stock names by code, for the rows.
+        cash_buffer: Cash (원) to keep after trading.
+        sell_unlisted: Whether to sell holdings not in ``targets``.
+        exchange: ``dmst_stex_tp`` put in each ``order_preview_args``.
+
+    Returns:
+        The plan. Sells are capped at the sellable quantity; buys are trimmed,
+        largest first, so they cost no more than cash plus sell proceeds minus
+        ``cash_buffer``.
 
     Raises:
         ValueError: nothing investable, or a target without a price.
@@ -227,6 +287,24 @@ async def rebalance_plan(
     sell_unlisted: bool = False,
     exchange: str = "KRX",
 ) -> dict[str, Any]:
+    """Serve ``rebalance_plan``: read the account and prices, then plan. Sends nothing.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        targets: Stock name/code -> weight (see :func:`normalize_weights`).
+        cash_buffer: Cash (원) to keep after trading.
+        sell_unlisted: Whether to sell holdings not in ``targets``.
+        exchange: ``KRX`` or ``NXT``, for the balance lookup and the orders.
+
+    Returns:
+        ``{"sent": False, "note", "account", "basis", "summary", "orders",
+        "holds", "warnings"}``.
+
+    Raises:
+        ValueError: bad weights or ``cash_buffer``, targets that can't be
+            resolved or repeat a stock, more than :data:`MAX_STOCKS` targets,
+            or any error from :func:`plan_rebalance`.
+    """
     weights, _cash_weight = normalize_weights(targets)  # the rest stays cash anyway
     buffer = float(cash_buffer or 0)
     if buffer < 0:
@@ -290,6 +368,15 @@ async def rebalance_plan(
 
 
 def _bool(value: Any) -> bool:
+    """Strict boolean argument: a string is true only if it says so.
+
+    Args:
+        value: A bool, a string or any other value.
+
+    Returns:
+        For a string, ``True`` only for ``true``, ``1``, ``yes`` or ``y``
+        (case-insensitive); otherwise ``bool(value)``.
+    """
     if isinstance(value, str):
         return value.strip().lower() in ("true", "1", "yes", "y")
     return bool(value)
@@ -297,7 +384,17 @@ def _bool(value: Any) -> bool:
 
 @register
 def rebalance_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the ``rebalance_plan`` intent tool.
+
+    Args:
+        _context: Unused; this tool needs no WebSocket session.
+
+    Returns:
+        A one-item list with the ``rebalance_plan`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Validate ``dmst_stex_tp`` (KRX or NXT) and call :func:`rebalance_plan`."""
         exchange = str(arguments.get("dmst_stex_tp") or "KRX").strip().upper()
         if exchange not in ("KRX", "NXT"):
             raise ValueError(f"dmst_stex_tp 는 KRX 또는 NXT 입니다: {exchange!r}")

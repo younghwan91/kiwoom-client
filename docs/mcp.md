@@ -47,7 +47,7 @@ kiwoom-client-mcp --version
 
 ## 데모 모드 (키 없이 체험)
 
-키움 계좌·앱키 없이 바로 써 볼 수 있습니다(0.5.0 다음 릴리스부터). `--demo`(또는 `KIWOOM_MCP_DEMO=true`)로 띄우면 서버가 프로세스 안의 가짜 키움 서버에 붙습니다.
+키움 계좌·앱키 없이 바로 써 볼 수 있습니다(0.6.0부터). `--demo`(또는 `KIWOOM_MCP_DEMO=true`)로 띄우면 서버가 프로세스 안의 가짜 키움 서버에 붙습니다.
 
 ```bash
 uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --demo                         # 서버만 띄워 보기
@@ -72,7 +72,7 @@ claude mcp add kiwoom -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --dem
 
 ### Claude Desktop: 원클릭 번들 (.mcpb)
 
-[GitHub Releases](https://github.com/younghwan91/kiwoom-client/releases) 의 `kiwoom-client-<버전>.mcpb` 를 받아 더블클릭하거나, Claude Desktop 의 설정 → 확장 프로그램 화면에 끌어다 놓습니다(번들은 0.5.0 다음 릴리스부터 붙습니다). 설치 화면에서 받는 값은 아래와 같습니다.
+[GitHub Releases](https://github.com/younghwan91/kiwoom-client/releases) 의 `kiwoom-client-<버전>.mcpb` 를 받아 더블클릭하거나, Claude Desktop 의 설정 → 확장 프로그램 화면에 끌어다 놓습니다(번들은 0.6.0부터 붙습니다). 설치 화면에서 받는 값은 아래와 같습니다.
 
 | 항목 | 기본값 | 설명 |
 |---|---|---|
@@ -172,7 +172,7 @@ toolset 이름은 엔드포인트 모듈 이름과 같습니다: `account`, `sto
 
 주문을 보내지 않고 다음을 돌려줍니다. 종목명을 넣었을 때 종목 리스트(ka10099)를 조회하는 것 말고는 네트워크 호출이 없습니다.
 
-- 호가단위 보정: 매수는 내림, 매도는 올림
+- 호가단위 보정: 매수는 내림, 매도는 올림(종목 캐시에 ETF·ETN·ELW 로 올라 있는 종목은 맞추지 않고 넣은 단가 그대로 — 키움이 호가단위를 검사합니다)
 - 필드 검증
 - 예상 금액
 - 경고

@@ -23,6 +23,19 @@ Handler = Callable[[Any, dict[str, Any]], Awaitable[Any]]
 
 @dataclass(frozen=True)
 class LocalTool:
+    """A hand-written MCP tool and the coroutine that serves it.
+
+    Attributes:
+        name: Tool name shown in ``tools/list``.
+        title: Human-readable title.
+        description: Tool description sent to the agent as is.
+        input_schema: JSON schema of the tool's arguments.
+        annotations: MCP tool annotations (read-only, destructive, ...).
+        toolset: Toolset the tool belongs to, for ``KIWOOM_MCP_TOOLSETS``.
+        handler: ``handler(api, arguments)`` coroutine that runs the call.
+        example: Sample arguments that make a valid call, or ``None``.
+    """
+
     name: str
     title: str
     description: str
@@ -35,6 +48,12 @@ class LocalTool:
     example: dict[str, Any] | None = None
 
     def to_mcp(self) -> types.Tool:
+        """Build the ``tools/list`` entry for this tool.
+
+        Returns:
+            An MCP tool definition with this tool's name, title, description,
+            input schema and annotations.
+        """
         return types.Tool(
             name=self.name,
             title=self.title,

@@ -38,6 +38,16 @@ _COMMON: dict[str, tuple[str, Any]] = {
 
 @dataclass(frozen=True)
 class Kind:
+    """How to fetch and read one ``kind`` of ranking.
+
+    Attributes:
+        method: Method name on ``api.ranking``.
+        source: Source label returned with the result.
+        key: Response key holding the ranking rows.
+        params: Fixed request codes (``mrkt_tp`` is added per call).
+        fields: Output key -> ``(source_field, converter)`` for each row.
+    """
+
     method: str
     source: str
     key: str
@@ -120,6 +130,22 @@ MAX_COUNT = 100
 async def market_movers(
     api: Any, kind: str = "volume", market: str = "all", count: Any = None
 ) -> dict[str, Any]:
+    """Serve ``market_movers``: today's top stocks of one kind.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        kind: One of :data:`KINDS` (case-insensitive).
+        market: One of :data:`MARKETS` (case-insensitive).
+        count: Rows wanted (default :data:`DEFAULT_COUNT`, max :data:`MAX_COUNT`);
+            at most 3 pages are followed.
+
+    Returns:
+        ``{"kind", "market", "source", "count", "rows"}``, each row numbered
+        with ``rank`` from 1.
+
+    Raises:
+        ValueError: for an unknown ``kind`` or ``market``, or a bad ``count``.
+    """
     kind = str(kind or "volume").strip().lower()
     market = str(market or "all").strip().lower()
     if kind not in KINDS:
@@ -137,7 +163,17 @@ async def market_movers(
 
 @register
 def mover_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the ``market_movers`` intent tool.
+
+    Args:
+        _context: Unused; this tool needs no WebSocket session.
+
+    Returns:
+        A one-item list with the ``market_movers`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`market_movers` with the tool arguments."""
         return await market_movers(
             api,
             kind=str(arguments.get("kind") or "volume"),

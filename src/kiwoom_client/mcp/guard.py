@@ -26,6 +26,14 @@ def live_orders_allowed(*, is_mock: bool, env: dict[str, str] | None = None) -> 
 
     Mock trading (``is_mock=True``) is always allowed — nothing actually
     executes. Live trading requires the opt-in environment variable.
+
+    Args:
+        is_mock: Whether the server talks to the mock-trading server.
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        ``True`` for mock trading, or when :data:`ENV_VAR` is ``"true"``
+        (case-insensitive, surrounding spaces ignored).
     """
     if is_mock:
         return True
@@ -35,6 +43,12 @@ def live_orders_allowed(*, is_mock: bool, env: dict[str, str] | None = None) -> 
 
 def read_only(env: Mapping[str, str] | None = None) -> bool:
     """``KIWOOM_MCP_READ_ONLY`` (unset = false).
+
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        Whether read-only mode is on; unset or blank is ``False``.
 
     Raises:
         ValueError: a value that is not a recognised boolean — the server
@@ -47,7 +61,18 @@ def read_only(env: Mapping[str, str] | None = None) -> bool:
 
 def order_tools_allowed(*, is_mock: bool, env: Mapping[str, str] | None = None) -> bool:
     """Whether to register order tools: never in read-only mode, otherwise
-    exactly :func:`live_orders_allowed`."""
+    exactly :func:`live_orders_allowed`.
+
+    Args:
+        is_mock: Whether the server talks to the mock-trading server.
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        Whether order/credit_order tools may be registered.
+
+    Raises:
+        ValueError: if ``KIWOOM_MCP_READ_ONLY`` is not a recognised boolean.
+    """
     if read_only(env):
         return False
     return live_orders_allowed(is_mock=is_mock, env=None if env is None else dict(env))

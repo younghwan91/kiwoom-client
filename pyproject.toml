@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kiwoom-client"
-version = "0.5.0"
+version = "0.6.0"
 description = "키움증권 REST API 파이썬 클라이언트 — 엔드포인트 182개·실시간 WebSocket·sync/async·AI 에이전트용 MCP 서버, OCX 없이 macOS·Linux 에서도 (비공식) | Unofficial Python client for the Kiwoom Securities REST API with a built-in MCP server — no OCX, runs on macOS and Linux"
 readme = "README.md"
 license = "MIT"
@@ -108,7 +108,12 @@ target-version = "py310"
 
 [tool.ruff.lint]
 # Pinned explicitly so a contributor's global ruff config can't change CI.
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PLW1514"]
+# PLW1514(unspecified-encoding): Windows 기본 인코딩은 cp1252/cp949 라 encoding= 없는 open()/read_text()
+# 는 한글 파일에서 UnicodeDecodeError 를 낸다. 아직 preview 규칙이라 preview 를 켜되
+# explicit-preview-rules 로 이름을 적은 preview 규칙만 켠다.
+preview = true
+explicit-preview-rules = true
 
 [tool.ruff.lint.per-file-ignores]
 # 테스트는 픽스처 이름·중첩 with 관례를 따른다.
@@ -117,7 +122,9 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 "tests/integration_api_smoke.py" = ["E501", "SIM117"]
 
 [tool.mypy]
-python_version = "3.10"
+# numpy 2.3+ 스텁(.pyi)이 PEP 695 `type` 문을 써서 3.12 미만으로 두면 mypy 가 구문 오류로 죽는다.
+# 최소 지원 버전 문법은 ruff target-version 이 지킨다.
+python_version = "3.12"
 files = ["src/kiwoom_client"]
 ignore_missing_imports = true
 warn_unused_ignores = true

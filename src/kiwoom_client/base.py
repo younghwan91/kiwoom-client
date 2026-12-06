@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, TypeVar
 
 import httpx
@@ -41,7 +43,17 @@ class KiwoomAPIError(KiwoomError):
             (``"...[8005:Token이 유효하지 않습니다]"`` -> ``8005``), or None.
     """
 
-    def __init__(self, code: int, message: str, response: dict[str, Any] | None = None):
+    def __init__(
+        self, code: int, message: str, response: dict[str, Any] | None = None
+    ) -> None:
+        """Build the error; ``str(exc)`` is ``"[<code>] <message>"``.
+
+        Args:
+            code: ``return_code`` from the payload.
+            message: ``return_msg`` from the payload; ``error_code`` is parsed
+                from it.
+            response: The whole payload, if available.
+        """
         self.code = code
         self.message = message
         self.response = response
@@ -52,6 +64,12 @@ class KiwoomAPIError(KiwoomError):
         super().__init__(f"[{code}] {message}")
 
     def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle support that survives the formatted ``args``.
+
+        Returns:
+            ``(cls, (code, message, response), state)`` where ``state`` holds
+            the instance ``__dict__`` plus ``args``.
+        """
         # Exception's default pickling calls cls(*self.args) — args is the
         # formatted string, not (code, message, response). Rebuild from the
         # constructor arguments, then restore hint/error_code and ``args``
@@ -60,7 +78,14 @@ class KiwoomAPIError(KiwoomError):
         return (type(self), (self.code, self.message, self.response), state)
 
     def _with_hint(self, hint: str | None) -> KiwoomAPIError:
-        """Attach a hint and fold it into ``str(exc)``. Returns self."""
+        """Attach a hint and fold it into ``str(exc)``. Returns self.
+
+        Args:
+            hint: One-line next step, or None/empty to leave the error as is.
+
+        Returns:
+            This error, so the call can sit in a ``raise`` statement.
+        """
         if hint:
             self.hint = hint
             self.args = (f"{self.args[0]}\n  힌트: {hint}",)
@@ -147,7 +172,19 @@ class ClientProtocol(Protocol[ResponseT]):
         next_key: str = "",
         extra_headers: dict[str, str] | None = None,
     ) -> ResponseT:
-        """Send a request to a Kiwoom REST API endpoint."""
+        """Send a request to a Kiwoom REST API endpoint.
+
+        Args:
+            resource_url: API resource path (e.g. ``/api/dostk/acnt``).
+            api_id: API endpoint identifier (e.g. ``ka10001``).
+            body: Request body parameters.
+            cont_yn: Continuation flag (``"N"`` or ``"Y"``).
+            next_key: Pagination key for continuation queries.
+            extra_headers: Additional headers to include.
+
+        Returns:
+            The response — a dict, or an awaitable of one for async clients.
+        """
 
 
 class _ClientCore:
@@ -188,6 +225,17 @@ class _ClientCore:
         max_retries: int,
         retry_backoff: float,
     ) -> None:
+        """Resolve the base URL and store the retry settings.
+
+        Args:
+            app_key: API app key.
+            app_secret: API app secret.
+            base_url: Explicit base URL (a trailing ``/`` is dropped), or None
+                to pick :attr:`MOCK_URL`/:attr:`PROD_URL` from ``is_mock``.
+            is_mock: Use the mock trading server when ``base_url`` is not given.
+            max_retries: Automatic retries on HTTP 429 / return_code 5.
+            retry_backoff: Base seconds to wait before a retry.
+        """
         self.app_key = app_key
         self.app_secret = app_secret
         if base_url:
@@ -199,6 +247,11 @@ class _ClientCore:
         self._retry_backoff = retry_backoff
 
     def __repr__(self) -> str:
+        """Server, base URL, masked app key and secret, and token state.
+
+        Returns:
+            A repr that never shows the secret or the token.
+        """
         # Never the secret or the token: see kiwoom_client._redact.
         return (
             f"{type(self).__name__}(server={server_label(self.base_url)!r}, "
@@ -209,10 +262,16 @@ class _ClientCore:
 
     @property
     def access_token(self) -> str | None:
+        """The manually assigned access token, or None.
+
+        Used only when no ``token_provider`` is attached; the facades also
+        mirror the token here after ``login()``/``logout()``.
+        """
         return self._access_token
 
     @access_token.setter
     def access_token(self, token: str | None) -> None:
+        """Set (or clear with None) the manually assigned access token."""
         self._access_token = token
 
     def _build_headers(
@@ -223,6 +282,18 @@ class _ClientCore:
         next_key: str = "",
         extra_headers: dict[str, str] | None = None,
     ) -> dict[str, str]:
+        """Headers for one request.
+
+        Args:
+            api_id: TR code sent as ``api-id``.
+            token: Access token for ``authorization: Bearer``; omitted if falsy.
+            cont_yn: Continuation flag sent as ``cont-yn``.
+            next_key: Pagination key sent as ``next-key``.
+            extra_headers: Merged last, so they override the defaults.
+
+        Returns:
+            The header dict.
+        """
         headers = {
             "Content-Type": "application/json;charset=UTF-8",
             "api-id": api_id,
@@ -240,6 +311,15 @@ class _ClientCore:
         """Raise if the payload carries a non-zero return_code.
 
         ``base_url`` only feeds the error's hint (which server we talked to).
+
+        Args:
+            data: The parsed response body; a missing ``return_code`` counts
+                as 0.
+            base_url: The server's base URL, for the hint.
+
+        Raises:
+            KiwoomAPIError: The subclass picked by :func:`api_error_class`,
+                with a hint from :func:`kiwoom_client._errors.error_hint`.
         """
         return_code = data.get("return_code", 0)
         if return_code != 0:
@@ -252,14 +332,73 @@ class _ClientCore:
             raise exc._with_hint(error_hint(exc.error_code, return_code, base_url))
 
     @staticmethod
+    def _json_object(resp: httpx.Response) -> dict[str, Any]:
+        """Parse a response body that must be a JSON object.
+
+        Args:
+            resp: The HTTP response (status already checked).
+
+        Returns:
+            The parsed body.
+
+        Raises:
+            ValueError: If the body is not JSON (``json.JSONDecodeError``), as
+                before.
+            KiwoomAPIError: With ``code`` -1 if the body is JSON but not an
+                object (a list, a string, a number).
+        """
+        data = resp.json()
+        if not isinstance(data, dict):
+            raise KiwoomAPIError(-1, f"JSON 객체가 아닌 응답입니다 ({type(data).__name__})")
+        return data
+
+    @staticmethod
+    def _takes_stale(refresh: Callable[..., Any]) -> bool:
+        """True if a provider's ``refresh_token`` accepts ``stale=`` by keyword.
+
+        :class:`~kiwoom_client.auth.KiwoomAuth` does; a custom provider with
+        the plain ``refresh_token(self)`` signature is called without it.
+
+        Args:
+            refresh: The provider's bound ``refresh_token``.
+
+        Returns:
+            True if it has a parameter named ``stale`` that can be passed by
+            keyword.
+        """
+        try:
+            param = inspect.signature(refresh).parameters.get("stale")
+        except (TypeError, ValueError):  # no introspectable signature
+            return False
+        return param is not None and param.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
+
+    @staticmethod
     def _accumulate(
         resp: dict[str, Any],
         all_items: list[dict[str, Any]],
         data_key: str | None,
     ) -> tuple[str, str] | None:
-        """Collect one page and return the next (cont_yn, next_key), or None."""
-        if data_key and data_key in resp:
-            items = resp[data_key]
+        """Collect one page and return the next (cont_yn, next_key), or None.
+
+        Args:
+            resp: One page's response (continuation keys already folded in).
+            all_items: Accumulator, extended in place. With ``data_key``, by
+                that key's list; a page where the key is missing or not a
+                list (an empty last page, say) adds nothing. Without
+                ``data_key``, by the whole page.
+            data_key: Response key holding the list items, or None.
+
+        Returns:
+            ``("Y", next_key)`` when the server says there is another page,
+            otherwise None.
+        """
+        if data_key:
+            # Never the page itself: that would mix a {"return_code": 0, ...}
+            # dict into the rows.
+            items = resp.get(data_key)
             if isinstance(items, list):
                 all_items.extend(items)
         else:
@@ -270,6 +409,27 @@ class _ClientCore:
         if resp_cont != "Y" or not resp_next:
             return None
         return "Y", resp_next
+
+    @staticmethod
+    def _pages_left(api_id: str, max_pages: int, rows: int, strict: bool) -> None:
+        """``request_all`` stopped at ``max_pages`` with pages left: warn, or raise.
+
+        Args:
+            api_id: TR code, for the message.
+            max_pages: The limit that was reached.
+            rows: Rows collected so far.
+            strict: Raise instead of logging a warning.
+
+        Raises:
+            KiwoomError: When ``strict`` is true.
+        """
+        message = (
+            f"request_all({api_id}): stopped at max_pages={max_pages} with more pages "
+            f"left ({rows} rows so far); raise max_pages to fetch the rest"
+        )
+        if strict:
+            raise KiwoomError(message)
+        logger.warning(message)
 
 
 class BaseClient(_ClientCore):
@@ -309,7 +469,7 @@ class BaseClient(_ClientCore):
         token_provider: TokenProvider | None = None,
         *,
         timeout: float | httpx.Timeout = _ClientCore.DEFAULT_TIMEOUT,
-    ):
+    ) -> None:
         super().__init__(app_key, app_secret, base_url, is_mock, max_retries, retry_backoff)
         self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
         self._rate_limiter: PerKeyRateLimiter | None = (
@@ -318,19 +478,52 @@ class BaseClient(_ClientCore):
         self.token_provider = token_provider
 
     def close(self) -> None:
+        """Close the HTTP connection pool."""
         self._client.close()
 
     def __enter__(self) -> BaseClient:
+        """Use the client as a context manager.
+
+        Returns:
+            This client.
+        """
         return self
 
     def __exit__(self, *args: Any) -> None:
+        """Close the client on leaving the ``with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         self.close()
 
     def _current_token(self) -> str | None:
-        """The token to authorize with: provider first, manual token otherwise."""
+        """The token to authorize with: provider first, manual token otherwise.
+
+        Returns:
+            The provider's valid token (issued if needed), else the manually
+            assigned ``access_token`` (may be None).
+        """
         if self.token_provider is not None:
             return self.token_provider.get_valid_token()
         return self._access_token
+
+    def _refresh(self, stale: str | None) -> None:
+        """Ask the provider for a new token after ``stale`` was rejected.
+
+        ``stale`` is passed only if the provider accepts it, so requests
+        rejected together share one reissue; other providers are called as
+        before.
+
+        Args:
+            stale: The token the rejected request sent.
+        """
+        assert self.token_provider is not None
+        refresh: Callable[..., str] = self.token_provider.refresh_token
+        if self._takes_stale(refresh):
+            refresh(stale=stale)
+        else:
+            refresh()
 
     def request(
         self,
@@ -363,9 +556,10 @@ class BaseClient(_ClientCore):
 
         for attempt in range(self._max_retries + 1):
             # Rebuilt every attempt: the token may have been refreshed since.
-            headers = self._build_headers(
-                api_id, self._current_token(), cont_yn, next_key, extra_headers
-            )
+            # Remember the one sent, so a rejection reissues only if it is
+            # still the current token (#172).
+            sent_token = self._current_token()
+            headers = self._build_headers(api_id, sent_token, cont_yn, next_key, extra_headers)
 
             if self._rate_limiter is not None:
                 self._rate_limiter.acquire(api_id)
@@ -393,11 +587,11 @@ class BaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
-                self.token_provider.refresh_token()
+                self._refresh(sent_token)
                 continue
 
             resp.raise_for_status()
-            data = resp.json()
+            data = self._json_object(resp)
             # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
             # in the JSON body -- request_all()/_accumulate() below reads
             # data['cont-yn']/data['next-key'], so fold the headers in here.
@@ -427,7 +621,7 @@ class BaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                self.token_provider.refresh_token()
+                self._refresh(sent_token)
                 continue
 
             logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
@@ -445,22 +639,37 @@ class BaseClient(_ClientCore):
         body: dict[str, Any] | None = None,
         data_key: str | None = None,
         max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
     ) -> list[dict[str, Any]]:
         """Auto-paginate through all pages of a Kiwoom API endpoint.
+
+        Follows ``cont-yn``/``next-key`` until the server reports no next page
+        or ``max_pages`` pages have been fetched. Stopping at ``max_pages``
+        with pages left logs a warning on the ``kiwoom_client`` logger
+        (``strict=True`` raises instead), so a cut-off list is never silent.
 
         Args:
             resource_url: API resource path.
             api_id: API endpoint identifier.
             body: Request body parameters.
             data_key: Key in response containing the list data to accumulate.
+                A page without it (or where it is not a list) adds nothing.
+                Without ``data_key`` each whole page dict is one item.
             max_pages: Safety limit on number of pages to fetch.
+            strict: Raise instead of warning when ``max_pages`` cuts the
+                result short.
 
         Returns:
             Accumulated list of all data items across pages.
+
+        Raises:
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
         """
         all_items: list[dict[str, Any]] = []
         cont_yn = "N"
         next_key = ""
+        nxt: tuple[str, str] | None = None
 
         for _ in range(max_pages):
             resp = self.request(resource_url, api_id, body, cont_yn, next_key)
@@ -469,6 +678,8 @@ class BaseClient(_ClientCore):
                 break
             cont_yn, next_key = nxt
 
+        if nxt is not None:
+            self._pages_left(api_id, max_pages, len(all_items), strict)
         return all_items
 
 
@@ -505,7 +716,7 @@ class AsyncBaseClient(_ClientCore):
         token_provider: AsyncTokenProvider | None = None,
         *,
         timeout: float | httpx.Timeout = _ClientCore.DEFAULT_TIMEOUT,
-    ):
+    ) -> None:
         super().__init__(app_key, app_secret, base_url, is_mock, max_retries, retry_backoff)
         self._client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout)
         self._rate_limiter: AsyncPerKeyRateLimiter | None = (
@@ -516,19 +727,48 @@ class AsyncBaseClient(_ClientCore):
         self.token_provider = token_provider
 
     async def aclose(self) -> None:
+        """Close the HTTP connection pool."""
         await self._client.aclose()
 
     async def __aenter__(self) -> AsyncBaseClient:
+        """Use the client as an async context manager.
+
+        Returns:
+            This client.
+        """
         return self
 
     async def __aexit__(self, *args: Any) -> None:
+        """Close the client on leaving the ``async with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         await self.aclose()
 
     async def _current_token(self) -> str | None:
-        """The token to authorize with: provider first, manual token otherwise."""
+        """The token to authorize with: provider first, manual token otherwise.
+
+        Returns:
+            The provider's valid token (issued if needed), else the manually
+            assigned ``access_token`` (may be None).
+        """
         if self.token_provider is not None:
             return await self.token_provider.get_valid_token()
         return self._access_token
+
+    async def _refresh(self, stale: str | None) -> None:
+        """Async counterpart of :meth:`BaseClient._refresh`.
+
+        Args:
+            stale: The token the rejected request sent.
+        """
+        assert self.token_provider is not None
+        refresh: Callable[..., Awaitable[str]] = self.token_provider.refresh_token
+        if self._takes_stale(refresh):
+            await refresh(stale=stale)
+        else:
+            await refresh()
 
     async def request(
         self,
@@ -541,6 +781,14 @@ class AsyncBaseClient(_ClientCore):
     ) -> dict[str, Any]:
         """Send a POST request to a Kiwoom REST API endpoint.
 
+        Args:
+            resource_url: API resource path (e.g., /api/dostk/acnt).
+            api_id: API endpoint identifier (e.g., ka10001).
+            body: Request body parameters.
+            cont_yn: Continuation flag ("N" or "Y").
+            next_key: Pagination key for continuation queries.
+            extra_headers: Additional headers to include.
+
         Returns:
             Parsed JSON response as a dictionary.
 
@@ -552,9 +800,8 @@ class AsyncBaseClient(_ClientCore):
         token_refreshed = False
 
         for attempt in range(self._max_retries + 1):
-            headers = self._build_headers(
-                api_id, await self._current_token(), cont_yn, next_key, extra_headers
-            )
+            sent_token = await self._current_token()
+            headers = self._build_headers(api_id, sent_token, cont_yn, next_key, extra_headers)
 
             if self._rate_limiter is not None:
                 await self._rate_limiter.acquire(api_id)
@@ -580,11 +827,11 @@ class AsyncBaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
-                await self.token_provider.refresh_token()
+                await self._refresh(sent_token)
                 continue
 
             resp.raise_for_status()
-            data = resp.json()
+            data = self._json_object(resp)
             # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
             # in the JSON body -- request_all()/_accumulate() below reads
             # data['cont-yn']/data['next-key'], so fold the headers in here.
@@ -613,7 +860,7 @@ class AsyncBaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                await self.token_provider.refresh_token()
+                await self._refresh(sent_token)
                 continue
 
             logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
@@ -629,15 +876,32 @@ class AsyncBaseClient(_ClientCore):
         body: dict[str, Any] | None = None,
         data_key: str | None = None,
         max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
     ) -> list[dict[str, Any]]:
-        """Auto-paginate through all pages of a Kiwoom API endpoint.
+        """Auto-paginate through all pages — see :meth:`BaseClient.request_all`.
+
+        Args:
+            resource_url: API resource path.
+            api_id: API endpoint identifier.
+            body: Request body parameters.
+            data_key: Key in response containing the list data to accumulate.
+                A page without it (or where it is not a list) adds nothing.
+                Without ``data_key`` each whole page dict is one item.
+            max_pages: Safety limit on number of pages to fetch.
+            strict: Raise instead of warning when ``max_pages`` cuts the
+                result short.
 
         Returns:
             Accumulated list of all data items across pages.
+
+        Raises:
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
         """
         all_items: list[dict[str, Any]] = []
         cont_yn = "N"
         next_key = ""
+        nxt: tuple[str, str] | None = None
 
         for _ in range(max_pages):
             resp = await self.request(resource_url, api_id, body, cont_yn, next_key)
@@ -646,4 +910,6 @@ class AsyncBaseClient(_ClientCore):
                 break
             cont_yn, next_key = nxt
 
+        if nxt is not None:
+            self._pages_left(api_id, max_pages, len(all_items), strict)
         return all_items

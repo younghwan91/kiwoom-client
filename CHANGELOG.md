@@ -10,8 +10,14 @@
 - 미국주식 REST 엔드포인트 121개 — `api.us.<모듈>`(`kiwoom_client.overseas`)로 계좌(28)·종목정보(33)·시세(5)·차트(7)·주문(5)·순위정보(35)·업종(2)·투자정보(1)·관심종목(2)·환전(3)을 sync·async 둘 다 부릅니다. 시그니처·전송·토큰·연속조회·호출 제한은 국내와 같고, `.pyi` 스텁·필드 레퍼런스(`docs/reference/us_*.md`)·`spec.for_method("us.chart", "daily_chart")` 를 갖습니다. **실서버 미검증**입니다(not yet verified against the live server). `api.us.order`(ust20000~ust20003)와 `api.us.currency_exchange.request_exchange`(ust31302 환전 신청)는 실계좌에서 실제로 주문·환전합니다. MCP 서버는 미국주식을 도구로 내놓지 않고, 데모 백엔드는 미국주식 주문·환전 신청을 거부합니다. 미국주식 실시간(`/api/us/websocket`)은 아직 감싸지 않았습니다
 - TR 카탈로그에 키움 공식 명세의 `미국주식` 메뉴 129개(REST 121·WebSocket 8)를 더했습니다. 같은 고정 커밋에서 사실 정보만 옮기며, 국내 TR 항목은 그대로입니다
 
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- `KiwoomAPI.request_all()` / `AsyncKiwoomAPI.request_all()` — 연속조회를 끝까지 따라가 한 리스트로 돌려주는 공개 메서드입니다. 비공개 `api._client.request_all()` 대신 쓰며, 모듈 메서드처럼 `validate_params` 검사를 거칩니다. `request_all()` 에 키워드 인자 `strict=True` 를 주면 `max_pages` 에서 잘릴 때 경고 대신 `KiwoomError` 를 냅니다(기본은 경고). 쿡북·가이드·AI 규칙 파일이 공개 메서드를 안내합니다 (#180)
 - 문서: `ROADMAP.md` — 정적 감사에서 남은 Medium·Low 항목과 구조 개선 방향을 우선순위별로 정리하고 GitHub 이슈(#172–#181)와 연결했습니다
 - 문서: `ARCHITECTURE.md`(데이터 흐름·모듈 의존 관계·외부 API·파일·환경변수 표)와 `AUDIT_MASTER.md`(정적 감사 결과와 패치 로드맵)를 더했고, README(한·영)에 설치 → 키 준비 → 실행 순서, 주요 설정 값, 프로젝트 구조를 넣었습니다
+- 문서: `docs/code_reviews/` — `src/kiwoom_client/` 소스 파일 88개마다 1:1 로 대응하는 심층 리뷰·데이터 흐름 명세(역할, 공개 인터페이스, 데이터 흐름, 의존 관계, 함수별 상세, 동시성·오류 처리, 리뷰 소견, 관련 테스트). 사이트에는 싣지 않는 작업 기록입니다
 - 문서: 쿡북 [외국인·기관 일자별 순매수](docs/cookbook/investor-flow.md)(·영문) — `ka10059` 를 DataFrame 으로 만들고 연속 순매수 일수·최근 5일 합계를 구하는 예제. 금액(백만원)·수량(천주·단주) 단위를 밝힙니다
 - 문서: [키 발급 따라하기](docs/api-key.md)(·영문) — 계좌·API 사용신청·IP 등록(빠뜨리기 쉬운 단계)·모의투자 키·환경변수·첫 조회·자주 나는 오류(8030/8031, 8001/8002, 단말기 인증 8010/8040/8050/8103, 8104)를 순서대로. 문제 해결에 등록하지 않은 IP 항목을 더했습니다
 - 오류 안내: 8040·8050(단말기 인증 실패)에 "포털에 등록한 IP 에서 호출하는지" 확인하라는 한 줄 힌트를 붙입니다(`e.hint`·메시지). 예외 종류는 그대로입니다
@@ -36,10 +42,30 @@
 ### Changed
 
 - 내부 정리(동작 변화 없음): 서버 URL·타임아웃·레이트리밋·재시도·토큰 만료 여유·WebSocket 재접속 간격·MCP 주문 안전 기본값과 `KIWOOM_*` 환경변수 이름을 새 모듈 `kiwoom_client.config`(frozen dataclass + 환경변수 레지스트리)에 모았습니다. 기존 이름(`BaseClient.DEFAULT_TIMEOUT`, `KiwoomWebSocket.PROD_WS_URL`, `mcp.guard.ENV_VAR` 등)은 같은 값의 별칭으로 남고, 기본값·환경변수 해석·에러 메시지는 그대로입니다
+- 내부: `src/kiwoom_client` 의 비공개·내부 함수와 클래스에 Google 형식 docstring(Args·Returns·Raises)을 채우고 `__init__` 몇 곳에 `-> None` 을 붙였습니다. 공개 API 의 docstring·시그니처와 동작은 그대로입니다
 - README 데모 GIF(`scripts/demo_mock_session.py`)가 자체 가짜 서버 대신 `kiwoom-client-mcp --demo` 와 같은 데모 백엔드로 돌아가도록 바꾸고 GIF 를 다시 만들었습니다. 화면에 `[DEMO]` 배너와 `_demo` 표시가 보입니다
+- **동작 변화** `normalize()`·`to_dataframe()`: 0 으로 채운 금액·수량(`"000000070000"`, `"-00000001200"`)을 이제 숫자로 바꿉니다(#178). 전에는 문자열로 남아 `tot_evlt_amt` 같은 열이 `object` 가 되고 `sum()` 이 문자열을 이어 붙였습니다. 필드 이름으로 가리므로 코드·날짜·식별자(`stk_cd`·`ord_no`·`acnt_no`·`*_dt` 등)는 전처럼 문자열이고, 접미사로 못 잡는 코드·시각 필드(`*_tp`·`type`·`*_cls`, WebSocket `item`, 실시간 FID `9203` 주문번호·`908` 체결시간 등)도 0 으로 채운 값은 문자열로 남깁니다. 같은 필드에서 0 채움이 없는 값은 전처럼 숫자로 바꿉니다. 이름 없는 값(`normalize("007")`)과 `to_number()` 단독 호출은 그대로이고, 0 채움 금액을 숫자로 읽으려면 새 키워드 인자 `to_number(v, padded=True)` 를 씁니다. 0 채움 값을 문자열로 기대하던 코드는 `to_dataframe(..., numeric=False)` 나 `normalize(..., exclude=[...])` 로 예전 값을 받을 수 있습니다
 
 ### Fixed
 
+- WebSocket 재연결(#173): 끊긴 뒤 처음 받은 토큰을 계속 쓰며 1초마다 끝없이 재시도하던 것을 고쳤습니다. `KiwoomWebSocket(..., token_provider=, max_reconnect_delay=60, login_timeout=10)` 선택 인자를 더했고 `create_websocket()` 은 클라이언트의 토큰 갱신 함수를 넘깁니다. 재시도 간격은 지터를 섞어 두 배씩 늘고(상한 60초), 트레이스는 첫 실패에만 남기며, 실패한 소켓은 닫고, LOGIN 응답이 10초 안에 없으면 `KiwoomWebSocketError` 를 냅니다. 기존 생성자 호출은 그대로 동작합니다
+- WebSocket `listen()`(#174): 재구독 중 연결이 끊기면 `ConnectionClosed` 로, `[]`·`1` 같은 객체가 아닌 프레임에는 `AttributeError` 로 끝나던 것을 고쳤습니다. 재구독 실패는 재연결을 이어 가고 객체가 아닌 프레임은 경고 후 건너뜁니다. MCP 조건검색 세션은 리스너가 멈춘 연결을 버리고 다음 요청에서 다시 접속합니다
+- MCP 조건검색 세션(#175): 병렬 첫 호출이 WebSocket 을 두 개 열어 한쪽 응답이 사라지던 것을 잠금으로 막았습니다. `seq` 는 문자열로 맞춰 정수 `1` 요청도 키움의 `"1"` 응답과 짝이 맞고, 같은 `(trnm, seq)` 요청이 진행 중이면 앞 요청을 덮어쓰지 않고 오류를 돌려줍니다
+- WebSocket 구독 목록(#176): 일부 종목만 `unsubscribe` 하면 재연결 때 다시 등록되고 같은 `subscribe` 를 반복하면 목록이 계속 자라던 것을 고쳤습니다. 등록을 `(grp_no, type, item)` 집합으로 기억해 해지한 종목만 빼고, `refresh="0"` 은 그 그룹을 바꾸며, 재연결 때는 그룹·타입별 REG 를 다시 만듭니다
+- 토큰 재발급 몰림(#172): 같은 토큰으로 나간 요청이 동시에 거절(`return_code 3`·HTTP 401)되면 요청마다 `/oauth2/token` 을 불렀는데, 이제 요청마다 보낸 토큰을 기억해 그 토큰이 아직 현재 토큰일 때만 재발급하므로 동시에 거절된 요청들이 재발급 한 번을 함께 씁니다. `KiwoomAuth.refresh_token(stale=None)`(async 도 같음)이 선택 인자를 받고, `stale` 이 없는 기존 사용자 `TokenProvider` 는 예전처럼 인자 없이 불립니다
+- 토큰 파일 캐시(`token_cache`): 재발급할 때 파일에 다른 프로세스가 쓴 더 새 토큰이 있으면 지우지 않고 받아 씁니다. 메모리의 토큰이 만료 직전이면 `get_valid_token()` 이 새로 발급하기 전에 파일의 더 새 토큰을 먼저 받아들입니다
+- 토큰 발급·폐기 응답이 HTTP 200 인데 본문이 JSON 이 아니거나(점검 안내 HTML 등) JSON 객체가 아니면 `json.JSONDecodeError`·`AttributeError` 대신 `KiwoomAuthError` 를 냅니다(#179)
+- REST 응답 본문이 JSON 객체가 아닌 JSON(배열·문자열·숫자)이면 맨 `TypeError` 대신 `KiwoomAPIError`(`code` -1)를 냅니다. JSON 이 아닌 본문은 전처럼 `ValueError` 입니다(#179)
+- 종목 검색: 종목 목록 캐시가 비어 있을 때 `find_stock`·`stock_code`·`stock_list` 를 동시에 부르면(MCP 병렬 도구 호출, 여러 스레드) 호출마다 ka10099 전체 목록을 따로 받던 것을 고쳤습니다. 이제 시장마다 한 번만 받고 나머지 호출은 그 결과를 기다려 씁니다(동기는 `threading.Lock`, 비동기는 `asyncio.Lock`). `refresh=True` 는 전처럼 매번 받습니다
+- `extract_records(resp, key=...)`·`to_dataframe(resp, key=...)`: 지정한 키의 값이 문자열(또는 bytes)이면 글자 하나하나를 레코드로 돌려주던 것 — 이제 레코드가 없는 것으로 봅니다(#179)
+- MCP `order_preview`·`place_order`·`modify_order`: 클라이언트의 ka10099 종목 캐시에 ETF·ETN·ELW 로 올라 있는 종목은 주식 호가단위 표로 단가를 맞추지 않습니다. 전에는 올바른 ETF 매수가(35,045원)가 35,000원으로 내려가고, `side` 없는 정정 35,055원이 "호가단위 아님" 으로 거절됐습니다. 이제 넣은 단가를 원 단위 정수로만 받아 그대로 보내고(키움이 호가단위를 검사합니다) 경고를 붙입니다. 캐시에 없는 종목은 전처럼 주식 표로 맞춥니다
+- MCP 주문: 수량·단가에 `"Infinity"`·`"NaN"`·`"sNaN"` 을 넣으면 `OverflowError`·`decimal.InvalidOperation` 이 새어 나가 감사 로그에 `rejected` 가 남지 않던 것. 이제 `order_preview` 는 "유한한 숫자" 오류를 돌려주고, 주문 게이트는 이런 값을 거부하며 `rejected` 를 기록합니다(전송은 전에도 되지 않았습니다)
+- `RateLimiter`·`PerKeyRateLimiter`(async 포함)와 `BaseClient`·`KiwoomAPI` 가 `rate_limit<=0`·`rate_burst<=0` 을 생성할 때 `ValueError` 로 거부합니다. 전에는 0 이 세 번째 요청에서 `ZeroDivisionError` 로, 음수가 음수 sleep 으로 터졌습니다. 제한을 끄려면 전처럼 `rate_limit=None` 을 씁니다
+- `tick_size(nan)` 이 docstring 대로 `ValueError` 를 냅니다(전에는 `decimal.InvalidOperation`). `round_to_tick`·`round_up_to_tick`·`add_ticks`·`ticks_between` 도 NaN·무한대에 `ValueError` 를 내고, `is_on_tick` 은 `False` 를 돌려줍니다. 유한한 가격의 결과는 그대로입니다
+- `.env` 읽기: `KEY="값" # 주석` 처럼 따옴표 값 뒤에 붙은 주석을 먼저 떼고 따옴표를 벗깁니다. 전에는 따옴표가 남아 `KIWOOM_IS_MOCK="true" # 모의` 가 파싱에 실패했습니다. 따옴표 안의 `#` 은 그대로 값입니다
+- `request_all()`: `data_key` 를 줬는데 그 키가 없거나 리스트가 아닌 쪽(빈 마지막 쪽 등)에서 응답 dict 전체가 행으로 섞이던 것(`[행, 행, {"return_code": 0, ...}]`). 이제 그 쪽은 아무것도 더하지 않습니다. `data_key` 없이 부르면 전처럼 쪽마다 응답 dict 를 돌려줍니다 (#180)
+- `request_all()` 이 `max_pages`(기본 100)에 닿아 남은 쪽을 버릴 때 아무 신호가 없던 것. 이제 `kiwoom_client` 로거에 경고를 남깁니다 (#180)
+- `validate_params` 를 켜도 `api._client.request_all()` 은 검사를 건너뛰던 것. 검증 층이 `request_all()` 도 검사한 뒤 넘깁니다 (#180)
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다

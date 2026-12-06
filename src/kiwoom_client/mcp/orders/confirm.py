@@ -33,7 +33,15 @@ class ConfirmError(ValueError):
 
 def normalize_params(params: Mapping[str, Any]) -> dict[str, str]:
     """Request body as the token sees it: string values, stripped, empty
-    values dropped (an omitted optional field and ``""`` are the same order)."""
+    values dropped (an omitted optional field and ``""`` are the same order).
+
+    Args:
+        params: The order's request body.
+
+    Returns:
+        String keys mapped to stripped, non-empty string values (``None`` counts
+        as empty).
+    """
     normalized: dict[str, str] = {}
     for key, value in params.items():
         text = "" if value is None else str(value).strip()
@@ -43,12 +51,25 @@ def normalize_params(params: Mapping[str, Any]) -> dict[str, str]:
 
 
 def canonical(tool: str, params: Mapping[str, Any]) -> bytes:
+    """The byte string a token's MAC covers for one order.
+
+    Args:
+        tool: Order TR tool name.
+        params: The order's request body (normalised with :func:`normalize_params`).
+
+    Returns:
+        Compact, key-sorted UTF-8 JSON of ``{"tool": ..., "params": ...}``.
+    """
     body = {"tool": tool, "params": normalize_params(params)}
     return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
 class ConfirmTokens:
-    """Issues and redeems tokens. One instance per server process."""
+    """Issues and redeems tokens. One instance per server process.
+
+    Attributes:
+        ttl: Seconds a token stays valid.
+    """
 
     def __init__(
         self,
@@ -57,6 +78,17 @@ class ConfirmTokens:
         secret: bytes | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        """Set up an empty token store.
+
+        Args:
+            ttl: Seconds a token stays valid.
+            secret: HMAC key; ``None`` draws 32 random bytes (the normal case,
+                so a restart invalidates every token).
+            clock: Time source in epoch seconds.
+
+        Raises:
+            ValueError: if ``ttl`` is not positive.
+        """
         if ttl <= 0:
             raise ValueError("ttl 은 양수여야 합니다")
         self.ttl = ttl
@@ -65,10 +97,30 @@ class ConfirmTokens:
         self._used: dict[str, float] = {}  # nonce -> expiry
 
     def _mac(self, expires: int, nonce: str, tool: str, params: Mapping[str, Any]) -> str:
+        """HMAC-SHA256 over the expiry, the nonce and the canonical order.
+
+        Args:
+            expires: Expiry in epoch seconds.
+            nonce: The token's random nonce.
+            tool: Order TR tool name.
+            params: The order's request body.
+
+        Returns:
+            The MAC as a hex string.
+        """
         message = f"{expires}.{nonce}.".encode() + canonical(tool, params)
         return hmac.new(self._secret, message, hashlib.sha256).hexdigest()
 
     def issue(self, tool: str, params: Mapping[str, Any]) -> str:
+        """Issue a token for one exact order.
+
+        Args:
+            tool: Order TR tool name the order will be sent with.
+            params: The order's request body.
+
+        Returns:
+            ``"<expires>.<nonce>.<mac>"``, valid for :attr:`ttl` seconds.
+        """
         expires = int(self._clock()) + self.ttl
         nonce = secrets.token_hex(8)
         return f"{expires}.{nonce}.{self._mac(expires, nonce, tool, params)}"
@@ -77,6 +129,14 @@ class ConfirmTokens:
         """Validate ``token`` for this order without using it up.
 
         Returns the nonce to pass to :meth:`consume`.
+
+        Args:
+            token: The ``confirm_token`` the caller sent.
+            tool: Order TR tool name about to be called.
+            params: The order's request body.
+
+        Returns:
+            The token's nonce.
 
         Raises:
             ConfirmError: missing, malformed, for different parameters,
@@ -111,14 +171,30 @@ class ConfirmTokens:
         return nonce
 
     def consume(self, nonce: str, expires_at: float | None = None) -> None:
-        """Mark a checked token as used (call right before sending)."""
+        """Mark a checked token as used (call right before sending).
+
+        Args:
+            nonce: Nonce returned by :meth:`check`.
+            expires_at: When the record may be pruned (epoch seconds); ``None``
+                means now plus :attr:`ttl`.
+        """
         self._used[nonce] = expires_at if expires_at is not None else self._clock() + self.ttl
 
     def redeem(self, token: str, tool: str, params: Mapping[str, Any]) -> None:
-        """:meth:`check` then :meth:`consume`."""
+        """:meth:`check` then :meth:`consume`.
+
+        Args:
+            token: The ``confirm_token`` the caller sent.
+            tool: Order TR tool name about to be called.
+            params: The order's request body.
+
+        Raises:
+            ConfirmError: if :meth:`check` refuses the token.
+        """
         self.consume(self.check(token, tool, params))
 
     def _prune(self) -> None:
+        """Forget used nonces whose expiry has passed."""
         now = self._clock()
         for nonce in [n for n, exp in self._used.items() if exp < now]:
             del self._used[nonce]

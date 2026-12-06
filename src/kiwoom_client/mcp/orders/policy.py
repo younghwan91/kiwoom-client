@@ -52,11 +52,36 @@ _OFF = frozenset({"off", "false", "0", "no", "none"})
 
 
 def _bool(env: Mapping[str, str], name: str, default: bool) -> bool:
+    """Read a boolean setting.
+
+    Args:
+        env: Environment mapping.
+        name: Variable name.
+        default: Value when the variable is unset or blank.
+
+    Returns:
+        The parsed boolean, or ``default``.
+
+    Raises:
+        ValueError: if the value is not a recognised boolean.
+    """
     value = env.get(name, "")
     return parse_bool(value, name) if value.strip() else default
 
 
 def _positive_int(env: Mapping[str, str], name: str) -> int | None:
+    """Read an optional positive limit; ``,`` and ``_`` separators are allowed.
+
+    Args:
+        env: Environment mapping.
+        name: Variable name.
+
+    Returns:
+        The limit, or ``None`` (no limit) when unset or blank.
+
+    Raises:
+        ValueError: if the value is not a positive integer.
+    """
     value = env.get(name, "").strip().replace(",", "").replace("_", "")
     if not value:
         return None
@@ -66,6 +91,19 @@ def _positive_int(env: Mapping[str, str], name: str) -> int | None:
 
 
 def _seconds(env: Mapping[str, str], name: str, default: int) -> int:
+    """Read a non-negative number of seconds (0 = off).
+
+    Args:
+        env: Environment mapping.
+        name: Variable name.
+        default: Value when the variable is unset or blank.
+
+    Returns:
+        The seconds, or ``default``.
+
+    Raises:
+        ValueError: if the value is not a non-negative integer.
+    """
     value = env.get(name, "").strip()
     if not value:
         return default
@@ -75,6 +113,15 @@ def _seconds(env: Mapping[str, str], name: str, default: int) -> int:
 
 
 def _audit_path(env: Mapping[str, str]) -> str | None:
+    """Read the audit log path from :data:`AUDIT_LOG_ENV`.
+
+    Args:
+        env: Environment mapping.
+
+    Returns:
+        :data:`DEFAULT_AUDIT_LOG` when unset or blank, ``None`` for an off
+        value (``off``/``false``/``0``/``no``/``none``), otherwise the path.
+    """
     value = env.get(AUDIT_LOG_ENV, "").strip()
     if not value:
         return DEFAULT_AUDIT_LOG
@@ -84,6 +131,18 @@ def _audit_path(env: Mapping[str, str]) -> str | None:
 
 
 def _stocks(env: Mapping[str, str], name: str) -> frozenset[str] | None:
+    """Read a comma-separated stock-code allowlist.
+
+    Args:
+        env: Environment mapping.
+        name: Variable name.
+
+    Returns:
+        The upper-cased codes, or ``None`` (no restriction) when unset or blank.
+
+    Raises:
+        ValueError: if the value holds only separators and no code.
+    """
     value = env.get(name, "")
     if not value.strip():
         return None
@@ -95,7 +154,18 @@ def _stocks(env: Mapping[str, str], name: str) -> frozenset[str] | None:
 
 @dataclass(frozen=True)
 class OrderPolicy:
-    """What the order gate enforces. The defaults are the strict (live) ones."""
+    """What the order gate enforces. The defaults are the strict (live) ones.
+
+    Attributes:
+        require_confirm: Whether raw TR order tools need a ``confirm_token``.
+        confirm_ttl: Seconds a confirmation token stays valid.
+        max_order_amount: Largest amount (원) of one new order or change.
+        max_order_qty: Largest quantity (주) of one new order or change.
+        allowed_stocks: Stock codes orders may name.
+        daily_order_limit: Orders this process may send per KST day.
+        duplicate_window: Seconds within which the same order is refused.
+        audit_log: Audit log path, or ``None`` for no log.
+    """
 
     require_confirm: bool = True
     confirm_ttl: int = DEFAULT_CONFIRM_TTL
@@ -113,6 +183,17 @@ class OrderPolicy:
     @classmethod
     def from_env(cls, *, is_mock: bool, env: Mapping[str, str] | None = None) -> OrderPolicy:
         """Read the ``KIWOOM_MCP_*`` order settings.
+
+        ``confirm_ttl`` is not read from the environment; it keeps
+        :data:`DEFAULT_CONFIRM_TTL`.
+
+        Args:
+            is_mock: Whether the server talks to the mock-trading server; sets
+                the ``require_confirm`` default (on for live, off for mock).
+            env: Environment to read; ``None`` reads ``os.environ``.
+
+        Returns:
+            The policy.
 
         Raises:
             ValueError: for a value that can't be parsed — the server refuses
