@@ -42,8 +42,9 @@ if not holdings.empty:
           .sort_values("evlt_amt", ascending=False).to_string(index=False))
 ```
 
-- `to_number()`·`normalize()`·`to_dataframe()` 는 앞자리가 0 으로 채워진 문자열(`"005930"`)을 **코드로 보고
-  문자열로 남깁니다.** 금액 필드가 0 으로 채워져 와도 계산이 되게 여기서는 `num()` 으로 직접 바꿨습니다.
+- 잔고 금액은 0 으로 채워져 옵니다(`"000000070000"`). `to_dataframe()`·`normalize()` 는 0.5.0 까지 이런 값을
+  **코드로 보고 문자열로 남겼고**, 그 뒤로는 코드·날짜·구분 필드가 아니면 숫자로 바꿉니다. 이 예제는 버전과 상관없이
+  같은 결과가 나오게 `numeric=False` 로 받아 `num()` 으로 직접 바꿨습니다.
 - 보유 종목이 많으면 연속조회가 붙습니다 — [연속조회](pagination.md)의 루프에 `evaluation_balance_detail` 을 넣으면 됩니다.
 - 모의투자 서버가 지원하지 않는 TR 은 `KiwoomUnsupportedError`(키움 오류 8104)로 올라옵니다.
 - 조회 TR 은 주문을 내지 않지만, 실전 계좌를 볼 때는 키를 환경변수로만 넘기고 출력·로그에 계좌번호가 섞이지 않게 하세요.
