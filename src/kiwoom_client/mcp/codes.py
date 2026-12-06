@@ -2,7 +2,8 @@
 
 The codes are the members of :class:`kiwoom_client.codes.OrderType` /
 :class:`~kiwoom_client.codes.StockListMarket`; the short Korean labels are this
-package's own (the TR catalog keeps no code lists — see ``spec/SOURCE.md``).
+package's own (the TR catalog's ``codes`` are parsed heuristically from Kiwoom's
+field descriptions — see ``spec/SOURCE.md`` — so the order path does not rely on them).
 Tests check that every enum member has a label and vice versa. The price
 classification below is this package's own reading of those codes. The
 official guide is authoritative: https://openapi.kiwoom.com

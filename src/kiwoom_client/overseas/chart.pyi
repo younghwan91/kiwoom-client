@@ -32,11 +32,11 @@ class USChart(Generic[ResponseT]):
         api_id ``usa06012`` · 미국주식 일 차트 · ``POST /api/us/chart``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드
-            strt_dt: 시작일자
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            strt_dt: 시작일자 — YYYYMMDD
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...
 
@@ -58,12 +58,12 @@ class USChart(Generic[ResponseT]):
         api_id ``usa06011`` · 미국주식 분 차트 · ``POST /api/us/chart``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드
-            strt_dt: 시작일자
+            strt_dt: 시작일자 — YYYYMMDD
             tic_scope: XX분봉
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...
 
@@ -84,11 +84,11 @@ class USChart(Generic[ResponseT]):
         api_id ``usa06014`` · 미국주식 월 차트 · ``POST /api/us/chart``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드
-            strt_dt: 시작일자
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            strt_dt: 시작일자 — YYYYMMDD
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...
 
@@ -109,11 +109,11 @@ class USChart(Generic[ResponseT]):
         api_id ``usa06016`` · 미국주식 분기 차트 · ``POST /api/us/chart``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드
-            strt_dt: 시작일자
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            strt_dt: 시작일자 — YYYYMMDD
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...
 
@@ -137,8 +137,8 @@ class USChart(Generic[ResponseT]):
             stex_tp: 거래소구분 (필수)
             stk_cd: 종목코드 (필수)
             tic_scope: 틱범위
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...
 
@@ -159,11 +159,11 @@ class USChart(Generic[ResponseT]):
         api_id ``usa06013`` · 미국주식 주 차트 · ``POST /api/us/chart``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드
-            strt_dt: 시작일자
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            strt_dt: 시작일자 — YYYYMMDD
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...
 
@@ -184,10 +184,10 @@ class USChart(Generic[ResponseT]):
         api_id ``usa06015`` · 미국주식 년 차트 · ``POST /api/us/chart``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드
-            strt_dt: 시작일자
-            upd_stkpc_tp: 수정주가구분
-            exrt_appl_tp: 환율적용구분
+            strt_dt: 시작일자 — YYYYMMDD
+            upd_stkpc_tp: 수정주가구분 — 0:미적용, 1:적용
+            exrt_appl_tp: 환율적용구분 — 0:미적용, 1:적용
         """
         ...

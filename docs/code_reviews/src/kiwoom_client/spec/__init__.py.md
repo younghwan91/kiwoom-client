@@ -109,7 +109,7 @@ TR(api_id)별 요청·응답 필드 카탈로그를 코드에서 찾게 하는 �
 
 ## 관련 테스트
 
-- `tests/test_spec_catalog.py` — 스키마, `get`·`required_fields`, 모르는 api_id, list 자식은 요청 필드 아님, `search`, `for_method`·`method_for`·`resolve` 형식들, 모든 REST 메서드 색인(`test_every_rest_method_is_indexed`), REST 메서드는 REST TR 을 가리킴, 카탈로그 URL 과 모듈 `RESOURCE_URL` 일치, 코드에 쓰인 api_id 가 모두 카탈로그에 있음, `describe` 텍스트·양쪽 파사드 무네트워크, 응답 필드, 실시간 FID, `label`(이름 변환·모르는 키 유지·충돌 시 둘 다 보존), 출처 `repo` 표시, 카탈로그에 설명·코드값이 없음(저작권), 실시간·조건검색 TR 수록.
+- `tests/test_spec_catalog.py` — 스키마, `get`·`required_fields`, 모르는 api_id, list 자식은 요청 필드 아님, `search`, `for_method`·`method_for`·`resolve` 형식들, 모든 REST 메서드 색인(`test_every_rest_method_is_indexed`), REST 메서드는 REST TR 을 가리킴, 카탈로그 URL 과 모듈 `RESOURCE_URL` 일치, 코드에 쓰인 api_id 가 모두 카탈로그에 있음, `describe` 텍스트·양쪽 파사드 무네트워크, 응답 필드, 실시간 FID, `label`(이름 변환·모르는 키 유지·충돌 시 둘 다 보존), 출처 `repo` 표시, 설명·코드값 파싱(`desc`·`codes`), 출처 라이선스(Apache-2.0)·LICENSE/NOTICE 동봉, 예제·공통 헤더 없음, 실시간·조건검색 TR 수록.
 - `tests/test_build_spec_catalog.py` — 생성 스크립트.
 - `tests/test_docs_request_fields.py`, `tests/test_reference_docs.py`, `tests/test_mcp_schema.py`, `tests/test_mcp_resources.py` — 카탈로그를 쓰는 문서·MCP 생성물.
 - 공백: `catalog_source()` 를 직접 확인하는 테스트는 찾지 못했다.

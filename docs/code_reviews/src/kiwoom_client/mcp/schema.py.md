@@ -9,7 +9,7 @@ REST TR 도구의 입력 스키마와 설명을 TR 카탈로그(`kiwoom_client.s
 | name | kind | signature | returns | raises |
 |---|---|---|---|---|
 | `RESERVED_ARGUMENTS` | 상수 | `frozenset({"cont_yn", "next_key", "params"})` | — | — |
-| `field_description` | 함수 | `(field: spec.Field) -> str` | `"한글명"` 또는 `"한글명 (필수)"`(이름 없으면 id) | — |
+| `field_description` | 함수 | `(field: spec.Field) -> str` | `"한글명 (필수). 필드 설명"` — 필수·설명은 있을 때만(이름 없으면 id) | — |
 | `params_schema` | 함수 | `(tr: spec.TRSpec) -> dict[str, Any]` | `params` JSON Schema | — |
 | `generic_rest_input_schema` | 함수 | `() -> dict[str, Any]` | 카탈로그에 없는 메서드용 스키마 | — |
 | `rest_input_schema` | 함수 | `(module_name: str, method_name: str) -> dict[str, Any]` | 도구 입력 스키마 | — |

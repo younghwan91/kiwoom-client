@@ -282,10 +282,10 @@ TR 도구는 `params` 에 키움 요청 필드를 문자열로 넣습니다. 각
 |---|---|---|
 | 기본 `smart` | 17 | 약 12.8 K |
 | `--discovery` | 3 | 약 1.4 K |
-| `--full` | 188 | 약 228 K |
-| `--full --toolsets market,chart,account` | 86 | 약 102 K |
+| `--full` | 188 | 약 248 K |
+| `--full --toolsets market,chart,account` | 86 | 약 108 K |
 
-(TR 도구마다 입력 스키마에 요청 필드 ID·한글명이 들어 있어 큽니다. 모의투자는 주문 도구가 더해집니다. smart 의 도구 수는 편의 도구가 늘면 같이 늘어납니다. 표의 숫자는 테스트가 실제 목록과 대조합니다. 지금 내 설정의 값은 `kiwoom-client-mcp doctor` 로 봅니다.)
+(TR 도구마다 입력 스키마에 요청 필드 ID·한글명·필드 설명이 들어 있어 큽니다. 모의투자는 주문 도구가 더해집니다. smart 의 도구 수는 편의 도구가 늘면 같이 늘어납니다. 표의 숫자는 테스트가 실제 목록과 대조합니다. 지금 내 설정의 값은 `kiwoom-client-mcp doctor` 로 봅니다.)
 
 - **smart 모드(기본)**: 편의 도구(`stock_search`·`stock_snapshot`·`account_summary`·`order_preview` 등)는 바로 부르고, 그 밖의 TR 은 `search_tools`(키워드·toolset 검색) → `describe_tool`(입력 스키마) → `call_tool`(실행)로 씁니다.
 - **full 모드**: `--full` 또는 `KIWOOM_MCP_MODE=full`. 0.5.x 까지의 기본 동작으로, TR 도구 전부를 목록에 올립니다. 클라이언트가 메타 도구를 잘 못 쓰거나 TR 이름으로 바로 부르는 기존 설정이 있으면 이 모드로 되돌립니다.

@@ -28,6 +28,8 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=1024]
+        # 생성물 TR 카탈로그(필드 설명 포함 ~1.1MB)는 크기를 알고 싣는다
+        exclude: ^src/kiwoom_client/spec/catalog\.json$
       - id: detect-private-key
       - id: end-of-file-fixer
       - id: trailing-whitespace

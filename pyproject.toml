@@ -7,7 +7,11 @@ name = "kiwoom-client"
 version = "0.6.0"
 description = "키움증권 REST API 파이썬 클라이언트 — 엔드포인트 182개·실시간 WebSocket·sync/async·AI 에이전트용 MCP 서버, OCX 없이 macOS·Linux 에서도 (비공식) | Unofficial Python client for the Kiwoom Securities REST API with a built-in MCP server — no OCX, runs on macOS and Linux"
 readme = "README.md"
-license = "MIT"
+# Our code is MIT; the bundled TR catalog is derived from Kiwoom's Apache-2.0 spec
+# (src/kiwoom_client/spec/LICENSE, NOTICE).
+license = "MIT AND Apache-2.0"
+# 루트 LICENSE(MIT)는 이 레포 코드, spec/ 의 둘은 TR 카탈로그 원천(키움 공식 명세, Apache-2.0)의 고지다.
+license-files = ["LICENSE", "src/kiwoom_client/spec/LICENSE", "src/kiwoom_client/spec/NOTICE"]
 requires-python = ">=3.10"
 keywords = [
     "kiwoom", "키움증권", "키움", "kiwoom-securities", "openapi",

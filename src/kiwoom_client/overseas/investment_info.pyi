@@ -28,6 +28,6 @@ class USInvestmentInfo(Generic[ResponseT]):
         api_id ``usa24300`` · 미국주식 리서치(미국주식/ETF) · ``POST /api/us/invtinfo``
 
         Args:
-            qry_tp: 주식/ETF 구분
+            qry_tp: 주식/ETF 구분 — 0:미국주식 1:글로벌ETF
         """
         ...

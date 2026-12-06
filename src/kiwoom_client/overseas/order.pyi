@@ -36,11 +36,13 @@ class USOrder(Generic[ResponseT]):
         api_id ``ust20000`` · 미국주식 매수 주문 · ``POST /api/us/ordr``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
             ord_qty: 주문수량 (필수)
-            ord_uv: 주문단가
-            trde_tp: 해외매매구분 (필수)
+            ord_uv: 주문단가 — trde_tp가 00(지정가),30(LOC)...인 경우 필수 입력, 그 외 시장가
+                거래유형 설정 시 입력 값은 빈 값 처리
+            trde_tp: 해외매매구분 (필수) — 00:지정가 03시장가 26:VWAP지정가 27:TWAP지정가 30:LOC
+                36:VWAP시장가 37:TWAP시장가
         """
         ...
 
@@ -59,8 +61,8 @@ class USOrder(Generic[ResponseT]):
         api_id ``ust20003`` · 미국주식 취소 주문 · ``POST /api/us/ordr``
 
         Args:
-            orig_ord_no: 원주문번호 (필수)
-            stex_tp: 거래소구분 (필수)
+            orig_ord_no: 원주문번호 (필수) — 주문 요청 응답 결과로 받은 ord_no를 설정
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
         """
         ...
@@ -82,11 +84,12 @@ class USOrder(Generic[ResponseT]):
         api_id ``ust20002`` · 미국주식 정정 주문 · ``POST /api/us/ordr``
 
         Args:
-            orig_ord_no: 원주문번호 (필수)
-            stex_tp: 거래소구분 (필수)
+            orig_ord_no: 원주문번호 (필수) — 주문 요청 응답 결과로 받은 ord_no를 설정
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
             mdfy_uv: 정정단가
-            stop_pric: STOP가격
+            stop_pric: STOP가격 — 원주문 trde_tp가 34(STOP LIMIT) 또는 35(STOP)인 경우 필수 입력, 그
+                외 거래유형(지정가 등) 설정 시 입력 값은 무시되거나 빈 값처리.
         """
         ...
 
@@ -105,7 +108,7 @@ class USOrder(Generic[ResponseT]):
         api_id ``ust31490`` · 미국주식 주문가능수량(종목/증거금률별) · ``POST /api/us/ordr``
 
         Args:
-            stex_tp: 거래소구분
+            stex_tp: 거래소구분 — NA :AMEX, ND :NASDAQ, NY:NYSE
             stk_cd: 종목코드 (필수)
             uv: 매수가격 (필수)
         """
@@ -130,10 +133,13 @@ class USOrder(Generic[ResponseT]):
 
         Args:
             stk_cd: 종목코드 (필수)
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             ord_qty: 주문수량 (필수)
-            ord_uv: 주문단가
-            stop_pric: STOP가격
-            trde_tp: 매매구분 (필수)
+            ord_uv: 주문단가 — trde_tp가 00(지정가),30(LOC)...인 경우 필수 입력, 그 외 시장가
+                거래유형 설정 시 입력 값은 빈 값 처리
+            stop_pric: STOP가격 — trde_tp가 34(STOP LIMIT) 또는 35(STOP)인 경우 필수 입력, 그 외
+                거래유형(지정가,시장가 등) 설정 시 입력 값은 무시되거나 빈 값처리.
+            trde_tp: 매매구분 (필수) — 00:지정가 03시장가 26:VWAP지정가 27:TWAP지정가 30:LOC 33:MOC
+                36:VWAP시장가 37:TWAP시장가 35:STOP 34:STOP LIMIT
         """
         ...

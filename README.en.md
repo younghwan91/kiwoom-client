@@ -266,4 +266,6 @@ The request path, module dependencies and external interfaces are in [ARCHITECTU
 
 [MIT](https://github.com/younghwan91/kiwoom-client/blob/main/LICENSE) — an unofficial open-source project, not affiliated with or endorsed by Kiwoom Securities. "Kiwoom" is a trademark of Kiwoom Securities Co., Ltd.; this project is only a client for its public REST API.
 
+The bundled TR catalog (`kiwoom_client/spec/catalog.json`) is converted from Kiwoom's official spec (Apache License 2.0), so the original [`LICENSE`](https://github.com/younghwan91/kiwoom-client/blob/main/src/kiwoom_client/spec/LICENSE) and [`NOTICE`](https://github.com/younghwan91/kiwoom-client/blob/main/src/kiwoom_client/spec/NOTICE) ship with it ([source](https://github.com/younghwan91/kiwoom-client/blob/main/src/kiwoom_client/spec/SOURCE.md)).
+
 <sub>Built by [Younghwan Chae (@younghwan91)](https://github.com/younghwan91) · Running daily in [quant-airflow](https://github.com/younghwan91/quant-airflow)</sub>

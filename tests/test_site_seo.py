@@ -101,7 +101,10 @@ def test_template_facts_match_pyproject_and_image():
     pyproject = (_ROOT / "pyproject.toml").read_text(
         encoding="utf-8"
     )  # tomllib 은 3.11+ 라 정규식으로
-    assert re.search(r'^license = "MIT"$', pyproject, re.M) and "licenses/MIT" in template
+    # 코드는 MIT, 함께 싣는 TR 카탈로그는 키움 공식 명세(Apache-2.0)에서 왔다.
+    # 사이트는 코드 라이선스(MIT)를 적는다.
+    spdx = r'^license = "MIT AND Apache-2.0"$'
+    assert re.search(spdx, pyproject, re.M) and "licenses/MIT" in template
     assert (
         re.search(r'^requires-python = ">=3.10"$', pyproject, re.M) and "Python 3.10+" in template
     )

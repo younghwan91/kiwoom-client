@@ -187,14 +187,18 @@ def _field_json(field: spec.Field) -> dict[str, Any]:
         field: A TR request or response field.
 
     Returns:
-        ``id``, ``name`` and ``type``, plus ``required``, ``length`` and
-        ``parent`` only when set.
+        ``id``, ``name`` and ``type``, plus ``required``, ``length``,
+        ``desc``, ``codes`` and ``parent`` only when set.
     """
     out: dict[str, Any] = {"id": field.id, "name": field.name, "type": field.type}
     if field.required:
         out["required"] = True
     if field.length is not None:
         out["length"] = field.length
+    if field.desc:
+        out["desc"] = field.desc
+    if field.codes:
+        out["codes"] = dict(field.codes)
     if field.parent:
         out["parent"] = field.parent
     return out
