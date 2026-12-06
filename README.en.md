@@ -128,6 +128,19 @@ Ask Claude Code "What's Samsung Electronics trading at?" to query live quotes. E
 - **Real-time WebSocket**: 19 subscription types and condition search, with PING handling, reconnect, and re-subscribe.
 - **MCP server built in**: All 15 REST modules and 4 condition-search calls exposed as tools, with an opt-in live-order guard.
 
+## How it differs from the official SDK
+
+Kiwoom publishes the official repository [Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) and the CLI `kiwoomcli` (PyPI `kwcli`). Both call the same REST API, so you can use them side by side.
+
+| | Kiwoom official | kiwoom-client |
+|---|---|---|
+| Install · Python | `pip install kwcli` (CLI + `kiwoom` package, pandas required) · 3.13+ | `pip install kiwoom-client` (pandas optional) · 3.10+ |
+| Calls | `get_client().fetch_page(api_id=..., path=..., body=...)` | One method per TR with `.pyi` autocomplete, sync · async |
+| Without a key | API spec search MCP | Demo with synthetic prices and paper trading |
+| Coverage | 337 APIs (incl. 129 US stocks) | 182 domestic REST + real-time · condition search. US stocks: planned (in progress) |
+
+Pick the official SDK if you need a tool Kiwoom maintains, US stocks today, or a CLI that places orders. Keys saved to the keychain by `kiwoomcli setup` work as-is after `pip install "kiwoom-client[keychain]"`: `KiwoomAPI.from_keychain(is_mock=True)`. The full comparison and moving `fetch_page` code are in [Compared with the official SDK](https://younghwan91.github.io/kiwoom-client/en/vs-official/).
+
 ## Installation and prerequisites
 
 Requires Python **3.10+**.
@@ -138,6 +151,7 @@ Requires Python **3.10+**.
 pip install kiwoom-client            # base
 pip install 'kiwoom-client[pandas]'  # adds to_dataframe()
 pip install 'kiwoom-client[mcp]'     # adds the MCP server
+pip install 'kiwoom-client[keychain]' # read keys saved by kiwoomcli setup
 uv add kiwoom-client                 # if you use uv
 ```
 
@@ -234,6 +248,7 @@ The request path, module dependencies and external interfaces are in [ARCHITECTU
 | [MCP server](https://younghwan91.github.io/kiwoom-client/en/mcp/) | Claude Code, Cursor, and Codex setup, tool list, live-order guard |
 | [Conveniences](https://younghwan91.github.io/kiwoom-client/en/convenience/) | Stock search, named codes, read-only CLI, logging & timeouts |
 | [Why kiwoom-client](https://younghwan91.github.io/kiwoom-client/en/why/) | Comparison with OpenAPI+, pykiwoom, and other REST wrappers |
+| [Compared with the official SDK](https://younghwan91.github.io/kiwoom-client/en/vs-official/) | Differences from Kiwoom's `kwcli` / `kiwoomcli`, moving code and keys over |
 | [Migrating from OpenAPI+](https://younghwan91.github.io/kiwoom-client/en/migration-from-openapi-plus/) | Mapping OCX functions and TR codes to REST |
 | [Cookbook](https://younghwan91.github.io/kiwoom-client/en/cookbook/) | Runnable paper-trading recipes |
 | [Troubleshooting](https://younghwan91.github.io/kiwoom-client/en/troubleshooting/) · [FAQ](https://younghwan91.github.io/kiwoom-client/en/faq/) | Fixes by error code and frequently asked questions |

@@ -130,6 +130,19 @@ env = { KIWOOM_APP_KEY = "YOUR_APP_KEY", KIWOOM_APP_SECRET = "YOUR_APP_SECRET", 
 - **실시간 WebSocket**: 체결·호가·잔고 등 19종 구독과 조건검색, PING 응답·재연결·구독 복원을 지원합니다.
 - **MCP 서버 내장**: 15개 모듈의 REST 엔드포인트 전부와 조건검색 4종, 실전 주문 opt-in 가드를 제공합니다.
 
+## 공식 SDK와 무엇이 다른가
+
+키움증권은 공식 저장소 [Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)와 CLI `kiwoomcli`(PyPI `kwcli`)를 냅니다. 같은 REST API 를 부르므로 함께 써도 됩니다.
+
+| | 키움 공식 | kiwoom-client |
+|---|---|---|
+| 설치 · 파이썬 | `pip install kwcli`(CLI + `kiwoom` 패키지, pandas 필수) · 3.13+ | `pip install kiwoom-client`(pandas 선택) · 3.10+ |
+| 호출 | `get_client().fetch_page(api_id=..., path=..., body=...)` | TR별 메서드와 `.pyi` 자동완성, sync · async |
+| 키 없이 | API 스펙 검색 MCP | 가상 시세 · 종이 거래 데모 |
+| 범위 | 337개 (미국주식 129 포함) | 국내주식 182개 + 실시간 · 조건검색. 미국주식: 지원 예정(진행 중) |
+
+키움이 직접 관리하는 도구, 미국주식, 주문까지 되는 CLI 가 필요하면 공식 SDK 가 맞습니다. `kiwoomcli setup` 으로 키체인에 저장한 키는 `pip install "kiwoom-client[keychain]"` 뒤 `KiwoomAPI.from_keychain(is_mock=True)` 로 그대로 씁니다. 항목별 비교와 `fetch_page` 코드 옮기기는 [공식 SDK와 비교](https://younghwan91.github.io/kiwoom-client/vs-official/)에 있습니다.
+
 ## 설치와 환경 설정
 
 Python **3.10 이상**이 필요합니다.
@@ -140,6 +153,7 @@ Python **3.10 이상**이 필요합니다.
 pip install kiwoom-client            # 기본
 pip install 'kiwoom-client[pandas]'  # to_dataframe() 포함
 pip install 'kiwoom-client[mcp]'     # MCP 서버 포함
+pip install 'kiwoom-client[keychain]' # kiwoomcli setup 으로 저장한 키 읽기
 uv add kiwoom-client                 # uv 프로젝트
 ```
 
@@ -236,6 +250,7 @@ tests/  examples/  docs/  scripts/  mcpb/
 | [MCP 서버](https://younghwan91.github.io/kiwoom-client/mcp/) | Claude Code · Cursor · Codex 설정, 도구 목록, 실주문 가드 |
 | [편의 기능](https://younghwan91.github.io/kiwoom-client/convenience/) | 종목 검색, 코드값 상수, 조회 CLI, 로깅·타임아웃 |
 | [왜 kiwoom-client 인가](https://younghwan91.github.io/kiwoom-client/why/) | OpenAPI+ · pykiwoom · 다른 REST 래퍼와 비교 |
+| [공식 SDK와 비교](https://younghwan91.github.io/kiwoom-client/vs-official/) | 키움 공식 `kwcli` · `kiwoomcli` 와의 차이, 코드 · 키 옮기기 |
 | [OpenAPI+에서 옮겨 오기](https://younghwan91.github.io/kiwoom-client/migration-from-openapi-plus/) | OCX 함수 · TR 코드의 REST 대응표 |
 | [Cookbook](https://younghwan91.github.io/kiwoom-client/cookbook/) | 바로 실행할 수 있는 모의투자 레시피 모음 |
 | [문제 해결](https://younghwan91.github.io/kiwoom-client/troubleshooting/) · [FAQ](https://younghwan91.github.io/kiwoom-client/faq/) | 에러 코드별 해결 방법과 자주 묻는 질문 |

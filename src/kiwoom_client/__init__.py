@@ -43,6 +43,7 @@ from kiwoom_client.base import AsyncBaseClient, BaseClient, ClientProtocol, Kiwo
 from kiwoom_client.codes import Exchange, OrderType, StockListMarket
 from kiwoom_client.errors import (
     KiwoomError,
+    KiwoomKeychainError,
     KiwoomParamError,
     KiwoomParamWarning,
     KiwoomRateLimitError,
@@ -94,6 +95,7 @@ __all__ = [
     "KiwoomAPIError",
     "KiwoomAuthError",
     "KiwoomError",
+    "KiwoomKeychainError",
     "KiwoomParamError",
     "KiwoomParamWarning",
     "KiwoomRateLimitError",
@@ -251,6 +253,48 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         creds = resolve_credentials(env_file, is_mock=is_mock)
         if creds.token_cache is not None:
             kwargs.setdefault("token_cache", creds.token_cache)
+        return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
+
+    @classmethod
+    def from_keychain(
+        cls: type[_SyncT],
+        profile: str | None = None,
+        *,
+        is_mock: bool | None = None,
+        **kwargs: Any,
+    ) -> _SyncT:
+        """Build a client from the keys Kiwoom's official CLI stored (``kiwoomcli setup``).
+
+        Opt-in, needs the ``keychain`` extra: ``pip install "kiwoom-client[keychain]"``.
+        Reads the OS keychain (macOS Keychain, Windows Credential Manager,
+        Linux Secret Service) through ``keyring`` with the service names the
+        official toolkit uses; nothing is written, logged or printed::
+
+            api = KiwoomAPI.from_keychain(profile="모의계좌", is_mock=True)
+
+        Which entry is read:
+
+        1. ``profile`` (the alias typed in ``kiwoomcli setup``) → that entry;
+           its server comes from the official ``settings.json``. Passing
+           ``is_mock`` as well acts as a check — a mismatch raises.
+        2. else ``is_mock`` → the per-server entry (``kiwoom-demo``/``kiwoom-real``),
+           then the current alias, or the only alias, on that server — what a
+           default ``kiwoomcli setup`` (alias ``모의계좌``/``실전계좌``) leaves.
+        3. else the alias ``kiwoomcli`` marks as current, only if it is a mock alias.
+        4. else it raises; the live server needs ``profile=`` or ``is_mock=False``.
+
+        Args:
+            profile: Account alias from ``kiwoomcli setup``.
+            is_mock: Server to use, or a check on the alias's server.
+            **kwargs: Passed through to the constructor.
+
+        Raises:
+            kiwoom_client.errors.KiwoomKeychainError: ``keyring`` missing, keychain
+                unavailable, no entry, or a server mismatch.
+        """
+        from kiwoom_client._keychain import read_keychain
+
+        creds = read_keychain(profile, is_mock=is_mock)
         return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
 
     @classmethod
@@ -556,6 +600,23 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         creds = resolve_credentials(env_file, is_mock=is_mock)
         if creds.token_cache is not None:
             kwargs.setdefault("token_cache", creds.token_cache)
+        return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
+
+    @classmethod
+    def from_keychain(
+        cls: type[_AsyncT],
+        profile: str | None = None,
+        *,
+        is_mock: bool | None = None,
+        **kwargs: Any,
+    ) -> _AsyncT:
+        """Build a client from keys saved by kiwoomcli — see :meth:`KiwoomAPI.from_keychain`.
+
+        Same entry selection and errors as the sync facade.
+        """
+        from kiwoom_client._keychain import read_keychain
+
+        creds = read_keychain(profile, is_mock=is_mock)
         return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
 
     @classmethod
