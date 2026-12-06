@@ -40,6 +40,8 @@ class TestErrorHint:
             (8001, None, "앱키"),
             (8002, None, "앱키"),
             (8010, None, "IP"),
+            (8040, None, "등록한 IP"),
+            (8050, None, "등록한 IP"),
             (8104, None, "모의투자"),
             (1700, None, "rate_limit"),
             (None, 5, "rate_limit"),
