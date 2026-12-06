@@ -34,7 +34,14 @@ STOCK_LIST_KEY = "list"
 
 
 def _fold(text: Any) -> str:
-    """Case- and whitespace-insensitive form used for matching."""
+    """Case- and whitespace-insensitive form used for matching.
+
+    Args:
+        text: Any value; converted with ``str()``.
+
+    Returns:
+        The text with all whitespace removed, casefolded.
+    """
     return "".join(str(text).split()).casefold()
 
 
@@ -86,6 +93,16 @@ def search_stocks(
 def pick_stock_code(records: Iterable[Mapping[str, Any]], name: str) -> str:
     """The code of the one stock whose name (or code) is exactly ``name``.
 
+    An exact name match is preferred; an exact code match is used only when
+    no name matches. Case and spaces are ignored.
+
+    Args:
+        records: ka10099 ``list`` records (dicts with ``code`` and ``name``).
+        name: The stock name (or code) to look up.
+
+    Returns:
+        The matching record's ``code``.
+
     Raises:
         LookupError: If no stock, or more than one, matches exactly. The
             message lists close candidates.
@@ -109,6 +126,7 @@ class StockCache:
     """Per-client cache of ka10099 listings, keyed by market code."""
 
     def __init__(self) -> None:
+        """Start empty; every market is stale until :meth:`store` is called."""
         self._records: dict[str, list[dict[str, Any]]] = {}
         self._fetched_at: dict[str, float] = {}
 
@@ -118,7 +136,17 @@ class StockCache:
         refresh: bool = False,
         cache_ttl: float | None = None,
     ) -> list[str]:
-        """Market codes that need fetching."""
+        """Market codes that need fetching.
+
+        Args:
+            markets: Market codes (``StockListMarket`` or raw strings).
+            refresh: Treat every market as stale.
+            cache_ttl: Also treat markets fetched at least this many seconds
+                ago as stale; None means cached entries never expire.
+
+        Returns:
+            The stale markets as strings, in the order given.
+        """
         now = time.monotonic()
         out = []
         for market in markets:
@@ -133,11 +161,25 @@ class StockCache:
         return out
 
     def store(self, market: str, records: Iterable[Mapping[str, Any]]) -> None:
+        """Replace one market's records and mark it fetched now.
+
+        Args:
+            market: Market code.
+            records: ka10099 records; non-mapping items are dropped and the
+                rest copied to plain dicts.
+        """
         self._records[market] = [dict(r) for r in records if isinstance(r, Mapping)]
         self._fetched_at[market] = time.monotonic()
 
     def records(self, markets: Sequence[StockListMarket | str]) -> list[dict[str, Any]]:
-        """Cached records for ``markets``, de-duplicated by code (first wins)."""
+        """Cached records for ``markets``, de-duplicated by code (first wins).
+
+        Args:
+            markets: Market codes, in the order their records should appear.
+
+        Returns:
+            The cached records; markets never stored contribute nothing.
+        """
         seen: set[str] = set()
         out = []
         for market in markets:
@@ -149,6 +191,31 @@ class StockCache:
                 out.append(record)
         return out
 
+    def markets_of(self, code: str) -> list[str]:
+        """Market codes ``code`` is listed under in what is already cached.
+
+        Both the market a listing was fetched for and each matching record's
+        own ``marketCode`` count. Nothing is fetched: a market never stored
+        contributes nothing.
+
+        Args:
+            code: Stock code (compared after stripping).
+
+        Returns:
+            The market codes, without duplicates, in the order found.
+        """
+        code = str(code).strip()
+        found: list[str] = []
+        for market, records in self._records.items():
+            for record in records:
+                if str(record.get("code", "")).strip() != code:
+                    continue
+                for value in (market, str(record.get("marketCode", "")).strip()):
+                    if value and value not in found:
+                        found.append(value)
+        return found
+
     def clear(self) -> None:
+        """Drop every cached market."""
         self._records.clear()
         self._fetched_at.clear()

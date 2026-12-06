@@ -26,7 +26,15 @@ _SUBSCRIPTION_TOOLS = frozenset({"condition_search_realtime", "condition_search_
 
 
 def tool_title(spec: RestToolSpec) -> str:
-    """Human-readable title: the first line of the tool's description."""
+    """Human-readable title: the first line of the tool's description.
+
+    Args:
+        spec: The discovered REST tool.
+
+    Returns:
+        The description's first line (the tool name when the description is
+        blank), prefixed with :data:`LIVE_ORDER_TITLE_PREFIX` for order tools.
+    """
     first_line = spec.description.strip().splitlines()[0] if spec.description.strip() else ""
     title = first_line or spec.tool_name
     if spec.guarded:
@@ -44,6 +52,12 @@ def tool_annotations(spec: RestToolSpec) -> types.ToolAnnotations:
     - Everything else is a lookup: read-only.
 
     Every tool talks to the Kiwoom servers, so ``openWorldHint`` is always true.
+
+    Args:
+        spec: The discovered REST tool.
+
+    Returns:
+        The tool's annotations, titled with :func:`tool_title`.
     """
     title = tool_title(spec)
     if spec.guarded:

@@ -35,19 +35,51 @@ _RESULT_FIELDS = ("return_code", "return_msg", "ord_no", "base_orig_ord_no")
 
 
 def summarize_response(response: Any) -> dict[str, Any]:
+    """Kiwoom's verdict on an order, for a ``sent`` audit line.
+
+    Args:
+        response: The order TR's response.
+
+    Returns:
+        Only the :data:`_RESULT_FIELDS` keys present in ``response``; an empty
+        dict when ``response`` is not a mapping.
+    """
     if not isinstance(response, Mapping):
         return {}
     return {k: response[k] for k in _RESULT_FIELDS if k in response}
 
 
 class AuditLog:
+    """Append-only JSONL file of order events (see the module docstring).
+
+    Attributes:
+        path: The log file, with ``~`` expanded.
+    """
+
     def __init__(
         self, path: str | os.PathLike[str], *, now: Callable[[], datetime] | None = None
     ) -> None:
+        """Point the log at ``path``; nothing is created until the first record.
+
+        Args:
+            path: Log file path (``~`` is expanded).
+            now: Clock for the ``ts`` field; defaults to the current time in KST.
+        """
         self.path = Path(path).expanduser()
         self._now = now or (lambda: datetime.now(_KST))
 
     def record(self, event: str, **fields: Any) -> None:
+        """Append one event line.
+
+        ``None`` fields are dropped and account numbers are masked. The parent
+        directory is created ``0700`` and the file ``0600`` when missing. A write
+        failure is logged as a warning and swallowed so it never affects the
+        order.
+
+        Args:
+            event: Event name (``preview``, ``rejected``, ``sent``, ``failed``).
+            **fields: Extra JSON fields for the line.
+        """
         line = {"ts": self._now().isoformat(timespec="milliseconds"), "event": event}
         line.update(mask_accounts({k: v for k, v in fields.items() if v is not None}))
         try:

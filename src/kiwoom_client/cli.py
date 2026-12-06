@@ -57,7 +57,16 @@ _CHART_KINDS = {
 
 
 def _signed(value: Any) -> int | float | None:
-    """Kiwoom numeric string -> number, keeping the sign (zero padding ok)."""
+    """Kiwoom numeric string -> number, keeping the sign (zero padding ok).
+
+    Args:
+        value: A raw field value such as ``"+00123"``, ``"-1.5"`` or
+            ``"1,234"``.
+
+    Returns:
+        An ``int`` if the text is integral, else a ``float``; None for None,
+        an empty or sign-only string, or anything unparseable.
+    """
     if value is None:
         return None
     text = str(value).strip().replace(",", "")
@@ -73,6 +82,16 @@ def _signed(value: Any) -> int | float | None:
 
 
 def _fmt(value: Any, signed: bool = False) -> str:
+    """Format a number for display with thousands separators.
+
+    Args:
+        value: A number, None, or anything else.
+        signed: Always show the sign (``+1,234``).
+
+    Returns:
+        ``"-"`` for None, ``1,234`` for an int, ``1,234.50`` for a float, and
+        ``str(value)`` for anything else.
+    """
     if value is None:
         return "-"
     if isinstance(value, float):
@@ -86,13 +105,26 @@ _NUMERIC_CELL = re.compile(r"^(?:[+-]?[\d,]+(?:\.\d+)?%?|-)$")
 
 
 def _table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
-    """Plain-text table: numeric columns right-aligned, text left-aligned."""
+    """Plain-text table: numeric columns right-aligned, text left-aligned.
+
+    A column counts as numeric when every row's cell looks like a number,
+    a percentage or ``-``.
+
+    Args:
+        headers: Column titles.
+        rows: Cell strings, one sequence per row, each as long as ``headers``.
+
+    Returns:
+        The header line and one line per row, columns separated by two
+        spaces, trailing spaces stripped.
+    """
     widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h)
               for i, h in enumerate(headers)]
     numeric = [bool(rows) and all(_NUMERIC_CELL.match(r[i]) for r in rows)
                for i in range(len(headers))]
 
     def line(cells: Sequence[str]) -> str:
+        """One padded table line."""
         return "  ".join(
             c.rjust(w) if num else c.ljust(w)
             for c, w, num in zip(cells, widths, numeric, strict=True)
@@ -102,6 +134,11 @@ def _table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
 
 
 def _print_json(data: Any) -> None:
+    """Print ``data`` to stdout as indented JSON, Hangul left unescaped.
+
+    Args:
+        data: Any JSON-serialisable value.
+    """
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
@@ -110,6 +147,23 @@ DEMO_BANNER = "[데모] 가상 데이터 — 실제 시세·계좌가 아닙니�
 
 
 def _open_api(args: argparse.Namespace) -> Any:
+    """Build the client the global options ask for.
+
+    ``--demo`` gives :meth:`KiwoomAPI.demo` (and warns on stderr if a key is
+    configured); otherwise the key comes from :meth:`KiwoomAPI.from_env`,
+    with ``--mock``/``--live`` overriding ``KIWOOM_IS_MOCK``.
+
+    Args:
+        args: Parsed command-line arguments.
+
+    Returns:
+        A :class:`~kiwoom_client.KiwoomAPI`; the caller closes it.
+
+    Raises:
+        ValueError: If the key or secret is missing or ``KIWOOM_IS_MOCK`` is
+            not a boolean.
+        FileNotFoundError: If ``--env-file`` does not exist.
+    """
     from kiwoom_client import KiwoomAPI
 
     if getattr(args, "demo", False):
@@ -125,7 +179,18 @@ def _open_api(args: argparse.Namespace) -> Any:
 
 
 def _resolve_code(api: Any, text: str) -> str:
-    """A stock code as typed, or the code of the stock with that exact name."""
+    """A stock code as typed, or the code of the stock with that exact name.
+
+    Args:
+        api: The client, used for the name lookup (ka10099).
+        text: A 6-character code (optionally ``_NX``/``_AL``) or an exact name.
+
+    Returns:
+        The upper-cased code, or the code found for the name.
+
+    Raises:
+        LookupError: If no stock or several stocks have that exact name.
+    """
     candidate = text.strip().upper()
     if _CODE.match(candidate):
         return candidate
@@ -136,6 +201,12 @@ def _resolve_code(api: Any, text: str) -> str:
 
 
 def _cmd_quote(api: Any, args: argparse.Namespace) -> None:
+    """``kiwoom quote``: print price, change, OHLC and volume (ka10001).
+
+    Args:
+        api: The client.
+        args: Parsed arguments (``stock``, ``json``).
+    """
     code = _resolve_code(api, args.stock)
     data = api.stock_info.basic_stock_info(stk_cd=code)
     if args.json:
@@ -153,10 +224,22 @@ def _cmd_quote(api: Any, args: argparse.Namespace) -> None:
 
 
 def _today() -> str:
+    """Today's local date as ``YYYYMMDD``."""
     return date.today().strftime("%Y%m%d")
 
 
 def _cmd_chart(api: Any, args: argparse.Namespace) -> None:
+    """``kiwoom chart``: print the last ``-n`` bars, oldest first.
+
+    Daily/weekly/monthly/yearly bars use ``--date`` (default today) as the
+    base date; minute/tick bars use ``--scope`` and, for minutes, an optional
+    ``--date``.
+
+    Args:
+        api: The client.
+        args: Parsed arguments (``stock``, ``kind``, ``scope``, ``date``,
+            ``n``, ``raw_price``, ``json``).
+    """
     code = _resolve_code(api, args.stock)
     kind = args.kind or "daily"
     params: dict[str, Any] = {"stk_cd": code, "upd_stkpc_tp": "0" if args.raw_price else "1"}
@@ -185,6 +268,12 @@ def _cmd_chart(api: Any, args: argparse.Namespace) -> None:
 
 
 def _cmd_balance(api: Any, args: argparse.Namespace) -> None:
+    """``kiwoom balance``: print account totals and holdings (kt00018).
+
+    Args:
+        api: The client.
+        args: Parsed arguments (``exchange``, ``json``).
+    """
     data = api.account.evaluation_balance_detail(qry_tp="1", dmst_stex_tp=args.exchange)
     if args.json:
         _print_json(data)
@@ -216,6 +305,12 @@ def _cmd_balance(api: Any, args: argparse.Namespace) -> None:
 
 
 def _cmd_find(api: Any, args: argparse.Namespace) -> None:
+    """``kiwoom find``: print stocks whose name or code matches (ka10099).
+
+    Args:
+        api: The client.
+        args: Parsed arguments (``query``, ``n``, ``json``).
+    """
     hits = api.find_stock(args.query, limit=args.n)
     if args.json:
         _print_json(hits)
@@ -229,6 +324,12 @@ def _cmd_find(api: Any, args: argparse.Namespace) -> None:
 
 
 def _cmd_endpoints(args: argparse.Namespace) -> None:
+    """``kiwoom endpoints``: list method ↔ api_id pairs from the catalog, offline.
+
+    Args:
+        args: Parsed arguments (``query`` matched case-insensitively against
+            api_id, method and TR name; ``json``).
+    """
     from kiwoom_client import spec
 
     query = (args.query or "").strip().lower()
@@ -256,7 +357,16 @@ def _cmd_endpoints(args: argparse.Namespace) -> None:
 
 
 def _common(suppress: bool) -> argparse.ArgumentParser:
-    """Global options, accepted before or after the subcommand."""
+    """Global options, accepted before or after the subcommand.
+
+    Args:
+        suppress: True for the copy attached to each subcommand: its defaults
+            are ``argparse.SUPPRESS`` so it does not overwrite a value given
+            before the subcommand.
+
+    Returns:
+        A parent parser (``add_help=False``).
+    """
     default: Any = argparse.SUPPRESS if suppress else None
     flag_default: Any = argparse.SUPPRESS if suppress else False
     common = argparse.ArgumentParser(add_help=False)
@@ -277,6 +387,11 @@ def _common(suppress: bool) -> argparse.ArgumentParser:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """The ``kiwoom`` argument parser with all subcommands.
+
+    Returns:
+        A parser whose ``command`` destination names the subcommand.
+    """
     parser = argparse.ArgumentParser(
         prog="kiwoom",
         description="키움 REST API 조회용 CLI (주문 기능 없음). "
@@ -325,7 +440,18 @@ _COMMANDS: dict[str, Callable[[Any, argparse.Namespace], None]] = {
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point of the ``kiwoom`` script. Returns the exit status."""
+    """Entry point of the ``kiwoom`` script. Returns the exit status.
+
+    Library, lookup, value, OS and HTTP errors are printed to stderr as one
+    line instead of a traceback.
+
+    Args:
+        argv: Arguments without the program name; None reads ``sys.argv``.
+
+    Returns:
+        0 on success, 1 on a handled error. argparse exits with 2 on bad
+        usage.
+    """
     tolerate_legacy_encoding()
     args = build_parser().parse_args(argv)
     if args.verbose:

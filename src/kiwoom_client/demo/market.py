@@ -40,7 +40,21 @@ MARKET_NAMES = {"0": "거래소", "10": "코스닥", "8": "ETF"}
 
 @dataclass(frozen=True)
 class DemoStock:
-    """One stock of the demo universe. ``close`` is the synthetic last close."""
+    """One stock of the demo universe. ``close`` is the synthetic last close.
+
+    Attributes:
+        code: Real 6-digit stock code.
+        name: Real stock name.
+        market: ka10099 ``mrkt_tp``: ``"0"`` 코스피, ``"10"`` 코스닥, ``"8"`` ETF.
+        close: Synthetic close of the current session (KRW).
+        shares: Listed shares (invented).
+        sector: Sector name.
+        volatility: Daily return standard deviation.
+        margin_rate: 종목증거금율 (%).
+        per: Synthetic PER.
+        pbr: Synthetic PBR.
+        roe: Synthetic ROE (%).
+    """
 
     code: str
     name: str
@@ -83,11 +97,20 @@ BY_CODE: dict[str, DemoStock] = {stock.code: stock for stock in UNIVERSE}
 
 
 def today_kst() -> date:
+    """Today's date in Korea, whatever the host's time zone."""
     return datetime.now(KST).date()
 
 
 def session_day(today: date | None = None) -> date:
-    """The latest business day on or before ``today`` (Korea)."""
+    """The latest business day on or before ``today`` (Korea).
+
+    Args:
+        today: The reference date; None uses :func:`today_kst`.
+
+    Returns:
+        ``today`` itself on Mon-Fri, else the Friday before (holidays are
+        ignored).
+    """
     day = today or today_kst()
     while day.weekday() >= 5:
         day -= timedelta(days=1)
@@ -95,7 +118,15 @@ def session_day(today: date | None = None) -> date:
 
 
 def business_days(end: date, count: int) -> list[date]:
-    """``count`` business days ending at ``end`` (a business day), oldest first."""
+    """``count`` business days ending at ``end`` (a business day), oldest first.
+
+    Args:
+        end: Last day; included only if it is Mon-Fri.
+        count: Number of days to return.
+
+    Returns:
+        The weekdays, oldest first.
+    """
     days: list[date] = []
     day = end
     while len(days) < count:
@@ -106,13 +137,30 @@ def business_days(end: date, count: int) -> list[date]:
 
 
 def tick_price(value: float) -> int:
-    """A positive on-tick price (rounded down)."""
+    """A positive on-tick price (rounded down).
+
+    Args:
+        value: Any price; values below 1 are raised to 1 first.
+
+    Returns:
+        The price rounded down to its KRX tick, as an int.
+    """
     return int(round_to_tick(max(value, 1.0)))
 
 
 @dataclass(frozen=True)
 class Bar:
-    """One candle. ``time`` is ``YYYYMMDD`` (daily) or ``YYYYMMDDHHMMSS`` (minute)."""
+    """One candle. ``time`` is ``YYYYMMDD`` (daily) or ``YYYYMMDDHHMMSS`` (minute).
+
+    Attributes:
+        time: Bar start, ``YYYYMMDD`` or ``YYYYMMDDHHMMSS``.
+        open: Open price (KRW).
+        high: High price (KRW).
+        low: Low price (KRW).
+        close: Close price (KRW).
+        volume: Traded shares.
+        prev_close: Previous session's close (for minute bars: the day's).
+    """
 
     time: str
     open: int
@@ -124,10 +172,12 @@ class Bar:
 
     @property
     def change(self) -> int:
+        """Change from ``prev_close`` in KRW."""
         return self.close - self.prev_close
 
     @property
     def change_pct(self) -> float:
+        """Change from ``prev_close`` in percent, 2 decimals (0.0 if it is 0)."""
         return round(self.change / self.prev_close * 100, 2) if self.prev_close else 0.0
 
     @property
@@ -138,46 +188,140 @@ class Bar:
 
 @dataclass
 class Market:
-    """The synthetic price history of every stock in :data:`UNIVERSE`."""
+    """The synthetic price history of every stock in :data:`UNIVERSE`.
+
+    Attributes:
+        seed: Seed of every price series; the same seed gives the same prices.
+        today: Reference date; None means today in Korea.
+    """
 
     seed: int = DEFAULT_SEED
     today: date | None = None
 
     @property
     def session(self) -> date:
+        """The current session's date (:func:`session_day` of ``today``)."""
         return session_day(self.today)
 
     def stock(self, code: str) -> DemoStock | None:
+        """Look a stock up by code.
+
+        Args:
+            code: A 6-digit code; surrounding spaces, a leading ``A`` and any
+                suffix after six characters (``_NX``/``_AL``) are ignored.
+
+        Returns:
+            The demo stock, or None if ``code`` is empty or not in the universe.
+        """
         return BY_CODE.get(code.strip().upper().lstrip("A")[:6]) if code else None
 
     def daily(self, code: str) -> list[Bar]:
-        """Daily bars, oldest first, the last one being the current session."""
+        """Daily bars, oldest first, the last one being the current session.
+
+        Args:
+            code: A code from :data:`UNIVERSE` (exact, no prefix or suffix).
+
+        Returns:
+            :data:`HISTORY_DAYS` bars.
+
+        Raises:
+            KeyError: If ``code`` is not in the universe.
+        """
         return list(_daily_bars(self.seed, code, self.session))
 
     def today_bar(self, code: str) -> Bar:
+        """The current session's daily bar.
+
+        Args:
+            code: A code from :data:`UNIVERSE`.
+
+        Returns:
+            The last bar of :meth:`daily`.
+
+        Raises:
+            KeyError: If ``code`` is not in the universe.
+        """
         return self.daily(code)[-1]
 
     def price(self, code: str) -> int:
+        """The current price (today's close, i.e. the stock's ``close``).
+
+        Args:
+            code: A code from :data:`UNIVERSE`.
+
+        Returns:
+            The price in KRW.
+
+        Raises:
+            KeyError: If ``code`` is not in the universe.
+        """
         return self.today_bar(code).close
 
     def limits(self, code: str) -> tuple[int, int]:
-        """(upper, lower) daily price limit from the previous close."""
+        """(upper, lower) daily price limit from the previous close.
+
+        Args:
+            code: A code from :data:`UNIVERSE`.
+
+        Returns:
+            ``prev_close * 1.3`` rounded down to a tick and ``prev_close * 0.7``
+            rounded up to a tick (at least 1).
+
+        Raises:
+            KeyError: If ``code`` is not in the universe.
+        """
         prev = self.today_bar(code).prev_close
         upper = int(round_to_tick(prev * (1 + LIMIT_RATE)))
         lower = int(round_up_to_tick(max(prev * (1 - LIMIT_RATE), 1)))
         return upper, lower
 
     def minutes(self, code: str) -> list[Bar]:
-        """1-minute bars of the current session, oldest first."""
+        """1-minute bars of the current session, oldest first.
+
+        Args:
+            code: A code from :data:`UNIVERSE`.
+
+        Returns:
+            :data:`SESSION_MINUTES` bars from 09:00, consistent with today's
+            daily bar.
+
+        Raises:
+            KeyError: If ``code`` is not in the universe.
+        """
         return list(_minute_bars(self.seed, code, self.session))
 
 
 def _rng(seed: int, *parts: object) -> random.Random:
+    """A random generator seeded by ``seed`` and ``parts`` (stable across runs).
+
+    Args:
+        seed: The market seed.
+        *parts: Further labels (code, series name, ...) joined into the seed.
+
+    Returns:
+        A fresh ``random.Random``.
+    """
     return random.Random(":".join(["kiwoom-client-demo", str(seed), *map(str, parts)]))
 
 
 @lru_cache(maxsize=64)
 def _daily_bars(seed: int, code: str, end: date) -> tuple[Bar, ...]:
+    """Synthetic daily bars ending at ``end`` with the stock's fixed ``close``.
+
+    A random walk is generated backwards from ``close`` so the last bar
+    always shows it. Cached per ``(seed, code, end)``.
+
+    Args:
+        seed: The market seed.
+        code: A code from :data:`UNIVERSE`.
+        end: The last business day.
+
+    Returns:
+        :data:`HISTORY_DAYS` bars, oldest first.
+
+    Raises:
+        KeyError: If ``code`` is not in the universe.
+    """
     stock = BY_CODE[code]
     rng = _rng(seed, code, "daily")
     days = business_days(end, HISTORY_DAYS + 1)
@@ -204,6 +348,23 @@ def _daily_bars(seed: int, code: str, end: date) -> tuple[Bar, ...]:
 
 @lru_cache(maxsize=64)
 def _minute_bars(seed: int, code: str, day: date) -> tuple[Bar, ...]:
+    """Synthetic 1-minute bars for ``day``, consistent with its daily bar.
+
+    The path runs from the daily open to the daily close and stays inside the
+    daily high/low; volume is spread over the session, heavier in the first
+    and last 30 minutes. Cached per ``(seed, code, day)``.
+
+    Args:
+        seed: The market seed.
+        code: A code from :data:`UNIVERSE`.
+        day: The session date (a business day).
+
+    Returns:
+        :data:`SESSION_MINUTES` bars from 09:00, oldest first.
+
+    Raises:
+        KeyError: If ``code`` is not in the universe.
+    """
     daily = _daily_bars(seed, code, day)[-1]
     rng = _rng(seed, code, "minute", day.isoformat())
     # A Brownian bridge from the open to the close, kept inside the day's range.
@@ -235,7 +396,18 @@ def _minute_bars(seed: int, code: str, day: date) -> tuple[Bar, ...]:
 
 def aggregate(bars: list[Bar], key_len: int, *, group: str = "day") -> list[Bar]:
     """Merge consecutive bars into weekly/monthly/yearly ones (``group``) or
-    into N-minute ones (``key_len`` = N, ``group="minute"``). Oldest first."""
+    into N-minute ones (``key_len`` = N, ``group="minute"``). Oldest first.
+
+    Args:
+        bars: Bars to merge, oldest first.
+        key_len: Bars per group for ``group="minute"``; ignored otherwise.
+        group: ``"minute"``, ``"week"`` (ISO week), ``"month"``; any other
+            value, including the default, groups by year.
+
+    Returns:
+        One bar per group: first open, max high, min low, last close, summed
+        volume, and the first bar's ``time`` and ``prev_close``.
+    """
     groups: list[list[Bar]] = []
     last_key: object = None
     for i, bar in enumerate(bars):

@@ -14,7 +14,7 @@ Rules for writing code against this library:
 - Every REST method has the same signature `(cont_yn="N", next_key="", **fields)`. Pass Kiwoom's own request field names as keyword arguments with **string** values (`stk_cd="005930"`, `ord_qty="10"`). Find the method for an api_id (`ka10081`) or a Korean TR name in the endpoint reference; look fields up with `kiwoom_client.spec.get("ka10081").required_fields` or Kiwoom's guide. Do not invent method names.
 - Coded fields have named constants in `kiwoom_client.codes` (`OrderType.LIMIT`, `Exchange.KRX`, …).
 - Responses are plain dicts whose values are strings (`"+70000"`, `"1,234"`). `to_dataframe()` / `normalize()` / `to_number()` convert them; codes and dates stay strings. A non-zero `return_code` raises `KiwoomAPIError(code, message, response)` or one of its subclasses in `kiwoom_client.errors`.
-- Continuation: a response carries `"cont-yn"` and `"next-key"`; call again with `cont_yn="Y", next_key=...`, or use `api._client.request_all(url, api_id, body)`.
+- Continuation: a response carries `"cont-yn"` and `"next-key"`; call again with `cont_yn="Y", next_key=...`, or use `api.request_all(url, api_id, body, data_key=...)`.
 - Rate limits are per api_id (about 1 req/s, burst 2) and handled by the client; different api_ids run concurrently under `AsyncKiwoomAPI`.
 - Limit prices must be on the KRX tick grid: `round_to_tick(price)`.
 - Real-time: `ws = api.create_websocket()`, `await ws.connect()`, `ws.on("0B", cb)`, `await ws.subscribe("0B", "005930")`, `await ws.listen()`. `values` keys are Kiwoom FID numbers (`"10"` = current price).
@@ -201,6 +201,39 @@ def logout() -> dict[str, Any]
 
 Revoke the current access token.
 
+### `KiwoomAPI.request_all`
+
+```
+def request_all(resource_url: str, api_id: str, body: dict[str, Any] | None = None, data_key: str | None = None, max_pages: int = 100, *, strict: bool = False) -> list[dict[str, Any]]
+```
+
+Every page of a continuation query (연속조회), joined into one list.
+
+Follows ``cont-yn``/``next-key`` like the low-level client's
+``request_all()``, but goes through ``validate_params`` the way the
+endpoint methods do. Stopping at ``max_pages`` with pages left logs a
+warning on the ``kiwoom_client`` logger (``strict=True`` raises).
+
+Args:
+    resource_url: Endpoint path — the module URL in the endpoint
+        reference (e.g. ``/api/dostk/chart``).
+    api_id: TR code (e.g. ``ka10081``).
+    body: Request fields, sent unchanged on every page.
+    data_key: Response key of the list to join (e.g.
+        ``stk_dt_pole_chart_qry``). A page without it adds nothing;
+        without ``data_key`` each whole page dict is one item.
+    max_pages: Safety limit on the pages fetched.
+    strict: Raise instead of warning when ``max_pages`` cuts the
+        result short.
+
+Returns:
+    The rows of every page, in order.
+
+Raises:
+    KiwoomParamError: ``validate_params="error"`` and the body does not
+        match the TR catalog; nothing is sent.
+    KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+
 ### `KiwoomAPI.stock_code`
 
 ```
@@ -343,6 +376,17 @@ async def logout() -> dict[str, Any]
 
 Revoke the current access token.
 
+### `AsyncKiwoomAPI.request_all`
+
+```
+async def request_all(resource_url: str, api_id: str, body: dict[str, Any] | None = None, data_key: str | None = None, max_pages: int = 100, *, strict: bool = False) -> list[dict[str, Any]]
+```
+
+Every page of a continuation query, joined — see :meth:`KiwoomAPI.request_all`.
+
+Goes through ``validate_params``; stopping at ``max_pages`` with pages
+left logs a warning (``strict=True`` raises).
+
 ### `AsyncKiwoomAPI.stock_code`
 
 ```
@@ -388,20 +432,32 @@ Raises:
 ### `api._client.request_all`
 
 ```
-def request_all(resource_url: str, api_id: str, body: dict[str, Any] | None = None, data_key: str | None = None, max_pages: int = 100) -> list[dict[str, Any]]
+def request_all(resource_url: str, api_id: str, body: dict[str, Any] | None = None, data_key: str | None = None, max_pages: int = 100, *, strict: bool = False) -> list[dict[str, Any]]
 ```
 
 Auto-paginate through all pages of a Kiwoom API endpoint.
+
+Follows ``cont-yn``/``next-key`` until the server reports no next page
+or ``max_pages`` pages have been fetched. Stopping at ``max_pages``
+with pages left logs a warning on the ``kiwoom_client`` logger
+(``strict=True`` raises instead), so a cut-off list is never silent.
 
 Args:
     resource_url: API resource path.
     api_id: API endpoint identifier.
     body: Request body parameters.
     data_key: Key in response containing the list data to accumulate.
+        A page without it (or where it is not a list) adds nothing.
+        Without ``data_key`` each whole page dict is one item.
     max_pages: Safety limit on number of pages to fetch.
+    strict: Raise instead of warning when ``max_pages`` cuts the
+        result short.
 
 Returns:
     Accumulated list of all data items across pages.
+
+Raises:
+    KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
 
 ## KiwoomWebSocket (`ws = api.create_websocket()`)
 
@@ -414,7 +470,8 @@ async def connect() -> None
 Open the connection and complete the LOGIN handshake.
 
 Raises:
-    KiwoomWebSocketError: If the server rejects the token.
+    KiwoomWebSocketError: If the server rejects the token or does not
+        answer LOGIN within ``login_timeout`` seconds.
 
 ### `ws.disconnect`
 
@@ -652,6 +709,14 @@ def normalize(data: Any, exclude: Iterable[str] | None = None) -> Any
 
 Recursively convert numeric strings in an API response.
 
+The field name decides how a value is read. Identifier and date fields
+(``stk_cd``, ``ord_no``, ``base_dt`` ...) stay strings. Code and time
+fields the name suffixes miss (``trde_tp``, WebSocket ``type``/``item``,
+real-time FIDs such as ``9203`` or ``908``) keep a zero-padded value as a
+string. Any other field is a quantity, so a zero-padded amount becomes a
+number (``"000000070000"`` -> 70000). A value with no field name (a bare
+string or list) is read like :func:`to_number` with its defaults.
+
 Args:
     data: A response dict, a list of records, or a single value.
     exclude: Field names to leave untouched, on top of the built-in
@@ -696,7 +761,8 @@ Turn a Kiwoom response into a pandas DataFrame.
 Args:
     response: A response dict, or the list returned by ``request_all()``.
     key: Payload key to use. Auto-detected when omitted.
-    numeric: Convert numeric strings to int/float. Identifier and date
+    numeric: Convert numeric strings to int/float, zero-padded amounts
+        included, as :func:`normalize` does. Identifier, date and code
         fields stay strings regardless.
 
 Returns:
@@ -709,17 +775,22 @@ Raises:
 ### `to_number`
 
 ```
-def to_number(value: Any) -> Any
+def to_number(value: Any, *, padded: bool = False) -> Any
 ```
 
 Convert a Kiwoom numeric string to int/float, leaving anything else.
 
 Handles a leading ``+``/``-``, comma grouping and surrounding whitespace.
 Blank strings become None. Strings with a meaningful leading zero
-(``"005930"``) and any non-numeric text are returned unchanged.
+(``"005930"``) and any non-numeric text are returned unchanged, unless
+``padded`` is set.
 
 Args:
     value: A raw field value of any type.
+    padded: Also read zero-padded digits as a number
+        (``"000000070000"`` -> 70000, ``"-00000001200"`` -> -1200). Off by
+        default: from the value alone a padded string may be a code.
+        :func:`normalize` turns it on for fields that are not codes.
 
 Returns:
     int, float, None for blanks, or the original value untouched.

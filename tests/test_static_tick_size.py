@@ -70,14 +70,41 @@ class TestTickSizeEdges:
     def test_returns_decimal(self):
         assert type(tick_size(70_000)) is Decimal
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="NaN reaches `price <= 0` and raises decimal.InvalidOperation, "
-        "not the documented ValueError (tick_size.py:69)",
-    )
-    def test_nan_raises_value_error(self):
+    @pytest.mark.parametrize("nan", [float("nan"), Decimal("NaN"), Decimal("sNaN"), "nan"])
+    def test_nan_raises_value_error(self, nan):
+        with pytest.raises(ValueError, match="NaN"):
+            tick_size(nan)
+
+
+NON_FINITE = [float("nan"), float("inf"), Decimal("sNaN"), Decimal("-Infinity")]
+
+
+class TestNonFiniteSiblings:
+    """NaN/infinity never leak as decimal.InvalidOperation from the tick helpers."""
+
+    @pytest.mark.parametrize("price", NON_FINITE)
+    def test_rounding_raises_value_error(self, price):
         with pytest.raises(ValueError):
-            tick_size(float("nan"))
+            round_to_tick(price)
+        with pytest.raises(ValueError):
+            round_up_to_tick(price)
+
+    @pytest.mark.parametrize("price", NON_FINITE)
+    def test_is_on_tick_is_false(self, price):
+        assert is_on_tick(price) is False
+
+    @pytest.mark.parametrize("price", NON_FINITE)
+    def test_tick_arithmetic_raises_value_error(self, price):
+        with pytest.raises(ValueError):
+            add_ticks(price, 1)
+        with pytest.raises(ValueError):
+            ticks_between(price, 70_000)
+        with pytest.raises(ValueError):
+            ticks_between(70_000, price)
+
+    def test_nan_width_raises_value_error(self):
+        with pytest.raises(ValueError):
+            ticks_in(float("nan"), 70_000)
 
 
 class TestRoundToTickEdges:

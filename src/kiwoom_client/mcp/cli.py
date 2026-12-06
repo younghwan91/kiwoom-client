@@ -76,7 +76,17 @@ toolset 이름: {", ".join(TOOLSET_NAMES)}
 
 def _toolsets_arg(value: str) -> frozenset[str]:
     """Like :func:`parse_toolsets`, but "all" is spelled out so that an explicit
-    ``--toolsets all`` still overrides the environment variable."""
+    ``--toolsets all`` still overrides the environment variable.
+
+    Args:
+        value: The ``--toolsets`` value.
+
+    Returns:
+        The named toolsets; every toolset for ``all`` or an empty value.
+
+    Raises:
+        argparse.ArgumentTypeError: for an unknown toolset name.
+    """
     try:
         parsed = parse_toolsets(value)
     except ValueError as exc:
@@ -85,6 +95,17 @@ def _toolsets_arg(value: str) -> frozenset[str]:
 
 
 def _max_rows_arg(value: str) -> int:
+    """argparse type for ``--max-rows``.
+
+    Args:
+        value: The ``--max-rows`` value.
+
+    Returns:
+        The positive row limit.
+
+    Raises:
+        argparse.ArgumentTypeError: for a blank, zero, negative or non-integer value.
+    """
     try:
         parsed = parse_max_rows(value)
     except ValueError as exc:
@@ -100,6 +121,16 @@ def resolve_is_mock(*, flag: bool, env: Mapping[str, str] | None = None) -> bool
     Unset or empty means live (``False``), the same default as everywhere else.
     A value that is not a recognised boolean (e.g. ``"ture"``) raises instead
     of silently connecting to the live server.
+
+    Args:
+        flag: Whether ``--mock`` was given.
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        Whether to use the mock-trading server.
+
+    Raises:
+        ValueError: if ``KIWOOM_IS_MOCK`` is not a recognised boolean.
     """
     if flag:
         return True
@@ -109,6 +140,13 @@ def resolve_is_mock(*, flag: bool, env: Mapping[str, str] | None = None) -> bool
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser, with the ``config`` and ``doctor`` subcommands.
+
+    The parser has no option that turns on the live-order guard.
+
+    Returns:
+        The parser.
+    """
     parser = argparse.ArgumentParser(
         prog="kiwoom-client-mcp",
         description="키움증권 REST API MCP 서버 (stdio). 인자 없이 실행하면 서버를 띄웁니다.",
@@ -243,6 +281,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _doctor(args: argparse.Namespace) -> None:
+    """Run ``doctor`` with the server flags and exit with its status.
+
+    Args:
+        args: Parsed arguments.
+
+    Raises:
+        SystemExit: always, with 1 if any check failed, else 0.
+    """
     from kiwoom_client.mcp.doctor import Overrides, run
 
     flags = Overrides(
@@ -257,6 +303,11 @@ def _doctor(args: argparse.Namespace) -> None:
 
 
 def _print_config(args: argparse.Namespace) -> None:
+    """Print a client config snippet: the body to stdout, the note to stderr.
+
+    Args:
+        args: Parsed ``config`` arguments.
+    """
     chosen = args.config_toolsets
     toolsets = None if chosen is None or chosen == set(TOOLSET_NAMES) else sorted(chosen)
     snippet = render(
@@ -272,7 +323,18 @@ def _print_config(args: argparse.Namespace) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Entry point for the ``kiwoom-client-mcp`` console script."""
+    """Entry point for the ``kiwoom-client-mcp`` console script.
+
+    Runs ``config`` or ``doctor``, or validates every setting and starts the
+    stdio server (demo mode needs no keys).
+
+    Args:
+        argv: Command-line arguments; ``None`` reads ``sys.argv``.
+
+    Raises:
+        SystemExit: 1 for missing keys, an invalid setting or a missing ``mcp``
+            package; ``doctor`` always exits.
+    """
     tolerate_legacy_encoding()
     args = build_parser().parse_args(argv)
 

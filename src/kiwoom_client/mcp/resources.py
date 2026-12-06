@@ -99,6 +99,17 @@ DEMO_INSTRUCTIONS = (
 
 @dataclass(frozen=True)
 class _Resource:
+    """One static resource and the function that produces its text.
+
+    Attributes:
+        uri: Resource URI (``kiwoom://...``).
+        name: Short name.
+        title: Human-readable title.
+        description: Description shown to the client.
+        mime_type: MIME type of the text.
+        read: Produces the resource text on each read.
+    """
+
     uri: str
     name: str
     title: str
@@ -107,6 +118,11 @@ class _Resource:
     read: Callable[[], str]
 
     def to_mcp(self) -> types.Resource:
+        """Build the ``resources/list`` entry for this resource.
+
+        Returns:
+            The MCP resource definition (without its text).
+        """
         return types.Resource(
             uri=self.uri,
             name=self.name,
@@ -117,15 +133,35 @@ class _Resource:
 
 
 def _dumps(data: Any) -> str:
+    """Pretty-printed JSON for a resource (2-space indent, non-ASCII kept).
+
+    Args:
+        data: JSON-serialisable data.
+
+    Returns:
+        The JSON text.
+    """
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 
 def market_codes() -> dict[str, str]:
+    """ka10099 ``mrkt_tp`` code -> Korean market name.
+
+    Returns:
+        A copy of :data:`~kiwoom_client.mcp.codes.STOCK_LIST_MARKETS`.
+    """
     return dict(STOCK_LIST_MARKETS)
 
 
 def tool_index(catalog: list[CatalogEntry]) -> list[dict[str, Any]]:
-    """name/title/toolset/read_only/api_id for every exposed tool."""
+    """name/title/toolset/read_only/api_id for every exposed tool.
+
+    Args:
+        catalog: The server's guard-filtered tool catalog.
+
+    Returns:
+        One dict per tool, in catalog order; ``api_id`` only for TR tools.
+    """
     api_ids = {
         f"{module}_{method}": api_id for (module, method), api_id in spec.endpoint_index().items()
     }
@@ -145,6 +181,15 @@ def tool_index(catalog: list[CatalogEntry]) -> list[dict[str, Any]]:
 
 
 def _field_json(field: spec.Field) -> dict[str, Any]:
+    """One catalog field as plain JSON.
+
+    Args:
+        field: A TR request or response field.
+
+    Returns:
+        ``id``, ``name`` and ``type``, plus ``required``, ``length`` and
+        ``parent`` only when set.
+    """
     out: dict[str, Any] = {"id": field.id, "name": field.name, "type": field.type}
     if field.required:
         out["required"] = True
@@ -156,7 +201,18 @@ def _field_json(field: spec.Field) -> dict[str, Any]:
 
 
 def tr_detail(api_id: str) -> dict[str, Any]:
-    """One TR's catalog entry as plain JSON (empty attributes dropped)."""
+    """One TR's catalog entry as plain JSON (empty attributes dropped).
+
+    Args:
+        api_id: TR id (e.g. ``ka10001``).
+
+    Returns:
+        The TR's id, name, menu, method, URL, request and response fields,
+        and ``note`` when it has one.
+
+    Raises:
+        KeyError: for an unknown ``api_id``.
+    """
     tr = spec.get(api_id)  # KeyError for unknown ids
     detail: dict[str, Any] = {
         "api_id": tr.api_id,
@@ -173,6 +229,14 @@ def tr_detail(api_id: str) -> dict[str, Any]:
 
 
 def _resources(catalog: list[CatalogEntry]) -> list[_Resource]:
+    """The static resources: guide, tool index and code tables.
+
+    Args:
+        catalog: The server's guard-filtered tool catalog (for the tool index).
+
+    Returns:
+        The four static resources.
+    """
     return [
         _Resource(
             GUIDE_URI, "guide", "에이전트 가이드",
@@ -198,6 +262,16 @@ def _resources(catalog: list[CatalogEntry]) -> list[_Resource]:
 
 @dataclass(frozen=True)
 class _Prompt:
+    """One prompt and the function that renders its message.
+
+    Attributes:
+        name: Prompt name.
+        title: Human-readable title.
+        description: Description shown to the client.
+        arguments: Arguments the prompt takes.
+        render: Builds the user message from the arguments.
+    """
+
     name: str
     title: str
     description: str
@@ -205,6 +279,11 @@ class _Prompt:
     render: Callable[[dict[str, str]], str]
 
     def to_mcp(self) -> types.Prompt:
+        """Build the ``prompts/list`` entry for this prompt.
+
+        Returns:
+            The MCP prompt definition.
+        """
         return types.Prompt(
             name=self.name,
             title=self.title,
@@ -221,6 +300,17 @@ _NOT_LISTED = (
 
 
 def _analyze_stock(args: dict[str, str]) -> str:
+    """Render the ``analyze_stock`` prompt.
+
+    Args:
+        args: Prompt arguments; ``stock`` is required.
+
+    Returns:
+        The user message.
+
+    Raises:
+        ValueError: if ``stock`` is missing or blank.
+    """
     stock = args.get("stock", "").strip()
     if not stock:
         raise ValueError("stock(종목명 또는 종목코드)이 필요합니다")
@@ -237,6 +327,14 @@ def _analyze_stock(args: dict[str, str]) -> str:
 
 
 def _review_account(_args: dict[str, str]) -> str:
+    """Render the ``review_account`` prompt.
+
+    Args:
+        _args: Unused; the prompt takes no arguments.
+
+    Returns:
+        The user message.
+    """
     return (
         "내 계좌 잔고를 점검해 줘.\n\n"
         "1. get_portfolio 로 총평가·손익·수익률과 종목별 비중·손익, 현금을 본다.\n"
@@ -248,6 +346,14 @@ def _review_account(_args: dict[str, str]) -> str:
 
 
 def _market_today(args: dict[str, str]) -> str:
+    """Render the ``market_today`` prompt.
+
+    Args:
+        args: Prompt arguments; ``focus`` is optional.
+
+    Returns:
+        The user message, narrowed to ``focus`` when given.
+    """
     focus = args.get("focus", "").strip()
     topic = f" ({focus} 중심으로)" if focus else ""
     return (
@@ -263,6 +369,17 @@ def _market_today(args: dict[str, str]) -> str:
 
 
 def _rebalance(args: dict[str, str]) -> str:
+    """Render the ``rebalance`` prompt.
+
+    Args:
+        args: Prompt arguments; ``target`` is required.
+
+    Returns:
+        The user message.
+
+    Raises:
+        ValueError: if ``target`` is missing or blank.
+    """
     target = args.get("target", "").strip()
     if not target:
         raise ValueError("target(목표 비중, 예: 삼성전자 30%, 현금 20%)이 필요합니다")
@@ -281,6 +398,17 @@ def _rebalance(args: dict[str, str]) -> str:
 
 
 def _order_checklist(args: dict[str, str]) -> str:
+    """Render the ``order_checklist`` prompt.
+
+    Args:
+        args: Prompt arguments; ``request`` is required.
+
+    Returns:
+        The user message.
+
+    Raises:
+        ValueError: if ``request`` is missing or blank.
+    """
     request = args.get("request", "").strip()
     if not request:
         raise ValueError("request(원하는 주문 내용)가 필요합니다")
@@ -346,15 +474,22 @@ _PROMPTS = (
 
 
 def register(app: Any, catalog: list[CatalogEntry]) -> None:
-    """Add resources/* and prompts/* handlers to ``app`` (a lowlevel Server)."""
+    """Add resources/* and prompts/* handlers to ``app`` (a lowlevel Server).
+
+    Args:
+        app: The lowlevel MCP server.
+        catalog: The server's guard-filtered tool catalog (for ``kiwoom://tools``).
+    """
     resources = _resources(catalog)
     by_uri = {resource.uri: resource for resource in resources}
     prompts = {prompt.name: prompt for prompt in _PROMPTS}
 
     async def list_resources(_ctx: Any, _params: Any) -> types.ListResourcesResult:
+        """Handle ``resources/list``: the static resources."""
         return types.ListResourcesResult(resources=[r.to_mcp() for r in resources])
 
     async def list_templates(_ctx: Any, _params: Any) -> types.ListResourceTemplatesResult:
+        """Handle ``resources/templates/list``: the ``kiwoom://tr/{api_id}`` template."""
         return types.ListResourceTemplatesResult(
             resource_templates=[
                 types.ResourceTemplate(
@@ -370,6 +505,11 @@ def register(app: Any, catalog: list[CatalogEntry]) -> None:
     async def read_resource(
         _ctx: Any, params: types.ReadResourceRequestParams
     ) -> types.ReadResourceResult:
+        """Handle ``resources/read`` for a static resource or a TR.
+
+        Raises:
+            ValueError: for an unknown URI or TR id.
+        """
         uri = str(params.uri)
         resource = by_uri.get(uri)
         if resource is not None:
@@ -387,9 +527,15 @@ def register(app: Any, catalog: list[CatalogEntry]) -> None:
         )
 
     async def list_prompts(_ctx: Any, _params: Any) -> types.ListPromptsResult:
+        """Handle ``prompts/list``."""
         return types.ListPromptsResult(prompts=[p.to_mcp() for p in prompts.values()])
 
     async def get_prompt(_ctx: Any, params: types.GetPromptRequestParams) -> types.GetPromptResult:
+        """Handle ``prompts/get``: render one prompt as a user message.
+
+        Raises:
+            ValueError: for an unknown prompt or a missing required argument.
+        """
         prompt = prompts.get(params.name)
         if prompt is None:
             raise ValueError(f"Unknown prompt: {params.name}")

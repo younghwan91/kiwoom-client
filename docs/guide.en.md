@@ -135,7 +135,7 @@ await ws.send(api.condition_search.condition_search_realtime(seq="1"))
 Endpoints with large result sets return paginated data (`cont-yn="Y"`). `request_all()` fetches every page:
 
 ```python
-all_data = api._client.request_all(
+all_data = api.request_all(
     "/api/dostk/acnt", "ka10076",
     data_key="filled_list",  # key name of list items in response
 )

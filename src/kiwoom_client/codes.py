@@ -50,9 +50,18 @@ class _Code(str, Enum):
     """
 
     def __str__(self) -> str:
+        """The raw wire value (``"KRX"``, ``"3"``), not ``ClassName.MEMBER``."""
         return str(self.value)
 
     def __format__(self, format_spec: str) -> str:
+        """Format the raw wire value, so ``f"{code}"`` equals :meth:`__str__`.
+
+        Args:
+            format_spec: An ordinary string format spec.
+
+        Returns:
+            ``format(str(self.value), format_spec)``.
+        """
         return format(str(self.value), format_spec)
 
 

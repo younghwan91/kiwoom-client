@@ -62,6 +62,16 @@ CASH_FIELDS: dict[str, tuple[str, Any]] = {
 
 
 def _share(part: Any, whole: Any) -> float | None:
+    """``part`` as a percentage of ``whole``, rounded to 2 decimals.
+
+    Args:
+        part: The share's amount.
+        whole: The total amount.
+
+    Returns:
+        The percentage, or ``None`` when either value is not a number or
+        ``whole`` is not positive.
+    """
     if not isinstance(part, (int, float)) or not isinstance(whole, (int, float)) or whole <= 0:
         return None
     return round(part / whole * 100, 2)
@@ -73,7 +83,23 @@ def build_portfolio(
     deposit: dict[str, Any],
     account_no: Any = None,
 ) -> dict[str, Any]:
-    """Assemble the portfolio from raw kt00018 / kt00001 / ka00001 data. Pure."""
+    """Assemble the portfolio from raw kt00018 / kt00001 / ka00001 data. Pure.
+
+    Holdings without a code or with zero quantity are dropped; the rest are
+    sorted by value, largest first. When kt00018 sends no total stock value,
+    the sum of the holdings' values is used.
+
+    Args:
+        balance: First kt00018 page (holds the totals).
+        holdings: kt00018 holding rows from every page.
+        deposit: kt00001 response.
+        account_no: Account number from ka00001; masked in the result.
+
+    Returns:
+        ``{"account", "sources", "unit", "totals", "holdings_count",
+        "holdings"}``, with ``weight_pct``/``stock_weight_pct`` on each holding
+        and ``total_assets``/``cash_weight_pct`` plus cash fields in ``totals``.
+    """
     rows = [pick(record, HOLDING_FIELDS) for record in holdings]
     rows = [row for row in rows if row.get("code") and (row.get("qty") or 0) > 0]
     totals = pick(balance, TOTAL_FIELDS)
@@ -101,7 +127,18 @@ def build_portfolio(
 
 
 async def fetch_portfolio(api: Any, exchange: str = "KRX") -> dict[str, Any]:
+    """Fetch the three lookups concurrently and build the portfolio.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        exchange: ``dmst_stex_tp`` for the kt00018 lookup (``KRX`` or ``NXT``).
+
+    Returns:
+        The result of :func:`build_portfolio`.
+    """
+
     async def balance() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Every kt00018 holding page, up to :data:`MAX_HOLDING_PAGES`."""
         return await fetch_rows(
             api.account.evaluation_balance_detail,
             HOLDINGS_KEY,
@@ -120,7 +157,17 @@ async def fetch_portfolio(api: Any, exchange: str = "KRX") -> dict[str, Any]:
 
 @register
 def portfolio_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the ``get_portfolio`` intent tool.
+
+    Args:
+        _context: Unused; this tool needs no WebSocket session.
+
+    Returns:
+        A one-item list with the ``get_portfolio`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Validate ``dmst_stex_tp`` (KRX or NXT) and call :func:`fetch_portfolio`."""
         exchange = str(arguments.get("dmst_stex_tp") or "KRX").strip().upper()
         if exchange not in ("KRX", "NXT"):
             raise ValueError(f"dmst_stex_tp 는 KRX 또는 NXT 입니다: {exchange!r}")

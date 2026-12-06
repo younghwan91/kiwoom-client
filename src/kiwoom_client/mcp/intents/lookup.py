@@ -50,6 +50,17 @@ _TEXT_FIELDS = frozenset({"stk_cd", "stk_nm", "code", "name", "marketName", "upN
 
 
 def _convert(key: str, value: Any) -> Any:
+    """Convert one field value to a number where it is numeric.
+
+    Args:
+        key: Field id.
+        value: Raw Kiwoom value.
+
+    Returns:
+        ``value`` unchanged for text fields; otherwise the number (prices
+        without their direction sign), or the original non-blank text when it
+        is not a number.
+    """
     if key in _TEXT_FIELDS:
         return value
     converted = price(value) if key in _PRICE_FIELDS else num(value)
@@ -58,7 +69,16 @@ def _convert(key: str, value: Any) -> Any:
 
 
 def _pick(record: dict[str, Any], fields: tuple[str, ...], *, numbers: bool) -> dict[str, Any]:
-    """Keep ``fields`` (in order); with ``numbers``, convert non-text fields."""
+    """Keep ``fields`` (in order); with ``numbers``, convert non-text fields.
+
+    Args:
+        record: One Kiwoom response object or row.
+        fields: Field ids to keep; absent ones are left out.
+        numbers: Whether to convert values with :func:`_convert`.
+
+    Returns:
+        The picked fields.
+    """
     picked = {key: record[key] for key in fields if key in record}
     if numbers:
         picked = {k: _convert(k, v) for k, v in picked.items()}
@@ -68,7 +88,20 @@ def _pick(record: dict[str, Any], fields: tuple[str, ...], *, numbers: bool) -> 
 async def stock_search(
     api: Any, query: str, *, markets: tuple[str, ...], limit: int
 ) -> dict[str, Any]:
-    """Thin wrapper over :meth:`AsyncKiwoomAPI.find_stock` (ka10099, cached on ``api``)."""
+    """Thin wrapper over :meth:`AsyncKiwoomAPI.find_stock` (ka10099, cached on ``api``).
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        query: Stock name (or part of one) or code.
+        markets: ka10099 ``mrkt_tp`` values to search.
+        limit: Most results to return.
+
+    Returns:
+        ``{"query", "results"}`` with each result's code, name, market and state.
+
+    Raises:
+        ValueError: if ``query`` is blank.
+    """
     query = query.strip()
     if not query:
         raise ValueError("query(종목명 또는 종목코드)가 필요합니다")
@@ -78,6 +111,19 @@ async def stock_search(
 
 
 async def stock_snapshot(api: Any, stk_cd: str) -> dict[str, Any]:
+    """Serve ``stock_snapshot``: one stock's price and fundamentals (ka10001).
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        stk_cd: Stock code.
+
+    Returns:
+        ``source`` plus the snapshot fields (Kiwoom field ids as keys, numbers
+        converted).
+
+    Raises:
+        ValueError: if ``stk_cd`` is blank.
+    """
     stk_cd = stk_cd.strip()
     if not stk_cd:
         raise ValueError("stk_cd(종목코드) 또는 stock(종목명)이 필요합니다")
@@ -86,6 +132,16 @@ async def stock_snapshot(api: Any, stk_cd: str) -> dict[str, Any]:
 
 
 async def account_summary(api: Any, dmst_stex_tp: str) -> dict[str, Any]:
+    """Serve ``account_summary``: account totals and holdings (kt00018, first page).
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        dmst_stex_tp: Exchange (``KRX`` or ``NXT``).
+
+    Returns:
+        ``{"source", "totals", "holdings_count", "holdings"}`` with Kiwoom
+        field ids as keys and numbers converted.
+    """
     resp = await api.account.evaluation_balance_detail(qry_tp="1", dmst_stex_tp=dmst_stex_tp)
     holdings = [
         _pick(row, _HOLDING_FIELDS, numbers=True)
@@ -102,7 +158,17 @@ async def account_summary(api: Any, dmst_stex_tp: str) -> dict[str, Any]:
 
 @register
 def lookup_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build ``stock_search``, ``stock_snapshot`` and ``account_summary``.
+
+    Args:
+        _context: Unused; these tools need no WebSocket session.
+
+    Returns:
+        The three lookup tools, in that order.
+    """
+
     async def on_search(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`stock_search`, clamping ``limit`` to 1-50 (default 10)."""
         markets = tuple(str(m) for m in arguments.get("markets") or DEFAULT_MARKETS)
         limit = max(1, min(int(arguments.get("limit", 10)), 50))
         return await stock_search(
@@ -110,12 +176,14 @@ def lookup_tools(_context: IntentContext) -> list[LocalTool]:
         )
 
     async def on_snapshot(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`stock_snapshot` with ``stk_cd``, else the resolved ``stock``."""
         code = str(arguments.get("stk_cd") or "").strip()
         if not code and str(arguments.get("stock") or "").strip():
             code = (await resolve_stock(api, arguments["stock"])).code
         return await stock_snapshot(api, code)
 
     async def on_account(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`account_summary` (``dmst_stex_tp`` defaults to ``KRX``)."""
         return await account_summary(api, str(arguments.get("dmst_stex_tp", "KRX")))
 
     return [

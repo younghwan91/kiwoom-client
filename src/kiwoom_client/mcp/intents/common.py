@@ -18,12 +18,23 @@ _DATE_ARG = re.compile(r"^(\d{4})-?(\d{2})-?(\d{2})$")
 
 
 def today_kst() -> str:
-    """Today in Korea as ``YYYYMMDD`` (Kiwoom's date format)."""
+    """Today in Korea as ``YYYYMMDD`` (Kiwoom's date format).
+
+    Returns:
+        The current KST date as ``YYYYMMDD``.
+    """
     return datetime.now(KST).strftime("%Y%m%d")
 
 
 def date_arg(value: Any, name: str = "date") -> str | None:
     """``"2026-11-24"`` or ``"20261124"`` → ``"20261124"``; ``None`` if unset.
+
+    Args:
+        value: The raw date argument; ``None`` or blank means unset.
+        name: Argument name used in the error message.
+
+    Returns:
+        The date as ``YYYYMMDD``, or ``None`` when unset.
 
     Raises:
         ValueError: anything else.
@@ -49,6 +60,17 @@ async def fetch_rows(
     Returns ``(first_page, rows)``. Stops early when Kiwoom says there is no
     next page (``cont-yn`` not ``Y``). Each page goes through the client's
     per-TR rate limiter like any other call.
+
+    Args:
+        method: Async endpoint method taking ``cont_yn``/``next_key`` plus ``params``.
+        key: Response key holding the row list.
+        params: Request parameters sent with every page.
+        want: Rows wanted; paging stops once this many are collected.
+        max_pages: Most pages to request in one call.
+
+    Returns:
+        ``(first_page, rows)``: the first response (empty dict if no page was
+        fetched) and every dict row collected, possibly more than ``want``.
     """
     first: dict[str, Any] | None = None
     rows: list[dict[str, Any]] = []

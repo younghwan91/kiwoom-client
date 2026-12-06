@@ -31,6 +31,14 @@ STARTING_HOLDINGS: dict[str, tuple[int, int]] = {
 
 @dataclass
 class Holding:
+    """One stock held in the paper account.
+
+    Attributes:
+        qty: Shares held.
+        avg_price: Average purchase price (KRW).
+        reserved: Shares tied up in open sell orders.
+    """
+
     qty: int
     avg_price: int
     #: Shares tied up in open sell orders.
@@ -38,11 +46,20 @@ class Holding:
 
     @property
     def sellable(self) -> int:
+        """Shares not tied up in open sell orders."""
         return self.qty - self.reserved
 
 
 @dataclass
 class PaperAccount:
+    """Cash and holdings of the demo account.
+
+    Attributes:
+        cash: Cash balance (KRW), :data:`STARTING_CASH` at first.
+        holdings: Code → holding, :data:`STARTING_HOLDINGS` at first.
+        reserved_cash: Cash tied up in open buy orders.
+    """
+
     cash: int = STARTING_CASH
     holdings: dict[str, Holding] = field(
         default_factory=lambda: {c: Holding(q, p) for c, (q, p) in STARTING_HOLDINGS.items()}
@@ -52,14 +69,31 @@ class PaperAccount:
 
     @property
     def orderable_cash(self) -> int:
+        """Cash not tied up in open buy orders (never below 0)."""
         return max(self.cash - self.reserved_cash, 0)
 
 
 def commission(amount: float) -> int:
+    """Demo commission for one side of a trade.
+
+    Args:
+        amount: Traded amount (KRW).
+
+    Returns:
+        ``amount * COMMISSION_RATE``, truncated to whole won.
+    """
     return int(amount * COMMISSION_RATE)
 
 
 def sell_tax(amount: float) -> int:
+    """Demo sell-side tax.
+
+    Args:
+        amount: Sold amount (KRW).
+
+    Returns:
+        ``amount * SELL_TAX_RATE``, truncated to whole won.
+    """
     return int(amount * SELL_TAX_RATE)
 
 
@@ -79,7 +113,27 @@ class OrderRefused(Exception):
 
 @dataclass
 class PaperOrder:
-    """One order (new, modify or cancel) of the paper account."""
+    """One order (new, modify or cancel) of the paper account.
+
+    Attributes:
+        no: 7-digit order number.
+        code: Stock code.
+        side: ``"buy"`` or ``"sell"``.
+        qty: Ordered quantity.
+        price: Limit price; for a marketable order the price it executed at.
+        trade_type: Kiwoom ``trde_tp`` code.
+        time: Order time, ``HHMMSS``.
+        date: Order date, ``YYYYMMDD``.
+        kind: ``"new"``, ``"modify"`` or ``"cancel"``.
+        orig_no: Original order number for a modify/cancel.
+        exchange: ``dmst_stex_tp`` (``"KRX"`` by default).
+        filled_qty: Executed quantity.
+        filled_price: Average execution price.
+        open_qty: Quantity still waiting.
+        fee: Commission paid so far.
+        tax: Sell tax paid so far.
+        reserved_cash: Cash (buy) reserved for the open quantity.
+    """
 
     no: str
     code: str
@@ -111,6 +165,7 @@ class PaperOrder:
 
     @property
     def status(self) -> str:
+        """주문상태: ``접수`` while open, ``체결`` once filled, else ``확인``."""
         if self.kind == "cancel":
             return "확인"
         if self.open_qty > 0:
@@ -120,12 +175,33 @@ class PaperOrder:
 
 @dataclass
 class Fill:
+    """One execution.
+
+    Attributes:
+        qty: Executed shares.
+        price: Execution price (KRW).
+    """
+
     qty: int
     price: int
 
 
 def _book(account: PaperAccount, order: PaperOrder, fill: Fill) -> None:
-    """Apply a fill to cash and holdings."""
+    """Apply a fill to cash and holdings.
+
+    A buy pays amount plus commission and updates the average price; a sell
+    receives amount minus commission and tax and drops a holding that
+    reaches zero. The order's filled quantity, average fill price, fee and
+    tax are updated in place.
+
+    Args:
+        account: The paper account, mutated.
+        order: The order being filled, mutated.
+        fill: The execution.
+
+    Raises:
+        KeyError: On a sell of a stock the account does not hold.
+    """
     amount = fill.qty * fill.price
     fee = commission(amount)
     if order.side == "buy":
@@ -161,16 +237,30 @@ class PaperBook:
     """
 
     def __init__(self, account: PaperAccount) -> None:
+        """Start with no orders.
+
+        Args:
+            account: The account the orders trade against.
+        """
         self.account = account
         self.orders: list[PaperOrder] = []
         self._next_no = 1
 
     def _number(self) -> str:
+        """The next order number, ``"0000001"`` upwards."""
         number = f"{self._next_no:07d}"
         self._next_no += 1
         return number
 
     def find(self, number: str) -> PaperOrder | None:
+        """Look an order up by number, ignoring leading zeros and spaces.
+
+        Args:
+            number: Order number as Kiwoom shows it (``"0000001"`` or ``"1"``).
+
+        Returns:
+            The order (any kind), or None.
+        """
         wanted = number.strip().lstrip("0")
         return next((o for o in self.orders if o.no.lstrip("0") == wanted), None)
 
@@ -188,7 +278,31 @@ class PaperBook:
         kind: str = "new",
         orig_no: str = "0000000",
     ) -> PaperOrder:
-        """Accept an order and match it. ``price`` is None for market kinds."""
+        """Accept an order and match it. ``price`` is None for market kinds.
+
+        A marketable order fills in full at ``current``. Otherwise an IOC/FOK
+        kind is left unfilled with nothing open, and a plain limit stays open,
+        reserving cash or shares.
+
+        Args:
+            side: ``"buy"`` or ``"sell"``.
+            code: Stock code.
+            qty: Quantity, at least 1.
+            price: Limit price, or None for market kinds.
+            trade_type: Kiwoom ``trde_tp`` code; see :data:`SUPPORTED_TYPES`.
+            current: The current price.
+            stamp: ``(YYYYMMDD, HHMMSS)`` of the order.
+            exchange: ``dmst_stex_tp``.
+            kind: ``"new"`` or ``"modify"``.
+            orig_no: Original order number for a modify.
+
+        Returns:
+            The recorded order.
+
+        Raises:
+            OrderRefused: For an unsupported ``trade_type``, a quantity below
+                1, too little orderable cash, or too few sellable shares.
+        """
         if trade_type not in SUPPORTED_TYPES:
             raise OrderRefused(
                 f"데모 모드에서 지원하지 않는 매매구분입니다: trde_tp={trade_type!r}"
@@ -228,6 +342,11 @@ class PaperBook:
         return order
 
     def _reserve(self, order: PaperOrder) -> None:
+        """Reserve cash (buy, with commission) or shares (sell) for ``order.open_qty``.
+
+        Args:
+            order: A newly opened order, mutated.
+        """
         if order.side == "buy":
             amount = order.open_qty * order.price
             order.reserved_cash = amount + commission(amount)
@@ -236,7 +355,12 @@ class PaperBook:
             self.account.holdings[order.code].reserved += order.open_qty
 
     def _release(self, order: PaperOrder, qty: int) -> None:
-        """Take ``qty`` off an open order and free what it reserved."""
+        """Take ``qty`` off an open order and free what it reserved.
+
+        Args:
+            order: An open order, mutated.
+            qty: Shares to release, at most ``order.open_qty``.
+        """
         if order.side == "buy":
             share = round(order.reserved_cash * qty / order.open_qty)
             order.reserved_cash -= share
@@ -248,6 +372,19 @@ class PaperBook:
         order.open_qty -= qty
 
     def _open(self, number: str, code: str) -> PaperOrder:
+        """The open order a modify or cancel refers to.
+
+        Args:
+            number: Original order number.
+            code: Stock code given with the modify/cancel.
+
+        Returns:
+            The original order.
+
+        Raises:
+            OrderRefused: If there is no such (non-cancel) order, its code
+                differs, or nothing of it is still open.
+        """
         order = self.find(number)
         if order is None or order.kind == "cancel":
             raise OrderRefused(f"원주문번호를 찾을 수 없습니다: {number!r}")
@@ -260,6 +397,28 @@ class PaperBook:
     def modify(
         self, number: str, code: str, qty: int, price: int, current: int, stamp: tuple[str, str]
     ) -> PaperOrder:
+        """Move ``qty`` of an open order to a new limit price.
+
+        The quantity is taken off the original and placed again as a limit
+        (``trde_tp="0"``) ``"modify"`` order, which fills at once if the new
+        price is marketable. If that placement is refused, the original is
+        restored.
+
+        Args:
+            number: Original order number.
+            code: Stock code.
+            qty: Quantity to modify; 0 means the whole open remainder.
+            price: New limit price.
+            current: The current price.
+            stamp: ``(YYYYMMDD, HHMMSS)`` of the modify.
+
+        Returns:
+            The new modify order.
+
+        Raises:
+            OrderRefused: If the original is not open (see :meth:`_open`),
+                ``qty`` exceeds its open quantity, or the new order is refused.
+        """
         original = self._open(number, code)
         qty = qty or original.open_qty
         if qty > original.open_qty:
@@ -277,6 +436,12 @@ class PaperBook:
             raise
 
     def _reserve_more(self, order: PaperOrder, qty: int) -> None:
+        """Reserve cash or shares again for ``qty`` put back on ``order``.
+
+        Args:
+            order: The original order, mutated.
+            qty: Shares returned to its open quantity.
+        """
         if order.side == "buy":
             amount = qty * order.price
             extra = amount + commission(amount)
@@ -286,6 +451,21 @@ class PaperBook:
             self.account.holdings[order.code].reserved += qty
 
     def cancel(self, number: str, code: str, qty: int, stamp: tuple[str, str]) -> PaperOrder:
+        """Cancel ``qty`` of an open order and free what it reserved.
+
+        Args:
+            number: Original order number.
+            code: Stock code.
+            qty: Quantity to cancel; 0 means the whole open remainder.
+            stamp: ``(YYYYMMDD, HHMMSS)`` of the cancel.
+
+        Returns:
+            The recorded cancel order.
+
+        Raises:
+            OrderRefused: If the original is not open (see :meth:`_open`) or
+                ``qty`` exceeds its open quantity.
+        """
         original = self._open(number, code)
         qty = qty or original.open_qty  # 0 = the whole remainder
         if qty > original.open_qty:

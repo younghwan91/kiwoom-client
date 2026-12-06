@@ -28,7 +28,14 @@ MAX_ROWS = 200
 
 
 def _order_no(value: Any) -> str | None:
-    """Original order numbers are ``"0000000"`` when there is none."""
+    """Original order numbers are ``"0000000"`` when there is none.
+
+    Args:
+        value: Raw order number.
+
+    Returns:
+        The stripped number, or ``None`` when blank or all zeros.
+    """
     number = text(value)
     return None if number is None or set(number) == {"0"} else number
 
@@ -101,6 +108,14 @@ _HISTORY = (
 
 
 def _side(kind: Any) -> str | None:
+    """Order side from Kiwoom's order-kind label.
+
+    Args:
+        kind: The ``io_tp_nm`` label (e.g. ``"+매수"``, ``"-매도정정"``).
+
+    Returns:
+        ``"buy"`` if it contains 매수, ``"sell"`` if 매도, else ``None``.
+    """
     label = str(kind or "")
     if "매수" in label:
         return "buy"
@@ -110,6 +125,15 @@ def _side(kind: Any) -> str | None:
 
 
 def _cancel_exchange(record: dict[str, Any]) -> str | None:
+    """Exchange to cancel an open order on.
+
+    Args:
+        record: Raw ka10075 row.
+
+    Returns:
+        ``"SOR"`` for an SOR order, ``"KRX"``/``"NXT"`` from ``stex_tp_txt``,
+        or ``None`` when unknown.
+    """
     if str(record.get("sor_yn") or "").strip().upper() == "Y":
         return "SOR"
     exchange = str(record.get("stex_tp_txt") or "").strip().upper()
@@ -119,6 +143,17 @@ def _cancel_exchange(record: dict[str, Any]) -> str | None:
 def _order_row(
     record: dict[str, Any], fields: dict[str, tuple[str, Any]], *, open_: bool
 ) -> dict[str, Any]:
+    """Normalise one order row and add ``side`` (and cancel arguments).
+
+    Args:
+        record: Raw order row.
+        fields: Field map for the TR the row came from.
+        open_: Whether the row is an open order; open rows with an order
+            number, a code and open quantity get ``cancel_preview_args``.
+
+    Returns:
+        The output row.
+    """
     row = pick(record, fields)
     row["side"] = _side(row.get("order_kind"))
     if open_ and row.get("order_no") and row.get("code") and (row.get("open_qty") or 0) > 0:
@@ -143,6 +178,24 @@ async def get_orders(
     stock: Any = None,
     count: Any = None,
 ) -> dict[str, Any]:
+    """Serve ``get_orders``: open or filled orders, today or on another day.
+
+    Today uses ka10075 (open) / ka10076 (filled); any other date uses kt00007.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        status: ``open`` or ``filled``.
+        date_value: Order date (``YYYY-MM-DD`` or ``YYYYMMDD``); ``None`` is today.
+        stock: Only this stock (name or code); ``None`` or blank for all.
+        count: Rows wanted (default :data:`DEFAULT_ROWS`, max :data:`MAX_ROWS`).
+
+    Returns:
+        ``{"status", "date", "source", "count", "orders"}``.
+
+    Raises:
+        ValueError: for an unknown ``status``, a bad ``count`` or date, or a
+            stock that can't be resolved.
+    """
     status = str(status or "open").strip().lower()
     if status not in STATUSES:
         raise ValueError(f"status 는 {', '.join(STATUSES)} 중 하나여야 합니다: {status!r}")
@@ -197,6 +250,22 @@ _ACCOUNT_CASH_FIELDS: dict[str, tuple[str, Any]] = {
 async def get_buying_power(
     api: Any, *, stock: Any = None, price_value: Any = None
 ) -> dict[str, Any]:
+    """Serve ``get_buying_power``: for one stock (kt00011) or the account (kt00001).
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        stock: Stock name or code; ``None`` or blank for the whole account.
+        price_value: Buy price (원) for the per-stock lookup; ``None`` or blank
+            lets Kiwoom use the current price.
+
+    Returns:
+        Without a stock: deposit and orderable amounts by stock margin rate.
+        With a stock: orderable amount/quantity at the applied margin rate,
+        cash-only amount/quantity and the full table by margin rate.
+
+    Raises:
+        ValueError: for a non-positive price or a stock that can't be resolved.
+    """
     if not str(stock or "").strip():
         resp = await api.account.deposit_detail(qry_tp="3")
         amounts = {
@@ -251,7 +320,17 @@ async def get_buying_power(
 
 @register
 def order_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the read-only ``get_orders`` and ``get_buying_power`` intent tools.
+
+    Args:
+        _context: Unused; these tools need no WebSocket session.
+
+    Returns:
+        The two tools; neither sends an order.
+    """
+
     async def on_orders(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`get_orders` with the tool arguments."""
         return await get_orders(
             api,
             status=str(arguments.get("status") or "open"),
@@ -261,6 +340,7 @@ def order_tools(_context: IntentContext) -> list[LocalTool]:
         )
 
     async def on_power(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`get_buying_power` with the tool arguments."""
         return await get_buying_power(
             api, stock=arguments.get("stock"), price_value=arguments.get("price")
         )
