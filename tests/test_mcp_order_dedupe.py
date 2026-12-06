@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import json
+
+import httpx
 import pytest
 
 from kiwoom_client import AsyncKiwoomAPI
-from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate
+from kiwoom_client.base import KiwoomAPIError
+from kiwoom_client.mcp.orders.audit import AuditLog
+from kiwoom_client.mcp.orders.gate import (
+    OrderCall,
+    OrderGate,
+    OrderOutcomeUnknown,
+    OrderRejected,
+)
 from kiwoom_client.mcp.orders.policy import DUPLICATE_WINDOW_ENV, OrderPolicy
 from kiwoom_client.mcp.server import build_server
 from tests.mcp_order_helpers import (
     BUY,
     BUY_PARAMS,
+    ORDR,
     mock_lookups,
     mock_orders,
     mock_token,
@@ -80,6 +91,83 @@ class TestGate:
         with pytest.raises(ValueError, match="MAX_ORDER_QTY"):
             await gate.send(call, None, require_token=False, sender=_sender)
         assert gate.duplicate_of_recent(call) is None
+
+    async def test_zero_remembers_nothing(self):
+        gate = OrderGate(OrderPolicy(require_confirm=False, duplicate_window=0))
+        await gate.send(OrderCall("order_buy_order", BUY_PARAMS), None,
+                        require_token=False, sender=_sender)  # fmt: skip
+        assert gate._recent == {}
+
+    async def test_window_counts_from_the_answer_not_the_send(self):
+        clock = Clock()
+        gate = OrderGate(OrderPolicy(require_confirm=False), monotonic=clock)
+        call = OrderCall("order_buy_order", BUY_PARAMS)
+
+        async def slow():
+            clock.now += 25  # a slow reply, longer than the 10 s window
+            return {"return_code": 0}
+
+        await gate.send(call, None, require_token=False, sender=slow)
+        clock.now += 1
+        with pytest.raises(ValueError, match="중복"):
+            await gate.send(call, None, require_token=False, sender=_sender)
+
+
+class TestUnknownOutcome:
+    """A send that ends without Kiwoom's answer may have placed the order."""
+
+    async def test_timeout_is_refused_as_unknown_and_blocks_an_immediate_retry(self, tmp_path):
+        clock = Clock()
+        log = tmp_path / "a.jsonl"
+        gate = OrderGate(OrderPolicy(require_confirm=False), monotonic=clock,
+                         audit=AuditLog(log))  # fmt: skip
+        call = OrderCall("order_buy_order", BUY_PARAMS)
+
+        async def times_out():
+            clock.now += 30  # the HTTP timeout, well past the 10 s window
+            raise httpx.ReadTimeout("timed out")
+
+        with pytest.raises(OrderRejected, match="주문 결과 불명") as info:
+            await gate.send(call, None, require_token=False, sender=times_out)
+        assert isinstance(info.value, OrderOutcomeUnknown)
+        assert "get_orders" in str(info.value)
+        assert isinstance(info.value.__cause__, httpx.ReadTimeout)
+
+        lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        (failed,) = lines
+        assert failed["event"] == "failed" and failed["outcome"] == "unknown"
+        assert "ReadTimeout" in failed["error"]
+
+        with pytest.raises(OrderRejected, match="중복"):
+            await gate.send(call, None, require_token=False, sender=_sender)
+
+    async def test_kiwoom_error_is_passed_on_unchanged(self):
+        gate = OrderGate(OrderPolicy(require_confirm=False), monotonic=Clock())
+        error = KiwoomAPIError(20, "주문 실패")
+
+        async def answers_with_an_error():
+            raise error
+
+        with pytest.raises(KiwoomAPIError) as info:
+            await gate.send(OrderCall("order_buy_order", BUY_PARAMS), None,
+                            require_token=False, sender=answers_with_an_error)  # fmt: skip
+        assert info.value is error
+        assert not isinstance(info.value, OrderRejected)
+
+    async def test_through_the_server_it_is_a_tool_error(self, httpx_mock):
+        mock_token(httpx_mock)
+        httpx_mock.add_exception(httpx.ReadTimeout("timed out"), url=ORDR)
+        api = AsyncKiwoomAPI("key", "secret", is_mock=True)
+        await api.login()
+        try:
+            policy = OrderPolicy(require_confirm=False)
+            app, _ = build_server(api, allow_live_orders=True, order_policy=policy)
+            text = await refused(app, "order_buy_order", {"params": BUY_PARAMS})
+            assert "주문 결과 불명" in text and "get_orders" in text
+            assert "중복" in await refused(app, "order_buy_order", {"params": BUY_PARAMS})
+            assert len(order_requests(httpx_mock)) == 1
+        finally:
+            await api.close()
 
 
 class TestPolicy:

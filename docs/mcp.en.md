@@ -202,7 +202,7 @@ The server makes the `confirm_token`: an HMAC, under a random secret created whe
 
 Set any of the four variables above and the server enforces it. `order_preview` puts a breach in `errors` and issues no token, and the check runs again right before sending: a breach is refused and nothing is sent. The send-time check does not trust the preview.
 
-- The amount is price × quantity. A market order is valued at the upper price limit (ka10001); if that lookup fails, the amount limit can't be checked and the order is refused.
+- The amount is price × quantity. The price is trusted only for pure limit types, which never fill worse than it (`trde_tp` 0, 10, 20, 28, 62; gold spot 00, 10, 20). Exchange-priced orders (market, best price ...), 조건부지정가 (5), mid price (29–31) and any code not listed are valued at the upper price limit (ka10001); if that lookup fails, the amount limit can't be checked and the order is refused. `order_preview` leaves their estimated amount empty too.
 - Cancels skip the quantity and amount limits. The allowed stocks and the daily count apply to cancels too.
 - The daily count is the orders (new, change, cancel) this process sent to Kiwoom. Refused attempts don't count; a restart or a new day (KST) starts from zero.
 - Unset means no limit (the previous behaviour).
@@ -213,7 +213,9 @@ The order tools (`order_*`, `credit_order_*`) accept only the TR catalog's reque
 
 ### Duplicate orders
 
-An order with the same TR tool and request fields as one just sent is refused, unsent, if it arrives within `KIWOOM_MCP_DUPLICATE_WINDOW` (default 10 s) — even with a fresh token from a new preview. This stops a retry loop, or an instruction handled twice, from placing the same order twice. The preview warns in that case; refused orders are not remembered.
+An order with the same TR tool and request fields as one just sent is refused, unsent, if it arrives within `KIWOOM_MCP_DUPLICATE_WINDOW` (default 10 s) — even with a fresh token from a new preview. This stops a retry loop, or an instruction handled twice, from placing the same order twice. The preview warns in that case; refused orders are not remembered. The window runs from when the answer (or error) came back, so an immediate resend after a slow reply is still a duplicate.
+
+If a send ends without an answer from Kiwoom (timeout, dropped connection ...), nobody knows whether the order was placed. The server then returns an "주문 결과 불명" (outcome unknown) tool error: check with `get_orders` before sending again.
 
 ### Account numbers in responses
 
@@ -228,7 +230,7 @@ The server appends every order attempt, one JSON object per line, to `KIWOOM_MCP
 | `preview` | `order_preview` built an order | `tool`, `params`, `errors`, `warnings` (count), `token_issued` |
 | `rejected` | the server refused it; nothing sent | `via` (tool called), `tool`, `params`, `reasons`, `token_given` |
 | `sent` | it went to Kiwoom | `via`, `tool`, `params`, `result` (`return_code`, `return_msg`, `ord_no`) |
-| `failed` | it went to Kiwoom and the call raised | `via`, `tool`, `params`, `error` |
+| `failed` | it went to Kiwoom and the call raised | `via`, `tool`, `params`, `error`, and `outcome: "unknown"` when no answer came back |
 
 App key, secret, access token and `confirm_token` are never written; account-number fields keep only their last 4 characters. The file is created `0600` in a `0700` directory. If the log can't be written, the order is neither blocked nor changed; the server logs a warning.
 

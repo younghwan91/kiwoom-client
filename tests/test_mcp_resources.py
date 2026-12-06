@@ -13,6 +13,7 @@ from kiwoom_client.codes import OrderType, StockListMarket
 from kiwoom_client.mcp.codes import (
     LIMIT_PRICE_TRADE_TYPES,
     NO_PRICE_TRADE_TYPES,
+    PRICE_BOUNDED_TRADE_TYPES,
     STOCK_LIST_MARKETS,
     TRADE_TYPES,
 )
@@ -61,6 +62,13 @@ class TestCodes:
     def test_price_classes_only_use_known_codes_and_do_not_overlap(self):
         assert set(TRADE_TYPES) >= LIMIT_PRICE_TRADE_TYPES | NO_PRICE_TRADE_TYPES
         assert not LIMIT_PRICE_TRADE_TYPES & NO_PRICE_TRADE_TYPES
+
+    def test_price_bounded_types_are_pure_limit_orders(self):
+        """The amount cap trusts ord_uv only for these: never 조건부지정가 (its
+        remainder becomes a market order at the close) or an exchange-priced type."""
+        assert PRICE_BOUNDED_TRADE_TYPES <= LIMIT_PRICE_TRADE_TYPES
+        assert OrderType.CONDITIONAL_LIMIT.value not in PRICE_BOUNDED_TRADE_TYPES
+        assert not PRICE_BOUNDED_TRADE_TYPES & NO_PRICE_TRADE_TYPES
 
 
 class TestResources:

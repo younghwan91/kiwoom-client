@@ -19,7 +19,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from kiwoom_client.mcp.codes import NO_PRICE_TRADE_TYPES
+from kiwoom_client.base import KiwoomAPIError
+from kiwoom_client.mcp.codes import price_bounded
 from kiwoom_client.mcp.orders.audit import AuditLog, summarize_response
 from kiwoom_client.mcp.orders.confirm import ConfirmTokens, canonical, normalize_params
 from kiwoom_client.mcp.orders.fields import unknown_fields
@@ -55,6 +56,20 @@ def with_token_argument(schema: dict[str, Any]) -> dict[str, Any]:
 
 class OrderRejected(ValueError):
     """The gate refused the order; nothing was sent. The message says why."""
+
+
+class OrderOutcomeUnknown(OrderRejected):
+    """The order was handed to Kiwoom, but no answer came back (timeout,
+    dropped connection ...): it may or may not have been placed. Still an
+    :class:`OrderRejected` (a ``ValueError``), so the server returns it as a
+    tool error; the message tells the agent to check before sending again."""
+
+
+#: Message of :class:`OrderOutcomeUnknown`, before the underlying error.
+OUTCOME_UNKNOWN = (
+    "주문 결과 불명: 주문을 키움에 보냈지만 응답을 받지 못했습니다 — 접수됐을 수도 있습니다. "
+    "다시 보내기 전에 get_orders(미체결·체결 조회)로 접수 여부를 먼저 확인하세요"
+)
 
 
 @dataclass(frozen=True)
@@ -119,9 +134,11 @@ def order_facts(call: OrderCall) -> OrderFacts:
         kind, qty, price = "cancel", body.get("cncl_qty"), None
     else:
         kind, qty, price = "other", None, None
-    if kind == "new" and str(body.get("trde_tp", "")).strip() in NO_PRICE_TRADE_TYPES:
-        # The exchange prices these (시장가·최유리·최우선 …) and ignores ord_uv, so
-        # a small or zero ord_uv must not shrink the amount: bound it by the upper limit.
+    if kind == "new" and not price_bounded(call.tool, body.get("trde_tp", "")):
+        # Only pure limit types fill at ord_uv or better. The rest (시장가·최유리,
+        # 조건부지정가 turning into a market order at the close, 중간가, unknown
+        # codes) may fill above it, so ord_uv must not shrink the amount: bound
+        # it by the upper limit.
         price = None
     unit = None if price is None else _int(price)
     return OrderFacts(
@@ -240,8 +257,8 @@ class OrderGate:
             basis = "상한가"
             if price is None:
                 return [
-                    "시장가 주문의 금액을 상한가로 추정하지 못해 금액 한도"
-                    "(KIWOOM_MCP_MAX_ORDER_AMOUNT)를 검사할 수 없습니다"
+                    "단가로 금액이 묶이지 않는 주문(시장가·조건부지정가 등)의 금액을 상한가로 "
+                    "추정하지 못해 금액 한도(KIWOOM_MCP_MAX_ORDER_AMOUNT)를 검사할 수 없습니다"
                 ]
         amount = price * facts.qty
         if amount > limit:
@@ -267,8 +284,17 @@ class OrderGate:
         token. A token that was given is always checked, even where none is
         required.
 
+        The order is remembered for the duplicate window when it is handed
+        to ``sender`` and again when the outcome is known (answer, error or
+        cancellation), so the window counts from the moment a retry becomes
+        possible — not from a send whose reply took longer than the window.
+
         Raises:
             OrderRejected: any check failed — ``sender`` was not called.
+            OrderOutcomeUnknown: ``sender`` failed without an answer from
+                Kiwoom (timeout, transport error ...) — the order may have
+                been placed. The original error is the ``__cause__``.
+            KiwoomAPIError: Kiwoom answered with an error — passed on as is.
         """
         found = await self.problems(call)
         duplicate = self._duplicate_problem(call)
@@ -288,14 +314,29 @@ class OrderGate:
             self.tokens.consume(nonce)
         self._roll_day()
         self.sent_today += 1  # an attempt that reaches Kiwoom counts, whatever it answers
-        self._recent[canonical(call.tool, call.body)] = self._monotonic()
+        key = canonical(call.tool, call.body)
+        self._remember(key)
         try:
             response = await sender()
-        except Exception as exc:
+        except KiwoomAPIError as exc:  # Kiwoom answered: the outcome is known
             self._audit("failed", call, via, error=f"{type(exc).__name__}: {exc}")
             raise
+        except Exception as exc:  # no answer: the order may have been placed
+            self._audit("failed", call, via, error=f"{type(exc).__name__}: {exc}",
+                        outcome="unknown")  # fmt: skip
+            raise OrderOutcomeUnknown(f"{OUTCOME_UNKNOWN} ({type(exc).__name__}: {exc})") from exc
+        finally:
+            # Count the window from when the outcome became known: a reply that
+            # timed out after longer than the window must still block a retry.
+            self._remember(key)
         self._audit("sent", call, via, result=summarize_response(response))
         return response
+
+    def _remember(self, key: bytes) -> None:
+        """Note ``key`` as just sent, for the duplicate window (off at 0, so
+        nothing piles up that no check would ever prune)."""
+        if self.policy.duplicate_window > 0:
+            self._recent[key] = self._monotonic()
 
     def _audit(self, event: str, call: OrderCall, via: str | None, **fields: Any) -> None:
         if self.audit is not None:
