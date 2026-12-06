@@ -31,8 +31,10 @@ ICON = ROOT / "docs" / "images" / "brand" / "mark-512.png"
 #: Official MCPB CLI, pinned so CI does not change under us.
 MCPB_CLI = "@anthropic-ai/mcpb@2.1.2"
 
-#: Env vars the bundle must never set: the live-order opt-in stays a manual edit.
-FORBIDDEN_ENV = ("KIWOOM_MCP_ALLOW_LIVE_ORDERS",)
+#: Env vars the bundle pins to a fixed value in manifest.json and mentions nowhere
+#: else: the live-order opt-in is set to "false" so a value from the user's own
+#: environment can't turn it on. Live orders stay a manual, non-bundle setup.
+PINNED_OFF_ENV: dict[str, str] = {"KIWOOM_MCP_ALLOW_LIVE_ORDERS": "false"}
 
 
 def package_version(root: Path = ROOT) -> str:
@@ -79,16 +81,22 @@ def check_sources(root: Path = ROOT, bundle: Path = BUNDLE_DIR) -> list[str]:
         problems.append(f"entry_point {entry!r} 파일이 없습니다")
     env = server.get("mcp_config", {}).get("env", {})
     user_config = manifest.get("user_config", {})
+    for name, pinned in PINNED_OFF_ENV.items():
+        if env.get(name) != pinned:
+            problems.append(
+                f"manifest env 의 {name} 는 {pinned!r} 로 고정해야 합니다 — 지금 {env.get(name)!r}"
+                "(실주문 opt-in 은 번들 밖에서 수동으로만)"
+            )
     for name, value in env.items():
-        if name in FORBIDDEN_ENV:
-            problems.append(f"번들이 {name} 를 설정하면 안 됩니다(실주문 opt-in 은 수동으로만)")
         for key in re.findall(r"\$\{user_config\.([A-Za-z0-9_]+)\}", value):
             if key not in user_config:
                 problems.append(f"env {name} 가 없는 user_config.{key} 를 씁니다")
     for path in bundle.rglob("*"):
         if path.is_file() and path.suffix in {".json", ".toml", ".py"}:
+            if path == bundle / "manifest.json":
+                continue  # checked above: only the pinned env value
             text = path.read_text(encoding="utf-8")
-            for name in FORBIDDEN_ENV:
+            for name in PINNED_OFF_ENV:
                 if name in text:
                     problems.append(f"{path.relative_to(bundle)} 에 {name} 가 있습니다")
     return problems
