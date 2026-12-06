@@ -7,6 +7,7 @@
 
 ### Added
 
+- 문서: 쿡북 [외국인·기관 일자별 순매수](docs/cookbook/investor-flow.md)(·영문) — `ka10059` 를 DataFrame 으로 만들고 연속 순매수 일수·최근 5일 합계를 구하는 예제. 금액(백만원)·수량(천주·단주) 단위를 밝힙니다
 - 문서: 쿡북 [분봉을 받아 5분봉으로 묶기](docs/cookbook/minute-chart.md)(·영문) — `ka10080` 1분봉을 `to_ohlcv()` 로 받아 `resample("5min")` 으로 묶는 예제. 테스트가 가짜 응답으로 실제 실행합니다
 - 문서: README(한·영) 빠른 시작에 "키 없이 체험"(`kiwoom-client-mcp --demo`, Claude Code 등록 한 줄)과 `KiwoomAPI.demo()` 안내를, MCP 문서에 데모 모드 절(가상 데이터 경고, 되는 것·안 되는 것, `KIWOOM_MCP_DEMO`·`config --demo`·번들 `데모 모드` 항목)을, 편의 기능 문서에 `kiwoom --demo` 를 더했습니다
 - `kiwoom-client-mcp config <client> --demo` — 키 자리표시자 없이 `--demo` 로 띄우는 설정을 출력합니다. `KIWOOM_MCP_DEMO=auto` 는 앱키·시크릿이 없을 때만 데모로 뜹니다. Claude Desktop 번들(.mcpb)은 키 입력을 선택으로 바꾸고 `데모 모드`(기본 `auto`) 항목을 더해, 키 없이 설치하면 바로 데모로 동작하고 키를 넣으면 실제 서버에 연결합니다. `kiwoom-client-mcp --demo doctor` 도 데모를 인식해 키를 요구하지 않고 인증 확인(네트워크)을 건너뜁니다
