@@ -139,13 +139,54 @@ kiwoom chart 005930 --daily -n 10 # --weekly --monthly --yearly --minute --tick
 kiwoom balance --mock             # 계좌평가잔고 (kt00018)
 kiwoom find 하이닉스 --mock
 kiwoom endpoints 체결             # 메서드 ↔ TR 찾기 (키 없이)
-kiwoom --json quote 005930        # 원 응답 JSON
+kiwoom --json quote 005930        # 원 응답 JSON (= --format json)
 kiwoom --demo quote 삼성전자      # 키 없이 가상 데이터로 (연결 없음)
 ```
 
 키는 `from_env()` 와 같이 환경변수에서 읽고 `--env-file` 로 `.env` 를 지정할 수 있습니다. `--mock`/`--live` 가 `KIWOOM_IS_MOCK` 보다 우선합니다.
 `--demo` 는 키 없이 [데모 백엔드](mcp.md#데모-모드-키-없이-체험)를 쓰고, 출력 첫 줄에 `[데모] 가상 데이터` 배너를 찍습니다(`--json` 이면 stderr). 시세는 실제가 아닙니다.
 **조회만 합니다** — 주문·토큰 폐기 명령은 일부러 없습니다. `python -m kiwoom_client` 로도 실행됩니다.
+
+### 조회 TR 아무거나 — `kiwoom call`
+
+라이브러리가 감싼 REST 조회 TR(국내·미국주식)을 api_id 나 `모듈.메서드` 로 부릅니다. 필드는 `key=value` 입니다.
+
+```bash
+kiwoom call ka10081 stk_cd=005930 base_dt=20260327 upd_stkpc_tp=1     # = chart.stock_daily_chart
+kiwoom call us.chart.daily_chart stex_tp=ND stk_cd=AAPL --mock
+kiwoom call ka10081 --help                                            # 그 TR 의 필드 도움말 (키 없이)
+kiwoom call ka10081 stk_cd=005930 base_dt=20260327 upd_stkpc_tp=1 --all --format csv > daily.csv
+kiwoom --demo call kt00018 qry_tp=1 dmst_stex_tp=KRX                  # 키 없이 가상 데이터로
+```
+
+- 필드는 보내기 전에 TR 카탈로그로 검사합니다(`validate_params="error"`). 모르는 필드(비슷한 이름 제안)나 빠진 필수 필드가
+  있으면 토큰도 받지 않고 끝납니다. 필드 설명은 `kiwoom call <api_id> --help`(= `spec.describe`)로 봅니다. 예약어 필드 `from` 은
+  `from=` 과 `from_=` 둘 다 됩니다.
+- `--all` 은 연속조회(`cont-yn`/`next-key`)를 끝까지 따라가 레코드를 합칩니다(`api.request_all`). `--max-pages N` 은 페이지 수
+  상한이고 주면 `--all` 로 봅니다. 한 번만 부른 응답에 다음 페이지가 있으면 표 출력 아래(stderr)에 알려 줍니다.
+- **상태를 바꾸는 TR 은 거부합니다.** 허용 목록 방식입니다 — 모든 메서드가 조회뿐인 모듈(`account`·`chart`·`stock_info`·`market`·
+  `ranking`·`sector`·`foreign_institution`·`short_selling`·`slb`·`theme`·`elw`·`etf`, 미국주식 `us.account`·`us.stock_info`·
+  `us.market`·`us.chart`·`us.ranking`·`us.sector`·`us.investment_info`·`us.watchlist`)과, 주문 모듈 안의 조회 세 개
+  (`us.order.orderable_quantity` ust31490 주문가능수량, `us.currency_exchange.estimated_exchange_amount` ust31300·
+  `exchange_rate` ust31301)만 부릅니다. 그 밖은 전부 거부합니다: `order`·`credit_order`(kt10000~kt10009, 금현물 kt50000~kt50003),
+  미국주식 주문(ust20000~ust20003), 환전 신청(ust31302), 토큰 발급·폐기(au10001·au10002), WebSocket TR, 감싸지 않은 TR, 앞으로 생길
+  모듈. 허용 목록에 있는 모듈이라도 주문 URL(`/ordr`·`/crdordr`)로 가는 TR 은 거부합니다. 거부는 클라이언트·토큰을 만들기 전에
+  일어나 `--live` 든 `--demo` 든 아무것도 보내지 않습니다. 새 모듈은 누가 일부러 목록에 넣기 전까지 막혀 있으므로, 금지 목록보다
+  안전합니다. 테스트가 카탈로그에서 상태를 바꾸는 TR 을 계산해 전부 거부되는지 확인합니다.
+- 자동완성은 허용된 대상만 제안합니다.
+
+### 출력 형식 — `--format`
+
+모든 명령에 `--format table|json|jsonl|csv` 가 있습니다(기본 `table`, `--json` 은 `--format json` 과 같습니다).
+
+| 형식 | 내용 |
+|---|---|
+| `table` | 사람이 읽는 출력. `call` 은 응답의 단일 값(`field value`)과 레코드 표를 찍고, pandas 가 있으면 `to_dataframe()` 으로 숫자를 바꿔 보여 줍니다(없으면 원 문자열 표) |
+| `json` | 응답 그대로 (`--all` 이면 레코드 목록) |
+| `jsonl` | 레코드 하나에 한 줄. 레코드 목록이 없는 응답은 단일 값들을 한 줄로 |
+| `csv` | 머리줄 + 레코드 하나에 한 줄. 값은 키움 원 문자열 그대로(`"+70000"`) |
+
+`--demo` 배너는 `table` 이면 stdout 첫 줄, 다른 형식이면 stderr 로 나가 출력을 그대로 파싱할 수 있습니다.
 
 ### 셸 자동완성
 
@@ -159,7 +200,7 @@ kiwoom completion powershell | Out-String | Invoke-Expression     # PowerShell $
 ```
 
 서브커맨드·옵션·선택지(`--exchange KRX|NXT`)와 `--env-file` 경로를 완성하고, `kiwoom endpoints ` 뒤에서는 api_id(`ka10081`)와
-`모듈.메서드`(`chart.stock_daily_chart`)를 완성합니다. 스크립트는 실행할 때마다 명령 정의에서 다시 만들어지므로 버전을 올린 뒤
+`모듈.메서드`(`chart.stock_daily_chart`)를, `kiwoom call ` 뒤에서는 허용된 조회 대상만 완성합니다. 스크립트는 실행할 때마다 명령 정의에서 다시 만들어지므로 버전을 올린 뒤
 다시 출력하면 새 옵션이 따라옵니다. MCP 서버도 같습니다: `kiwoom-client-mcp completion bash`(`config` 클라이언트 이름·`--toolsets` 모듈 이름까지).
 
 ## 디버깅 — repr · 로그 · timeout
