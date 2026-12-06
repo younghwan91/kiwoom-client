@@ -220,22 +220,33 @@ def extract_records(
     ``acnt_evlt_remn_indv_tot``, …), so callers otherwise hunt for it by hand.
 
     Args:
-        response: A response dict, or the list returned by ``request_all()``.
+        response: A response dict; the list returned by ``request_all()``;
+            or any iterable of rows (``api.paginate_rows(...)``) or of page
+            dicts (``api.paginate(...)``, ``request_all()`` without
+            ``data_key``), whose lists are joined.
         key: Payload key to use. Auto-detected when omitted — the longest
-            list of dicts in the response wins.
+            list of dicts in the response wins (for pages: in the first page
+            that has one).
 
     Returns:
-        ``(key, records)``. The key is None when the response was already a
-        list or held no record list.
+        ``(key, records)``. The key is None when the response was already
+        rows or held no record list.
 
     Raises:
-        KeyError: If an explicit key is absent from the response.
+        KeyError: If an explicit key is absent from a single response dict.
     """
-    if isinstance(response, list):
-        return None, [item for item in response if isinstance(item, dict)]
+    if isinstance(response, (str, bytes, bytearray)):
+        return None, []
 
     if not isinstance(response, Mapping):
-        return None, []
+        if not isinstance(response, Iterable):
+            return None, []
+        items = [item for item in response if isinstance(item, dict)]
+        if items and all(_is_page(item) for item in items):
+            joined = _join_pages(items, key)
+            if joined is not None:
+                return joined
+        return None, items
 
     if key is not None:
         if key not in response:
@@ -261,6 +272,42 @@ def extract_records(
     return best_key, list(best)
 
 
+def _is_page(item: Mapping[str, Any]) -> bool:
+    """A whole response rather than a row: the client folds ``cont-yn`` into
+    every page and Kiwoom puts ``return_code`` in each; rows carry neither."""
+    return "cont-yn" in item or "return_code" in item
+
+
+def _join_pages(
+    pages: list[dict[str, Any]], key: str | None
+) -> tuple[str | None, list[dict[str, Any]]] | None:
+    """Join the record lists of several pages, as ``request_all(data_key=...)`` does.
+
+    Args:
+        pages: Page dicts, in order.
+        key: List key; when None, the key auto-detected in the first page that
+            holds records.
+
+    Returns:
+        ``(key, records)``; a page without the key (an empty last page) adds
+        nothing. None when no key was given and no page holds a record list —
+        the pages are then the records, as before.
+    """
+    if key is None:
+        for page in pages:
+            key, _ = extract_records(page)
+            if key is not None:
+                break
+        else:
+            return None
+    records: list[dict[str, Any]] = []
+    for page in pages:
+        value = page.get(key)
+        if isinstance(value, list):
+            records.extend(item for item in value if isinstance(item, dict))
+    return key, records
+
+
 def to_dataframe(
     response: Any,
     key: str | None = None,
@@ -269,7 +316,9 @@ def to_dataframe(
     """Turn a Kiwoom response into a pandas DataFrame.
 
     Args:
-        response: A response dict, or the list returned by ``request_all()``.
+        response: A response dict, the list returned by ``request_all()``,
+            or rows/pages from ``api.paginate_rows()``/``api.paginate()``
+            (see :func:`extract_records`).
         key: Payload key to use. Auto-detected when omitted.
         numeric: Convert numeric strings to int/float, zero-padded amounts
             included, as :func:`normalize` does. Identifier, date and code
@@ -354,7 +403,8 @@ def to_ohlcv(
     """Turn a chart response into an OHLCV DataFrame indexed by time.
 
     Works for the stock, sector and gold-spot chart TRs (tick, minute, daily,
-    weekly, monthly, yearly), single page or the list from ``request_all()``.
+    weekly, monthly, yearly), single page, the list from ``request_all()``, or the rows/pages from
+    ``api.paginate_rows()``/``api.paginate()``.
 
     The result has columns ``open``, ``high``, ``low``, ``close``, ``volume``
     and a ``DatetimeIndex`` named ``date`` (daily and longer) or ``datetime``
@@ -367,7 +417,8 @@ def to_ohlcv(
         - :func:`to_dataframe` is unchanged and still returns every raw field.
 
     Args:
-        response: A chart response dict, or the list from ``request_all()``.
+        response: A chart response dict, the list from ``request_all()``, or
+            the rows/pages from ``api.paginate_rows()``/``api.paginate()``.
         key: Payload key (e.g. ``"stk_dt_pole_chart_qry"``). Auto-detected
             when omitted.
         keep: Extra fields to carry over as columns, numeric-converted with
@@ -478,7 +529,8 @@ def ohlcv_rows(
     are those of :func:`to_ohlcv`; ``keep`` adds extra fields the same way.
 
     Args:
-        response: A chart response dict, or the list from ``request_all()``.
+        response: A chart response dict, the list from ``request_all()``, or
+            the rows/pages from ``api.paginate_rows()``/``api.paginate()``.
         key: Payload key. Auto-detected when omitted.
         keep: Extra fields to carry over, numeric-converted with :func:`to_number`.
 
