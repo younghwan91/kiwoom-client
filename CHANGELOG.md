@@ -37,6 +37,8 @@
 
 ### Fixed
 
+- 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
+
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다
 - MCP 주문 금액 한도(`KIWOOM_MCP_MAX_ORDER_AMOUNT`)가 순수 지정가 계열(`trde_tp` 0·10·20·28·62, 금현물 00·10·20)에서만 `ord_uv` 를 믿습니다. 전에는 거래소 가격 주문만 상한가로 계산해, 장 마감에 시장가로 바뀌는 조건부지정가(5)·중간가(29~31)·목록에 없는 코드는 `ord_uv` 보다 비싸게 체결될 수 있는데도 단가로 금액을 계산했습니다. 이제 이 주문들도 상한가로 금액을 묶고, `order_preview` 는 예상금액을 비우고 경고합니다
 - Claude Desktop 번들(.mcpb)이 실주문 opt-in(`KIWOOM_MCP_ALLOW_LIVE_ORDERS`)을 직접 `false` 로 고정합니다. 전에는 값이 없기만을 기대해, 사용자 환경변수(Windows 사용자 변수 등)에 `true` 가 있으면 번들 설명과 달리 실전 주문 도구가 등록될 수 있었습니다. 번들 빌드 검사가 고정값을 확인합니다

@@ -41,7 +41,7 @@
         },
         {
           "name": "KIWOOM_IS_MOCK",
-          "description": "true = paper trading server (모의투자). Default false = live server.",
+          "description": "true = paper trading server (모의투자, prefilled). Unset or false = live server, read-only unless live orders are opted in.",
           "isRequired": false,
           "default": "true"
         },
@@ -52,7 +52,7 @@
         },
         {
           "name": "KIWOOM_MCP_MODE",
-          "description": "discovery = expose only search_tools/describe_tool/call_tool to save context.",
+          "description": "smart (default), full, or discovery (only search_tools/describe_tool/call_tool).",
           "isRequired": false
         }
       ]
