@@ -13,7 +13,7 @@ from importlib import resources
 import pytest
 
 from kiwoom_client import spec
-from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry
+from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 from kiwoom_client.websocket import REALTIME_TYPES
 
 #: 조건검색 WebSocket trnm ↔ 공식 명세 api_id.
@@ -24,17 +24,14 @@ def _resource_urls() -> dict[str, str]:
     registry: ModuleRegistry = ModuleRegistry()
     registry._client = object()  # type: ignore[assignment]
     registry._init_modules()
-    return {
-        name: getattr(registry, name).RESOURCE_URL
-        for name in MODULE_NAMES
-        if name != "condition_search"
-    }
+    return {name: module_at(registry, name).RESOURCE_URL for name in REST_MODULE_PATHS}
 
 
 def test_every_rest_method_is_indexed():
     index = spec.endpoint_index()
-    # 182 = README 의 REST 엔드포인트 수. 메서드를 더하면 이 숫자도 함께 바뀐다.
-    assert len(index) == len(set(index.values())) == 182
+    # 182 + 121 = README 의 국내·미국주식 REST 엔드포인트 수. 메서드를 더하면 이 숫자도 함께 바뀐다.
+    assert len(index) == len(set(index.values())) == 303
+    assert sum(module.startswith("us.") for module, _ in index) == 121
 
 
 def test_every_code_api_id_has_a_catalog_entry():

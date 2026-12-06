@@ -1,0 +1,74 @@
+# 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
+# 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from typing import Any, Generic
+
+from kiwoom_client.base import ClientProtocol, ResponseT
+
+class USCurrencyExchange(Generic[ResponseT]):
+    """Wraps all US stock Currency exchange (미국주식 환전) endpoints under /api/us/exchange.
+
+    .. warning::
+        ``request_exchange``(ust31302 환전 신청)는 실계좌에서 실제로 환전합니다.
+
+    Args:
+        client: An authenticated BaseClient (sync) or AsyncBaseClient.
+    """
+
+    RESOURCE_URL: str
+
+    def __init__(self, client: ClientProtocol[ResponseT]) -> None: ...
+
+    def estimated_exchange_amount(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        exch_tp: str = ...,
+        fc_exmn_amt: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """환전 예상 금액 조회 (Estimated Exchange Amount)
+
+        api_id ``ust31300`` · 환전 예상 금액 조회 · ``POST /api/us/exchange``
+
+        Args:
+            exch_tp: 환전구분 (필수)
+            fc_exmn_amt: 매도통화기준 환전금액
+        """
+        ...
+
+    def exchange_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        exch_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """환율 조회 (Exchange Rate)
+
+        api_id ``ust31301`` · 환율 조회 · ``POST /api/us/exchange``
+
+        Args:
+            exch_tp: 환전구분 (필수)
+        """
+        ...
+
+    def request_exchange(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        exch_tp: str = ...,
+        fc_exmn_amt: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """환전 신청 (Currency Exchange Request)
+
+        api_id ``ust31302`` · 환전 신청 · ``POST /api/us/exchange``
+
+        Args:
+            exch_tp: 환전구분 (필수)
+            fc_exmn_amt: 매도통화기준 환전금액 (필수)
+        """
+        ...

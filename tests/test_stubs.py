@@ -1,4 +1,5 @@
-"""domestic/*.pyi 스텁 — 카탈로그와 같고, 런타임 시그니처와 호환되고, mypy 가 실제로 읽는다."""
+"""domestic/*.pyi·overseas/*.pyi 스텁 — 카탈로그와 같고, 런타임 시그니처와 호환되고,
+mypy 가 실제로 읽는다."""
 
 from __future__ import annotations
 
@@ -10,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry
+from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_stubs.py"
-REST_MODULES = [m for m in MODULE_NAMES if m != "condition_search"]
+REST_MODULES = list(REST_MODULE_PATHS)
 
 
 @pytest.fixture(scope="module")
@@ -30,7 +31,7 @@ def _module_obj(name: str):
     registry: ModuleRegistry = ModuleRegistry()
     registry._client = object()  # type: ignore[assignment]
     registry._init_modules()
-    return getattr(registry, name)
+    return module_at(registry, name)
 
 
 def test_stubs_are_up_to_date(build_stubs):
@@ -77,6 +78,8 @@ def test_mypy_sees_request_fields(tmp_path):
         "    api.order.buy_order(**body)\n"
         "    api.ranking.top_volume_today(mrkt_tp='000', not_in_catalog='x')\n"
         "    api.stock_info.basic_stock_info(stk_cd=5930)  # E: int 는 str 이 아니다\n"
+        "    api.us.chart.daily_chart(stex_tp='NASD', stk_cd='AAPL')\n"
+        "    api.us.account.daily_account_return(to='20261130', **{'from': '20261101'})\n"
         "\n"
         "async def run(api: AsyncKiwoomAPI) -> None:\n"
         "    info = await api.stock_info.basic_stock_info(stk_cd='005930', cont_yn='Y')\n"
@@ -87,6 +90,7 @@ def test_mypy_sees_request_fields(tmp_path):
     lines = [ln for ln in stdout.splitlines() if ln.strip()]
     errors = [ln for ln in lines if ": error:" in ln]
     assert len(errors) == 1, stdout
+    assert "overseas" not in stdout, stdout
     assert ":7:" in errors[0] and '"stk_cd"' in errors[0]
     assert any("dict[str, Any]" in ln for ln in lines if "note: Revealed type" in ln), stdout
     assert status == 1

@@ -64,11 +64,13 @@ CHART_PAGE = 300
 MINUTE_PAGE = 900
 
 #: Order TRs. Paper trading (:class:`~.paper.PaperBook`) handles the cash ones;
-#: credit and gold-spot orders are refused.
+#: credit, gold-spot and US-stock orders (and the US currency exchange) are refused.
 ORDER_API_IDS = frozenset({
     "kt10000", "kt10001", "kt10002", "kt10003",  # 주식 매수·매도·정정·취소
     "kt10006", "kt10007", "kt10008", "kt10009",  # 신용
     "kt50000", "kt50001", "kt50002", "kt50003",  # 금현물
+    "ust20000", "ust20001", "ust20002", "ust20003",  # 미국주식 매수·매도·정정·취소
+    "ust31302",  # 미국주식 환전 신청 — 실계좌에서 돈이 움직인다
 })  # fmt: skip
 
 Handler = Callable[[dict[str, Any], str], tuple[dict[str, Any], str]]

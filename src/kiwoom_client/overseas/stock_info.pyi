@@ -1,0 +1,929 @@
+# 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
+# 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from typing import Any, Generic
+
+from kiwoom_client.base import ClientProtocol, ResponseT
+
+class USStockInfo(Generic[ResponseT]):
+    """Wraps all US stock Stock info (미국주식 종목정보) endpoints under /api/us/stkinfo.
+
+    Args:
+        client: An authenticated BaseClient (sync) or AsyncBaseClient.
+    """
+
+    RESOURCE_URL: str
+
+    def __init__(self, client: ClientProtocol[ResponseT]) -> None: ...
+
+    def etf_category_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        gubun: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국 ETF 카테고리 리스트 (US ETF Category List)
+
+        api_id ``usa10105`` · 미국 ETF 카테고리 리스트 · ``POST /api/us/stkinfo``
+
+        Args:
+            gubun: 구분
+        """
+        ...
+
+    def etf_etn_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국 ETF,ETN 리스트 (US ETF/ETN List)
+
+        api_id ``usa10104`` · 미국 ETF,ETN 리스트 · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+        """
+        ...
+
+    def exchange_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 거래소구분 조회 (US Exchange Codes)
+
+        api_id ``usa10098`` · 미국주식 거래소구분 조회 · ``POST /api/us/stkinfo``
+
+        Args:
+            stk_cd: 종목코드 (필수)
+        """
+        ...
+
+    def gap_up_down(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        sort_tp: str = ...,
+        updown_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 갭상승/갭하락(주식/업종) (US Gap Up/Down (Stock/Sector))
+
+        api_id ``usa24140`` · 미국주식 갭상승/갭하락(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            inds_cd: 업종코드
+            stk_tp: 종목구분
+            sort_tp: 정렬기준
+            updown_tp: 등락구분
+            alacc_rt: 비율1(근접율)
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            trde_qty_tp: 거래량조건
+        """
+        ...
+
+    def gap_up_down_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        sort_tp: str = ...,
+        updown_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 갭상승/갭하락(ETF) (US Gap Up/Down (ETF))
+
+        api_id ``usa24141`` · 미국주식 갭상승/갭하락(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            sort_tp: 정렬기준
+            updown_tp: 등락구분
+            alacc_rt: 비율1(근접율)
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            trde_qty_tp: 거래량조건
+        """
+        ...
+
+    def index_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        index_qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국지수 리스트 (US Index List)
+
+        api_id ``usa10102`` · 미국지수 리스트 · ``POST /api/us/stkinfo``
+
+        Args:
+            index_qry_tp: 업종지수구분
+        """
+        ...
+
+    def near_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 고가/저가 접근(주식/업종) (US Near High/Low (Stock/Sector))
+
+        api_id ``usa20970`` · 미국주식 고가/저가 접근(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            inds_cd: 업종코드
+            stk_tp: 종목구분
+            high_low_tp: 고가,저가구분
+            alacc_rt: 근접률
+            stk_cnd: 종목조건
+            pric_cnd_st: 가격조건 시작
+            pric_cnd_ed: 가격조건 끝
+            trde_pric_cnd_st: 거래대금조건
+            trde_qty_cnd_fr: 거래량조건
+        """
+        ...
+
+    def near_high_low_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 고가/저가 접근(ETF) (US Near High/Low (ETF))
+
+        api_id ``usa20971`` · 미국주식 고가/저가 접근(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            high_low_tp: 고가,저가구분
+            alacc_rt: 근접률
+            stk_cnd: 종목조건
+            pric_cnd_st: 가격조건 시작
+            pric_cnd_ed: 가격조건 끝
+            trde_pric_cnd_st: 거래대금조건
+            trde_qty_cnd_fr: 거래량조건
+        """
+        ...
+
+    def near_high_low_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 고가/저가 접근(관심종목) (US Near High/Low (Watchlist))
+
+        api_id ``usa20972`` · 미국주식 고가/저가 접근(관심종목) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_cd: 관심종목코드
+            high_low_tp: 고가,저가구분
+            alacc_rt: 근접률
+            stk_cnd: 종목조건
+            pric_cnd_st: 가격조건 시작
+            pric_cnd_ed: 가격조건 끝
+            trde_pric_cnd_st: 거래대금조건
+            trde_qty_cnd_fr: 거래량조건
+        """
+        ...
+
+    def new_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        inds_cd: str = ...,
+        stk_cnd: str = ...,
+        ntl_tp: str = ...,
+        high_low_tp: str = ...,
+        dt: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 신고가/신저가(주식/업종) (US New High/Low (Stock/Sector))
+
+        api_id ``usa24100`` · 미국주식 신고가/신저가(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_tp: 종목구분
+            inds_cd: 업종코드
+            stk_cnd: 종목조건
+            ntl_tp: 신고가신저가구분
+            high_low_tp: 고저기준
+            dt: 기간입력
+            pric_cnd: 가격조건
+            trde_qty_tp: 거래량조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def new_high_low_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        ntl_tp: str = ...,
+        high_low_tp: str = ...,
+        dt: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 신고가/신저가(ETF) (US New High/Low (ETF))
+
+        api_id ``usa24101`` · 미국주식 신고가/신저가(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            stk_cnd: 종목조건
+            ntl_tp: 신고가신저가구분
+            high_low_tp: 고저기준
+            dt: 기간입력
+            pric_cnd: 가격조건
+            trde_qty_tp: 거래량조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def price_band_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        inds_cd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd1: str = ...,
+        pric_cnd2: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 가격대별주가(주식/업종) (US Stocks by Price Band (Stock/Sector))
+
+        api_id ``usa20570`` · 미국주식 가격대별주가(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_tp: 종목구분
+            stk_cnd: 종목조건
+            inds_cd: 업종코드
+            trde_qty_tp: 거래량조건
+            pric_cnd1: 가격조건1
+            pric_cnd2: 가격조건2
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def price_band_stocks_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cnd: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd1: str = ...,
+        pric_cnd2: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 가격대별주가(ETF) (US Stocks by Price Band (ETF))
+
+        api_id ``usa20571`` · 미국주식 가격대별주가(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_cnd: 종목조건
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            trde_qty_tp: 거래량조건
+            pric_cnd1: 가격조건1
+            pric_cnd2: 가격조건2
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def price_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        inds_cd: str = ...,
+        stk_cnd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 가격급등락(주식/업종) (US Price Surge/Plunge (Stock/Sector))
+
+        api_id ``usa20930`` · 미국주식 가격급등락(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_tp: 종목구분
+            inds_cd: 업종코드
+            stk_cnd: 종목조건
+            flu_tp: 급등.급락 구분
+            tm_tp: 분전, 전일 구분
+            tm: 분,일자 설정
+            pric_cnd: 가격조건
+            trde_qty_tp: 거래량조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def price_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 가격급등락(ETF) (US Price Surge/Plunge (ETF))
+
+        api_id ``usa20931`` · 미국주식 가격급등락(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            stk_cnd: 종목조건
+            flu_tp: 급등.급락 구분
+            tm_tp: 분전, 전일 구분
+            tm: 분,일자 설정
+            pric_cnd: 가격조건
+            trde_qty_tp: 거래량조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def price_surge_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 가격급등락(관심종목) (US Price Surge/Plunge (Watchlist))
+
+        api_id ``usa20932`` · 미국주식 가격급등락(관심종목) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소 구분
+            stk_cd: 관심종목
+            flu_tp: 정렬 구분
+            tm_tp: 기준 구분
+            tm: 분전 값
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_qty_tp: 거래량조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def remaining_ratio_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        rt_tp: str = ...,
+        stk_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 잔량률급증(주식/업종) (US Order Book Remaining Ratio Surge (Stock/Sector))
+
+        api_id ``usa24210`` · 미국주식 잔량률급증(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소 구분
+            inds_cd: 업종코드
+            rt_tp: 비율 구분
+            stk_tp: 종목 구분
+            tm: xxx분전 설정
+            stk_cnd: 종목조건
+            trde_qty_tp: 거래량조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def remaining_ratio_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        rt_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 잔량률급증(ETF) (US Order Book Remaining Ratio Surge (ETF))
+
+        api_id ``usa24211`` · 미국주식 잔량률급증(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소 구분
+            rt_tp: 비율 구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            tm: xxx분전 설정
+            stk_cnd: 종목조건
+            trde_qty_tp: 거래량조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def sector_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        gubun: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 업종리스트 (US Sector List)
+
+        api_id ``usa10101`` · 미국주식 업종리스트 · ``POST /api/us/stkinfo``
+
+        Args:
+            gubun: 구분
+        """
+        ...
+
+    def stock_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 종목리스트 (US Stock List)
+
+        api_id ``usa10099`` · 미국주식 종목리스트 · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분 (필수)
+        """
+        ...
+
+    def stock_lookup(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 종목 조회 (US Stock Lookup)
+
+        api_id ``usa10100`` · 미국주식 종목 조회 · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_cd: 종목코드 (필수)
+        """
+        ...
+
+    def volume_profile_concentration(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        dt: str = ...,
+        prps_cnctr_rt: str = ...,
+        cond: str = ...,
+        prpscnt: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 매물대집중(주식/업종) (US Volume Profile Concentration (Stock/Sector))
+
+        api_id ``usa24220`` · 미국주식 매물대집중(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            inds_cd: 업종코드
+            stk_tp: 종목구분
+            dt: 기간
+            prps_cnctr_rt: 매물대 집중비율
+            cond: 조건
+            prpscnt: 매물대수
+            trde_qty_tp: 거래량조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def volume_profile_concentration_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        dt: str = ...,
+        prps_cnctr_rt: str = ...,
+        cond: str = ...,
+        prpscnt: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 매물대집중(ETF) (US Volume Profile Concentration (ETF))
+
+        api_id ``usa24221`` · 미국주식 매물대집중(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            dt: 기간
+            prps_cnctr_rt: 매물대 집중비율
+            cond: 조건
+            prpscnt: 매물대수
+            trde_qty_tp: 거래량조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+        """
+        ...
+
+    def volume_renewal(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        trde_qty_tp: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 거래량갱신(주식/업종) (US Volume Renewal (Stock/Sector))
+
+        api_id ``usa23400`` · 미국주식 거래량갱신(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_cd: 업종검색
+            trde_qty_tp: 거래량조건
+            stk_tp: 종목구분
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            dt_tp: 일자구분
+        """
+        ...
+
+    def volume_renewal_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 거래량갱신(ETF) (US Volume Renewal (ETF))
+
+        api_id ``usa23401`` · 미국주식 거래량갱신(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            trde_qty_tp: 거래량조건
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            dt_tp: 일자구분
+        """
+        ...
+
+    def volume_renewal_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 거래량갱신(관심종목) (US Volume Renewal (Watchlist))
+
+        api_id ``usa23402`` · 미국주식 거래량갱신(관심종목) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            stk_cd: 관심종목
+            trde_qty_tp: 거래량조건
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            dt_tp: 일자구분
+        """
+        ...
+
+    def volume_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        tm: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 거래량급등락(주식/업종) (US Volume Surge/Drop (Stock/Sector))
+
+        api_id ``usa20520`` · 미국주식 거래량급등락(주식/업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            inds_cd: 업종코드
+            tm: x일평균대비
+            stk_tp: 종목구분
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            trde_qty_tp: 거래량조건
+        """
+        ...
+
+    def volume_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        tm: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 거래량급등락(ETF) (US Volume Surge/Drop (ETF))
+
+        api_id ``usa20521`` · 미국주식 거래량급등락(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분
+            tm: x일평균대비
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            stk_cnd: 종목조건
+            pric_cnd: 가격조건
+            trde_prica_cnd: 거래대금조건
+            trde_qty_tp: 거래량조건
+        """
+        ...
+
+    def yearly_change_by_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 연도별 등락률(ETF) (US Yearly Change Rate (ETF))
+
+        api_id ``usa26414`` · 미국주식 연도별 등락률(ETF) · ``POST /api/us/stkinfo``
+
+        Args:
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+        """
+        ...
+
+    def yearly_change_by_sector(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 연도별 등락률(업종) (US Yearly Change Rate (Sector))
+
+        api_id ``usa26413`` · 미국주식 연도별 등락률(업종) · ``POST /api/us/stkinfo``
+
+        Args:
+            inds_cd: 업종코드
+        """
+        ...
+
+    def yearly_change_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 연도별 등락률(종목) (US Yearly Change Rate (Stock))
+
+        api_id ``usa26410`` · 미국주식 연도별 등락률(종목) · ``POST /api/us/stkinfo``
+
+        Args:
+            stex_tp: 거래소구분 (필수)
+            stk_cd: 종목코드 (필수)
+        """
+        ...
+
+    def yearly_stock_change_by_etf_category(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        srch_yr: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 연도별 ETF 카테고리별 종목등락률 (US Yearly Stock Change by ETF Category)
+
+        api_id ``usa26412`` · 미국주식 연도별 ETF 카테고리별 종목등락률 · ``POST /api/us/stkinfo``
+
+        Args:
+            etf_cat1: ETF카테고리코드1
+            etf_cat2: ETF카테고리코드2
+            srch_yr: 조회연도
+        """
+        ...
+
+    def yearly_stock_change_by_sector(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        srch_yr: str = ...,
+        **kwargs: Any,
+    ) -> ResponseT:
+        """미국주식 연도별 업종별 종목등락률 (US Yearly Stock Change by Sector)
+
+        api_id ``usa26411`` · 미국주식 연도별 업종별 종목등락률 · ``POST /api/us/stkinfo``
+
+        Args:
+            inds_cd: 업종코드
+            srch_yr: 조회연도
+        """
+        ...

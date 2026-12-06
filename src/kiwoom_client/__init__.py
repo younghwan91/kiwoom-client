@@ -1,7 +1,8 @@
 """Kiwoom REST API Python Wrapper (키움 REST API).
 
 A comprehensive Python client for Kiwoom Securities REST API,
-covering all domestic stock (국내주식) endpoints.
+covering all domestic stock (국내주식) endpoints, plus the US stock (미국주식)
+REST endpoints under ``api.us`` (not yet verified against the live server).
 
 Usage:
     from kiwoom_client import KiwoomAPI
