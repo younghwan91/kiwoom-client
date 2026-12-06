@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, TypeVar
 
 import httpx
@@ -330,6 +332,50 @@ class _ClientCore:
             raise exc._with_hint(error_hint(exc.error_code, return_code, base_url))
 
     @staticmethod
+    def _json_object(resp: httpx.Response) -> dict[str, Any]:
+        """Parse a response body that must be a JSON object.
+
+        Args:
+            resp: The HTTP response (status already checked).
+
+        Returns:
+            The parsed body.
+
+        Raises:
+            ValueError: If the body is not JSON (``json.JSONDecodeError``), as
+                before.
+            KiwoomAPIError: With ``code`` -1 if the body is JSON but not an
+                object (a list, a string, a number).
+        """
+        data = resp.json()
+        if not isinstance(data, dict):
+            raise KiwoomAPIError(-1, f"JSON 객체가 아닌 응답입니다 ({type(data).__name__})")
+        return data
+
+    @staticmethod
+    def _takes_stale(refresh: Callable[..., Any]) -> bool:
+        """True if a provider's ``refresh_token`` accepts ``stale=`` by keyword.
+
+        :class:`~kiwoom_client.auth.KiwoomAuth` does; a custom provider with
+        the plain ``refresh_token(self)`` signature is called without it.
+
+        Args:
+            refresh: The provider's bound ``refresh_token``.
+
+        Returns:
+            True if it has a parameter named ``stale`` that can be passed by
+            keyword.
+        """
+        try:
+            param = inspect.signature(refresh).parameters.get("stale")
+        except (TypeError, ValueError):  # no introspectable signature
+            return False
+        return param is not None and param.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
+
+    @staticmethod
     def _accumulate(
         resp: dict[str, Any],
         all_items: list[dict[str, Any]],
@@ -437,6 +483,23 @@ class BaseClient(_ClientCore):
             return self.token_provider.get_valid_token()
         return self._access_token
 
+    def _refresh(self, stale: str | None) -> None:
+        """Ask the provider for a new token after ``stale`` was rejected.
+
+        ``stale`` is passed only if the provider accepts it, so requests
+        rejected together share one reissue; other providers are called as
+        before.
+
+        Args:
+            stale: The token the rejected request sent.
+        """
+        assert self.token_provider is not None
+        refresh: Callable[..., str] = self.token_provider.refresh_token
+        if self._takes_stale(refresh):
+            refresh(stale=stale)
+        else:
+            refresh()
+
     def request(
         self,
         resource_url: str,
@@ -468,9 +531,10 @@ class BaseClient(_ClientCore):
 
         for attempt in range(self._max_retries + 1):
             # Rebuilt every attempt: the token may have been refreshed since.
-            headers = self._build_headers(
-                api_id, self._current_token(), cont_yn, next_key, extra_headers
-            )
+            # Remember the one sent, so a rejection reissues only if it is
+            # still the current token (#172).
+            sent_token = self._current_token()
+            headers = self._build_headers(api_id, sent_token, cont_yn, next_key, extra_headers)
 
             if self._rate_limiter is not None:
                 self._rate_limiter.acquire(api_id)
@@ -498,11 +562,11 @@ class BaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
-                self.token_provider.refresh_token()
+                self._refresh(sent_token)
                 continue
 
             resp.raise_for_status()
-            data = resp.json()
+            data = self._json_object(resp)
             # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
             # in the JSON body -- request_all()/_accumulate() below reads
             # data['cont-yn']/data['next-key'], so fold the headers in here.
@@ -532,7 +596,7 @@ class BaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                self.token_provider.refresh_token()
+                self._refresh(sent_token)
                 continue
 
             logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
@@ -651,6 +715,19 @@ class AsyncBaseClient(_ClientCore):
             return await self.token_provider.get_valid_token()
         return self._access_token
 
+    async def _refresh(self, stale: str | None) -> None:
+        """Async counterpart of :meth:`BaseClient._refresh`.
+
+        Args:
+            stale: The token the rejected request sent.
+        """
+        assert self.token_provider is not None
+        refresh: Callable[..., Awaitable[str]] = self.token_provider.refresh_token
+        if self._takes_stale(refresh):
+            await refresh(stale=stale)
+        else:
+            await refresh()
+
     async def request(
         self,
         resource_url: str,
@@ -681,9 +758,8 @@ class AsyncBaseClient(_ClientCore):
         token_refreshed = False
 
         for attempt in range(self._max_retries + 1):
-            headers = self._build_headers(
-                api_id, await self._current_token(), cont_yn, next_key, extra_headers
-            )
+            sent_token = await self._current_token()
+            headers = self._build_headers(api_id, sent_token, cont_yn, next_key, extra_headers)
 
             if self._rate_limiter is not None:
                 await self._rate_limiter.acquire(api_id)
@@ -709,11 +785,11 @@ class AsyncBaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
-                await self.token_provider.refresh_token()
+                await self._refresh(sent_token)
                 continue
 
             resp.raise_for_status()
-            data = resp.json()
+            data = self._json_object(resp)
             # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
             # in the JSON body -- request_all()/_accumulate() below reads
             # data['cont-yn']/data['next-key'], so fold the headers in here.
@@ -742,7 +818,7 @@ class AsyncBaseClient(_ClientCore):
             ):
                 token_refreshed = True
                 logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                await self.token_provider.refresh_token()
+                await self._refresh(sent_token)
                 continue
 
             logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
