@@ -63,6 +63,13 @@ The library **reissues the token and retries once by itself.** Kiwoom answers an
 The token was issued in one place and used from another server or container, or the outgoing IP changes behind a proxy/NAT.
 Let each place issue its own token (the default behaviour).
 
+### Called from an unregistered IP — 8040 / 8050 (device authentication failed)
+
+Kiwoom accepts authentication only from IPs registered on the portal. Kiwoom's own client groups 8010, 8040, 8050 and
+8103 as "device authentication failed". Check that this computer's public IP is registered on the
+[portal](https://openapi.kiwoom.com) and that your home IP hasn't changed. How to register:
+[Getting an API key](api-key.md#3-register-your-ip--the-step-most-people-miss).
+
 ### Token issuance fails — `KiwoomAuthError`
 
 The `/oauth2/token` request failed over HTTP or the reply had no token; the message carries Kiwoom's `return_msg`.

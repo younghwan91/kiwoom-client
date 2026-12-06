@@ -12,7 +12,8 @@ No. It is an open-source (MIT) client unaffiliated with Kiwoom Securities. It wr
 and field names and codes follow Kiwoom's official documentation and spec.
 
 **Q. Where do I get an app key?**
-Apply for API use on the [Kiwoom REST API portal](https://openapi.kiwoom.com) to get an app key and secret.
+Apply for API use on the [Kiwoom REST API portal](https://openapi.kiwoom.com) to get an app key and secret. For every step
+including IP registration, see [Getting an API key](api-key.md).
 **Paper-trading (모의투자) and live (실전투자) keys are different keys.**
 
 **Q. What should I do first?**
