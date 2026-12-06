@@ -105,6 +105,6 @@ api = KiwoomAPI.from_keychain(profile="모의계좌", is_mock=True)  # the accou
 Both call the same Kiwoom REST API, so they can live on one machine: keep keys and terminal queries in `kiwoomcli`, and
 write your Python bot with kiwoom-client. Issuing tokens separately with the same app key can invalidate the earlier
 token, so when several processes run at once, share the token
-([`token_cache`](guide.md#sharing-the-token-across-processes)) or stagger their start times.
+([`token_cache`](guide.en.md#sharing-the-token-across-processes)) or stagger their start times.
 
 Comparisons with other Python libraries and MCP servers are in [Why kiwoom-client](why.md).
