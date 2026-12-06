@@ -82,6 +82,11 @@ def error_hint(
             "토큰을 발급받은 IP 와 요청한 IP 가 다릅니다 — "
             "프록시·NAT·여러 서버 공유 여부를 확인하세요."
         )
+    if error_code in (8040, 8050):
+        return (
+            "단말기 인증에 실패했습니다 — 키움 REST API 포털에 등록한 IP 에서 호출하는지, "
+            "집 인터넷 IP 가 바뀌지 않았는지 확인하세요."
+        )
     if error_code == 8104:
         return (
             "모의투자 서버에서 지원하지 않는 API 입니다 — "
