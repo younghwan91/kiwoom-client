@@ -71,6 +71,10 @@ def write(path: Path, text: str) -> Path:
         f"python -c 'api.credit_order.margin_buy_order()' {ENV_FILE} ~/x/{ENV}",
         f"uv run python -c '{SECRET}; c.request(\"/api/dostk/ordr\", \"kt10000\", {{}})'",
         f"python -c 'auth.revoke_token()'  # {KEY}",
+        f"{KEY}=x python -c 'api.us.order.buy_order(stk_cd=\"AAPL\")'",
+        f"set -a; . ./{ENV}; set +a; python -c 'api.us.currency_exchange.request_exchange()'",
+        f"uv run python -c '{SECRET}; c.request(\"/api/us/ordr\", \"ust20000\", {{}})'",
+        f"python -c 'c.request(\"/api/us/exchange\", \"ust31302\", {{}})' {ENV_FILE} x",
     ],
 )
 def test_inline_key_load_with_order_or_logout_is_denied(command, tree):
@@ -98,6 +102,7 @@ def test_mcp_live_order_opt_in_is_denied(command, tree):
         f"set -a; . ./{ENV}; curl -X POST https://api.kiwoom.com/api/dostk/ordr -d '{{}}'",
         f"curl -H \"${KEY}\" https://api.kiwoom.com/oauth2/revoke",
         f"source {ENV} && wget --post-data x https://api.kiwoom.com/api/dostk/crdordr",
+        f"set -a; . ./{ENV}; curl -X POST https://api.kiwoom.com/api/us/ordr -d '{{}}'",
     ],
 )
 def test_direct_http_order_or_revoke_with_keys_is_denied(command, tree):

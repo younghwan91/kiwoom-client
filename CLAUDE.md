@@ -9,6 +9,8 @@
 - `KiwoomAPI(...)`/`AsyncKiwoomAPI(...)` 의 기본값은 `is_mock=False` = **실서버**다. 키를 불러 `api.order.*`·
   `api.credit_order.*`(kt10000~kt10009)를 부르면 그대로 실주문이 나간다. 라이브러리 쪽 가드
   (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`)는 **MCP 서버 경로에만** 있고 파이썬 직접 호출은 막지 않는다.
+- 미국주식 `api.us.order.*`(ust20000~)·`api.us.currency_exchange.request_exchange`(ust31302 환전 신청)도 실계좌에서 그대로 체결·환전된다.
+  MCP 서버는 미국주식 TR 을 하나도 등록하지 않는다(테스트가 고정). 훅도 이 식별자를 막는다.
 - `api.logout()`/`revoke_token` 은 공유 앱키의 토큰을 폐기해 돌고 있는 데몬을 죽일 수 있다. `examples/*.py` 는 전부
   `is_mock=True` 에 끝에 `api.logout()` 을 부른다 — 실키로 예제를 돌리지 않고, `is_mock` 을 바꿔 돌리지도 않는다.
 - 결정론 장치: `.claude/hooks/live_order_guard.py`(PreToolUse) 가 키를 불러오면서 주문·토큰 폐기를 실행하는 Bash 명령과

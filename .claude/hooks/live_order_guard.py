@@ -6,7 +6,8 @@
 그대로 실주문이 나간다. 라이브러리 가드(`KIWOOM_MCP_ALLOW_LIVE_ORDERS`)는 MCP 경로에만 있다.
 
 막는 것: 코드를 실행하는 Bash 명령 중, 명령 본문이나 명령이 가리키는 .py 파일에
-  (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, /api/dostk/(crd)ordr) 또는
+  (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, /api/dostk/(crd)ordr,
+      미국주식 ust200xx·/api/us/ordr, 환전 신청 request_exchange·ust31302) 또는
       토큰 폐기(logout(, revoke_token, /oauth2/revoke) 가 있고
   (2) 키를 불러오는 흔적(.env·--env-file·KIWOOM_APP_KEY) 이 있는 경우.
 그리고 MCP 실주문 opt-in(KIWOOM_MCP_ALLOW_LIVE_ORDERS=true) 을 켜는 명령.
@@ -25,6 +26,7 @@ import sys
 ORDER = re.compile(
     r"\b(?:(?:gold_spot_|margin_)?(?:buy|sell|modify|cancel)_order)\b"
     r"|\bkt1000[0-9]\b|/api/dostk/(?:crd)?ordr\b"
+    r"|\bust200[0-9]{2}\b|/api/us/ordr\b|\brequest_exchange\b|\bust31302\b"
     r"|\blogout\s*\(|\brevoke_token\b|/oauth2/revoke\b"
 )
 CREDS = re.compile(r"\.env\b|--env-file|KIWOOM_APP_KEY|KIWOOM_APP_SECRET")
