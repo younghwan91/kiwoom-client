@@ -92,12 +92,45 @@ def _http_failure(prefix: str, exc: httpx.HTTPError, base_url: str | None) -> Ki
     return _auth_failure(prefix, detail, return_code, base_url)
 
 
+def _json_object(resp: httpx.Response, prefix: str, base_url: str | None) -> dict[str, Any]:
+    """The JSON object in a successful token-endpoint reply.
+
+    Args:
+        resp: A 2xx response from ``/oauth2/token`` or ``/oauth2/revoke``.
+        prefix: What failed, e.g. ``"토큰 발급 실패"``.
+        base_url: The auth client's base URL, used to name the server.
+
+    Returns:
+        The parsed body.
+
+    Raises:
+        KiwoomAuthError: If the body is not JSON (e.g. an HTML maintenance
+            page) or not a JSON object.
+    """
+    try:
+        data = resp.json()
+    except ValueError as exc:  # json.JSONDecodeError, UnicodeDecodeError
+        raise _auth_failure(
+            prefix, f"JSON 이 아닌 응답입니다 (HTTP {resp.status_code})", None, base_url
+        ) from exc
+    if not isinstance(data, dict):
+        raise _auth_failure(
+            prefix, f"JSON 객체가 아닌 응답입니다 ({type(data).__name__})", None, base_url
+        )
+    return data
+
+
 @runtime_checkable
 class TokenProvider(Protocol):
     """Anything that can hand :class:`BaseClient` a usable access token.
 
     :class:`KiwoomAuth` implements this. Supply your own to share a single
     token across processes (Redis, a file, a sidecar service).
+
+    ``refresh_token`` may also take an optional ``stale`` argument (the token
+    the rejected request sent); :class:`BaseClient` passes it only to
+    providers whose ``refresh_token`` has a parameter named ``stale``, so a
+    provider with the plain no-argument signature keeps working.
     """
 
     def get_valid_token(self) -> str:
@@ -117,7 +150,7 @@ class TokenProvider(Protocol):
 
 @runtime_checkable
 class AsyncTokenProvider(Protocol):
-    """Async counterpart of :class:`TokenProvider`."""
+    """Async counterpart of :class:`TokenProvider` (same optional ``stale``)."""
 
     async def get_valid_token(self) -> str:
         """Return a token that is valid now, issuing one if needed.
@@ -170,25 +203,65 @@ class _TokenCache:
         """
         return _token_file.entry_id(getattr(self, "base_url", ""), getattr(self, "app_key", ""))
 
-    def _load_cached(self) -> bool:
+    def _load_cached(self, rejected: str | None = None) -> bool:
         """Adopt a still-valid token from ``token_cache``; True if one was found.
 
-        Does nothing when there is no cache file or a token is already held. A
-        cached token within ``expiry_margin`` of expiry is not adopted.
+        Callers use it when no usable token is held: none at all, one that is
+        expiring, or one the server just refused. A held token is then
+        replaced by a live cached one — another process using the same file
+        may already have reissued. A cached token within ``expiry_margin`` of
+        expiry, the token already held, and ``rejected`` are not adopted.
+
+        Args:
+            rejected: A token the server just refused; never adopted.
 
         Returns:
             True if a token was loaded into memory, else False.
         """
-        if self.token_cache is None or self._token is not None:
+        if self.token_cache is None:
             return False
         found = _token_file.load(self.token_cache, self._cache_key())
         if found is None:
             return False
-        self._token, self._expires_at = found
-        if self._is_expiring():
-            self._token = self._expires_at = None
+        token, expires_at = found
+        if token in (self._token, rejected) or self._expiring_at(expires_at):
             return False
+        self._token, self._expires_at = token, expires_at
         return True
+
+    def _replaced(self, stale: str) -> bool:
+        """True if ``stale`` has already been replaced by a usable token.
+
+        Used by ``refresh_token(stale)``: the in-memory token counts if it
+        differs from ``stale`` and is not expiring; otherwise a live token in
+        ``token_cache`` other than ``stale`` is adopted (another process
+        reissued).
+
+        Args:
+            stale: The token the rejected request sent.
+
+        Returns:
+            True if :attr:`token` now holds a token other than ``stale``.
+        """
+        if self._token is not None and self._token != stale and not self._is_expiring():
+            return True
+        return self._load_cached(rejected=stale)
+
+    def _discard(self, rejected: str | None) -> None:
+        """Before a forced reissue: forget the in-memory token and its expiry.
+
+        The ``token_cache`` entry is dropped only if it still holds
+        ``rejected``, so a newer token another process wrote is kept.
+
+        Args:
+            rejected: The token being replaced, or None (cache left alone).
+        """
+        self._token = None
+        self._expires_at = None
+        if self.token_cache is not None and rejected is not None:
+            found = _token_file.load(self.token_cache, self._cache_key())
+            if found is not None and found[0] == rejected:
+                _token_file.drop(self.token_cache, self._cache_key())
 
     def __repr__(self) -> str:
         """Base URL, masked app key and secret, token state and expiry.
@@ -278,9 +351,21 @@ class _TokenCache:
         Returns:
             True once ``now >= expires_at - expiry_margin``.
         """
-        if self._expires_at is None:
+        return self._expiring_at(self._expires_at)
+
+    def _expiring_at(self, expires_at: float | None) -> bool:
+        """True if a token expiring at ``expires_at`` is within the margin.
+
+        Args:
+            expires_at: Unix timestamp of expiry, or None (unknown: not
+                expiring).
+
+        Returns:
+            True once ``now >= expires_at - expiry_margin``.
+        """
+        if expires_at is None:
             return False
-        return time.time() >= self._expires_at - self.expiry_margin
+        return time.time() >= expires_at - self.expiry_margin
 
     @staticmethod
     def _parse_expiry(data: dict[str, Any]) -> float | None:
@@ -441,10 +526,10 @@ class KiwoomAuth(_TokenCache):
                 headers=_JSON_HEADERS,
             )
             resp.raise_for_status()
-            data = resp.json()
         except httpx.HTTPError as exc:
             raise _http_failure("토큰 발급 요청 실패", exc, self.base_url) from exc
 
+        data = _json_object(resp, "토큰 발급 실패", self.base_url)
         self._store(data)
         return data
 
@@ -467,10 +552,10 @@ class KiwoomAuth(_TokenCache):
                 headers=_JSON_HEADERS,
             )
             resp.raise_for_status()
-            data = resp.json()
         except httpx.HTTPError as exc:
             raise _http_failure("토큰 폐기 요청 실패", exc, self.base_url) from exc
 
+        data = _json_object(resp, "토큰 폐기 실패", self.base_url)
         self._forget(token)
         return data
 
@@ -498,19 +583,31 @@ class KiwoomAuth(_TokenCache):
             assert self._token is not None  # issue_token raises otherwise
             return self._token
 
-    def refresh_token(self) -> str:
+    def refresh_token(self, stale: str | None = None) -> str:
         """Force a new token even if the cached one still looks valid.
 
-        The old token is also dropped from ``token_cache``. Thread-safe.
+        The old token is also dropped from ``token_cache`` (only if the file
+        still holds it). Thread-safe.
+
+        Args:
+            stale: The token a rejected request sent. If it has already been
+                replaced — by a concurrent caller, or by another process in
+                ``token_cache`` — that newer token is returned and nothing is
+                issued, so N requests rejected together cause one reissue.
+                None (default) always reissues.
 
         Returns:
-            The newly issued access token.
+            The newly issued access token, or the one that already replaced
+            ``stale``.
 
         Raises:
             KiwoomAuthError: If issuance fails.
         """
         with self._lock:
-            self._clear()
+            if stale is not None and self._replaced(stale):
+                assert self._token is not None
+                return self._token
+            self._discard(stale if stale is not None else self._token)
             self.issue_token()
             assert self._token is not None
             return self._token
@@ -590,10 +687,10 @@ class AsyncKiwoomAuth(_TokenCache):
                 headers=_JSON_HEADERS,
             )
             resp.raise_for_status()
-            data = resp.json()
         except httpx.HTTPError as exc:
             raise _http_failure("토큰 발급 요청 실패", exc, self.base_url) from exc
 
+        data = _json_object(resp, "토큰 발급 실패", self.base_url)
         self._store(data)
         return data
 
@@ -616,10 +713,10 @@ class AsyncKiwoomAuth(_TokenCache):
                 headers=_JSON_HEADERS,
             )
             resp.raise_for_status()
-            data = resp.json()
         except httpx.HTTPError as exc:
             raise _http_failure("토큰 폐기 요청 실패", exc, self.base_url) from exc
 
+        data = _json_object(resp, "토큰 폐기 실패", self.base_url)
         self._forget(token)
         return data
 
@@ -647,19 +744,29 @@ class AsyncKiwoomAuth(_TokenCache):
             assert self._token is not None
             return self._token
 
-    async def refresh_token(self) -> str:
+    async def refresh_token(self, stale: str | None = None) -> str:
         """Force a new token even if the cached one still looks valid.
 
-        The old token is also dropped from ``token_cache``.
+        Same as :meth:`KiwoomAuth.refresh_token`; concurrent callers share
+        one reissue through an ``asyncio.Lock``.
+
+        Args:
+            stale: The token a rejected request sent. If it has already been
+                replaced, that newer token is returned and nothing is issued.
+                None (default) always reissues.
 
         Returns:
-            The newly issued access token.
+            The newly issued access token, or the one that already replaced
+            ``stale``.
 
         Raises:
             KiwoomAuthError: If issuance fails.
         """
         async with self._lock:
-            self._clear()
+            if stale is not None and self._replaced(stale):
+                assert self._token is not None
+                return self._token
+            self._discard(stale if stale is not None else self._token)
             await self.issue_token()
             assert self._token is not None
             return self._token
