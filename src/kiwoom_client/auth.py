@@ -6,7 +6,7 @@ import asyncio
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -15,6 +15,9 @@ import httpx
 from kiwoom_client import _token_file
 from kiwoom_client._errors import KiwoomError, error_hint, parse_error_code
 from kiwoom_client._redact import mask_secret, token_state
+
+#: Kiwoom's ``expires_dt`` is Korean wall time.
+_KST = timezone(timedelta(hours=9))
 
 
 class KiwoomAuthError(KiwoomError):
@@ -187,14 +190,16 @@ class _TokenCache:
     def _parse_expiry(data: dict[str, Any]) -> float | None:
         """Turn Kiwoom's expiry field into a unix timestamp.
 
-        Kiwoom returns ``expires_dt`` as local-time ``yyyyMMddHHmmss``; some
+        Kiwoom returns ``expires_dt`` as Korean wall time (KST)
+        ``yyyyMMddHHmmss`` — read as KST whatever the host's time zone; some
         responses carry a plain ``expires_in`` in seconds instead. Anything
         unparseable yields None (expiry unknown).
         """
         expires_dt = data.get("expires_dt")
         if expires_dt:
             try:
-                return datetime.strptime(str(expires_dt), "%Y%m%d%H%M%S").timestamp()
+                stamp = datetime.strptime(str(expires_dt), "%Y%m%d%H%M%S")
+                return stamp.replace(tzinfo=_KST).timestamp()
             except (ValueError, TypeError):
                 pass
 

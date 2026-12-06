@@ -7,6 +7,7 @@ KiwoomAuth 가 만료를 추적하고 BaseClient 가 401 에서 재발급을 트
 from __future__ import annotations
 
 import time
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -19,9 +20,24 @@ TOKEN_URL = f"{BASE}/oauth2/token"
 API_URL = f"{BASE}/api/dostk/stkinfo"
 
 
+KST = timezone(timedelta(hours=9))
+
+
 def _future_dt(seconds: int) -> str:
-    """seconds 초 뒤를 키움 형식(yyyyMMddHHmmss)으로."""
-    return time.strftime("%Y%m%d%H%M%S", time.localtime(time.time() + seconds))
+    """seconds 초 뒤를 키움 형식(yyyyMMddHHmmss, 한국 시각)으로."""
+    return (datetime.now(KST) + timedelta(seconds=seconds)).strftime("%Y%m%d%H%M%S")
+
+
+@pytest.fixture
+def utc_host(monkeypatch):
+    """Run as on a UTC machine (Docker, CI) — the host clock zone must not matter."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset is POSIX only")
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
 
 
 class TestExpiryParsing:
@@ -33,6 +49,13 @@ class TestExpiryParsing:
             auth.issue_token()
             assert auth.expires_at is not None
             assert 3500 < auth.expires_at - time.time() < 3700
+
+    def test_expires_dt_is_korean_time_on_any_host(self, utc_host):
+        """Kiwoom's expires_dt is KST wall time. Read as host-local time, a UTC host
+        kept an expired token for 9 more hours (and the token file cache handed it
+        to every new process)."""
+        expiry = KiwoomAuth._parse_expiry({"expires_dt": "20260101090000"})
+        assert expiry == datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc).timestamp()
 
     def test_expires_in_is_parsed(self, httpx_mock):
         httpx_mock.add_response(
