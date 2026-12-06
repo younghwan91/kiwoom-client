@@ -96,9 +96,6 @@ MODULE_TITLES: dict[str, tuple[str, str]] = {
     "us.currency_exchange": ("미국주식 환전", "US currency exchange"),
 }
 
-_DOC_NAME = re.compile(r"^(?P<ko>.*?)\s*\((?P<en>[^()]*(?:\([^()]*\)[^()]*)*)\)\s*\.?$")
-
-
 @dataclass(frozen=True)
 class Endpoint:
     """REST 엔드포인트 하나 = 모듈 메서드 하나."""
@@ -163,11 +160,7 @@ class _Recorder:
 def split_doc_name(method: Callable[..., Any]) -> tuple[str, str]:
     """docstring 첫 줄 ``"한글명 (English)"`` → ``("한글명", "English")``."""
     first = (inspect.getdoc(method) or "").strip().splitlines()
-    line = first[0].strip() if first else ""
-    m = _DOC_NAME.match(line)
-    if not m:
-        return line, ""
-    return m.group("ko").strip(), m.group("en").strip()
+    return gen_reference.split_doc_line(first[0] if first else "")
 
 
 def _public_methods(obj: object) -> list[tuple[str, Callable[..., Any]]]:
