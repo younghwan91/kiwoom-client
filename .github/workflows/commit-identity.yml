@@ -19,11 +19,19 @@ on:
 permissions:
   contents: read
 
+# PR 은 새 커밋이 오면 앞선 실행을 취소한다(마지막 head 만 보면 된다 — 검사 범위가 base..head 전체다).
+# 푸시는 모든 브랜치·태그에서 돌므로 ref+sha 마다 따로 묶어 끝까지 돌린다 — 같은 커밋이 브랜치·main·태그로
+# 연달아 밀려도 서로 대기열에서 밀어내 "cancelled" 로 남지 않게.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.ref, github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check-identity:
     # 브랜치·태그 삭제 푸시엔 검사할 커밋도, checkout 할 ref 도 없다.
     if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:

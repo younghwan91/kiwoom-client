@@ -82,6 +82,11 @@ packages = ["src/kiwoom_client"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# 오타 난 마커(@pytest.mark.paramtrize 등)가 조용히 무시되지 않고 수집 오류가 되게.
+# 지금 tests/ 가 쓰는 마커는 pytest 내장(parametrize·usefixtures)뿐이라 새로 등록할 것이 없다.
+addopts = ["--strict-markers"]
+# xfail 로 표시한 테스트가 통과하면 실패로 본다 — 고쳐진 버그의 xfail 표시가 남지 않게.
+xfail_strict = true
 
 [tool.coverage.run]
 source = ["kiwoom_client"]
