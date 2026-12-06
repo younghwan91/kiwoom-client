@@ -129,6 +129,7 @@ env = { KIWOOM_APP_KEY = "YOUR_APP_KEY", KIWOOM_APP_SECRET = "YOUR_APP_SECRET", 
 - **자동 페이지네이션과 파싱**: `request_all()`이 연속조회를 끝까지 따라가고, `to_dataframe()`이 문자열 응답을 숫자로 바꿉니다.
 - **실시간 WebSocket**: 체결·호가·잔고 등 19종 구독과 조건검색, PING 응답·재연결·구독 복원을 지원합니다.
 - **MCP 서버 내장**: 15개 모듈의 REST 엔드포인트 전부와 조건검색 4종, 실전 주문 opt-in 가드를 제공합니다.
+- **미국주식 REST 121개**: 키움 공식 명세의 미국주식 TR(`usa*`·`ust*`)을 `api.us.<모듈>` 로 감쌌습니다(계좌·종목정보·시세·차트·주문·순위·업종·투자정보·관심종목·환전). **실서버 미검증**이며 MCP 도구로는 내놓지 않습니다. `api.us.order` 와 환전 신청(`ust31302`)은 실계좌에서 실제로 주문·환전합니다.
 
 ## 설치와 환경 설정
 
@@ -199,6 +200,7 @@ src/kiwoom_client/
 ├── websocket.py     실시간 WebSocket
 ├── parsing.py       to_dataframe · to_ohlcv
 ├── domestic/        REST 모듈 15개 (TR 하나 = 메서드 하나)
+├── overseas/        미국주식 REST 모듈 10개 — api.us.<모듈>
 ├── spec/            TR 요청 · 응답 필드 카탈로그와 검증
 ├── demo/            키 없는 가상 서버 (데모 모드)
 └── mcp/             MCP 서버, 의도 도구, 주문 안전장치
@@ -211,6 +213,7 @@ tests/  examples/  docs/  scripts/  mcpb/
 
 - **기본값은 실전투자 서버입니다**: `KiwoomAPI(...)`의 기본값은 `is_mock=False`입니다. 파이썬 직접 호출에는 주문 가드가 없으므로 테스트 시 `is_mock=True`를 사용하세요.
 - **모의투자는 KRX만 지원합니다**: 실전투자와 모의투자의 앱키·시크릿키는 서로 다르므로 `is_mock`과 맞춰야 합니다.
+- **미국주식(`api.us.*`)은 실서버 미검증입니다**: 메서드와 필드는 키움 공식 명세에서 만들었고 실제 응답으로 확인하지 않았습니다. 미국주식 실시간(`/api/us/websocket`)은 아직 감싸지 않았습니다.
 - **WebSocket REAL 항목 필드명은 미확정입니다**: LOGIN · PING · REG 응답은 실서버에서 확인했으나 `item`/`values` 필드명은 장중 검증이 필요합니다.
 
 ## 주문 안전장치
@@ -232,7 +235,7 @@ tests/  examples/  docs/  scripts/  mcpb/
 | 문서 | 내용 |
 |---|---|
 | [사용 가이드](https://younghwan91.github.io/kiwoom-client/guide/) | 계좌·주문, 호가단위, asyncio, DataFrame, WebSocket, 연속조회, Rate Limit, 아키텍처, FAQ |
-| [엔드포인트 전체 목록](https://younghwan91.github.io/kiwoom-client/endpoints/) | 182개 REST 메서드의 api_id·URL·한글 TR 이름 |
+| [엔드포인트 전체 목록](https://younghwan91.github.io/kiwoom-client/endpoints/) | 국내 182개·미국주식 121개 REST 메서드의 api_id·URL·한글 TR 이름 |
 | [MCP 서버](https://younghwan91.github.io/kiwoom-client/mcp/) | Claude Code · Cursor · Codex 설정, 도구 목록, 실주문 가드 |
 | [편의 기능](https://younghwan91.github.io/kiwoom-client/convenience/) | 종목 검색, 코드값 상수, 조회 CLI, 로깅·타임아웃 |
 | [왜 kiwoom-client 인가](https://younghwan91.github.io/kiwoom-client/why/) | OpenAPI+ · pykiwoom · 다른 REST 래퍼와 비교 |

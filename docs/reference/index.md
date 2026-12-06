@@ -1,6 +1,6 @@
 ---
 seo_title: "키움 REST API 필드 레퍼런스 — TR별 요청·응답 필드"
-description: "키움증권 REST API TR 182개의 요청·응답 필드(필드 ID·한글명·필수·길이)를 모듈별로 모은 레퍼런스. 키움 공식 명세에서 만든 TR 카탈로그 기준입니다."
+description: "키움증권 REST API TR 303개의 요청·응답 필드(필드 ID·한글명·필수·길이)를 모듈별로 모은 레퍼런스. 키움 공식 명세에서 만든 TR 카탈로그 기준입니다."
 ---
 
 <!-- 자동 생성 파일 — 손으로 고치지 마세요. `python scripts/gen_docs.py` 가 TR 카탈로그(kiwoom_client.spec)로 다시 만듭니다. -->
@@ -29,3 +29,13 @@ REST 엔드포인트마다 요청·응답 필드(필드명·한글명·필수·�
 | [`api.theme`](theme.md) | 테마 (Theme) | 2 |
 | [`api.elw`](elw.md) | ELW | 11 |
 | [`api.etf`](etf.md) | ETF | 9 |
+| [`api.us.account`](us_account.md) | 미국주식 계좌 (US Account) | 28 |
+| [`api.us.stock_info`](us_stock_info.md) | 미국주식 종목정보 (US Stock info) | 33 |
+| [`api.us.market`](us_market.md) | 미국주식 시세 (US Market) | 5 |
+| [`api.us.chart`](us_chart.md) | 미국주식 차트 (US Chart) | 7 |
+| [`api.us.order`](us_order.md) | 미국주식 주문 (US Order) | 5 |
+| [`api.us.ranking`](us_ranking.md) | 미국주식 순위정보 (US Ranking) | 35 |
+| [`api.us.sector`](us_sector.md) | 미국주식 업종 (US Sector) | 2 |
+| [`api.us.investment_info`](us_investment_info.md) | 미국주식 투자정보 (US Investment info) | 1 |
+| [`api.us.watchlist`](us_watchlist.md) | 미국주식 관심종목 (US Watchlist) | 2 |
+| [`api.us.currency_exchange`](us_currency_exchange.md) | 미국주식 환전 (US Currency exchange) | 3 |

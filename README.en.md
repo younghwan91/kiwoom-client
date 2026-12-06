@@ -127,6 +127,7 @@ Ask Claude Code "What's Samsung Electronics trading at?" to query live quotes. E
 - **Auto pagination and parsing**: `request_all()` follows `cont-yn`/`next-key` to the end, and `to_dataframe()` turns string responses into numbers.
 - **Real-time WebSocket**: 19 subscription types and condition search, with PING handling, reconnect, and re-subscribe.
 - **MCP server built in**: All 15 REST modules and 4 condition-search calls exposed as tools, with an opt-in live-order guard.
+- **121 US-stock REST endpoints**: Kiwoom's US-stock TRs (`usa*`, `ust*`) as `api.us.<module>` (account, stock info, market, chart, order, ranking, sector, investment info, watchlist, currency exchange). **Not yet verified against the live server**, and not exposed as MCP tools. `api.us.order` and the exchange request (`ust31302`) really place orders and exchange currency on a live account.
 
 ## Installation and prerequisites
 
@@ -197,6 +198,7 @@ src/kiwoom_client/
 ├── websocket.py     real-time WebSocket
 ├── parsing.py       to_dataframe · to_ohlcv
 ├── domestic/        15 REST modules (one method per TR)
+├── overseas/        10 US-stock REST modules — api.us.<module>
 ├── spec/            TR request/response field catalog and validation
 ├── demo/            keyless synthetic server (demo mode)
 └── mcp/             MCP server, intent tools, order safety
@@ -209,6 +211,7 @@ The request path, module dependencies and external interfaces are in [ARCHITECTU
 
 - **Defaults to the live server**: `KiwoomAPI(...)` defaults to `is_mock=False`. Direct Python calls have no order guard, so pass `is_mock=True` while testing.
 - **Mock trading supports KRX only**: Live and mock app keys are separate pairs; match `is_mock` to your key.
+- **US stocks (`api.us.*`) are not yet verified against the live server**: methods and fields come from Kiwoom's official spec and have not been checked against real responses. US real-time (`/api/us/websocket`) is not wrapped yet.
 - **WebSocket REAL item fields are unconfirmed**: LOGIN, PING, and REG are confirmed against the live server, while `item`/`values` field names need market-hours verification.
 
 ## Order safety
@@ -230,7 +233,7 @@ The request path, module dependencies and external interfaces are in [ARCHITECTU
 | Doc | What's inside |
 |---|---|
 | [Usage Guide](https://younghwan91.github.io/kiwoom-client/en/guide/) | Accounts & orders, tick size, asyncio, DataFrame, WebSocket, pagination, rate limits, architecture, FAQ |
-| [Endpoint reference](https://younghwan91.github.io/kiwoom-client/en/endpoints/) | All 182 REST methods with api_id, URL, and Korean TR name |
+| [Endpoint reference](https://younghwan91.github.io/kiwoom-client/en/endpoints/) | All 182 domestic and 121 US-stock REST methods with api_id, URL, and Korean TR name |
 | [MCP server](https://younghwan91.github.io/kiwoom-client/en/mcp/) | Claude Code, Cursor, and Codex setup, tool list, live-order guard |
 | [Conveniences](https://younghwan91.github.io/kiwoom-client/en/convenience/) | Stock search, named codes, read-only CLI, logging & timeouts |
 | [Why kiwoom-client](https://younghwan91.github.io/kiwoom-client/en/why/) | Comparison with OpenAPI+, pykiwoom, and other REST wrappers |

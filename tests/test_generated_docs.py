@@ -40,8 +40,10 @@ def test_generated_file_is_up_to_date(rel):
 
 
 def test_catalog_matches_mcp_discovery():
-    """문서의 엔드포인트 목록 = MCP 서버가 노출하는 REST 도구 목록."""
-    documented = {ep.tool for ep in gen_docs.rest_endpoints()}
+    """문서의 국내 엔드포인트 목록 = MCP 서버가 노출하는 REST 도구 목록.
+
+    미국주식(``api.us.*``)은 MCP 도구가 아니다."""
+    documented = {ep.tool for ep in gen_docs.rest_endpoints() if not ep.is_us}
     exposed = {spec.tool_name for spec in discover_rest_tools()}
     assert documented == exposed
 
@@ -49,7 +51,17 @@ def test_catalog_matches_mcp_discovery():
 def test_api_ids_are_unique_and_well_formed():
     ids = [ep.api_id for ep in gen_docs.rest_endpoints()]
     assert len(ids) == len(set(ids))
-    assert all(len(i) == 7 and i[:2] in {"ka", "kt"} and i[2:].isdigit() for i in ids)
+    domestic = [i for i in ids if not i.startswith("us")]
+    us = [i for i in ids if i.startswith("us")]
+    assert all(len(i) == 7 and i[:2] in {"ka", "kt"} and i[2:].isdigit() for i in domestic)
+    assert all(len(i) == 8 and i[:3] in {"usa", "ust"} and i[3:].isdigit() for i in us)
+    assert len(domestic) == 182 and len(us) == 121
+
+
+def test_us_live_actions_are_marked():
+    """미국주식 주문·환전 신청은 표에 ⚠️ 가 붙는다."""
+    marked = {ep.api_id for ep in gen_docs.rest_endpoints() if ep.is_us and ep.is_order}
+    assert marked == {"ust20000", "ust20001", "ust20002", "ust20003", "ust31302"}
 
 
 def test_every_endpoint_has_korean_and_english_name():

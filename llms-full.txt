@@ -1,6 +1,6 @@
 # kiwoom-client
 
-> Python client for the Kiwoom Securities (키움증권) REST API and real-time WebSocket: 182 REST endpoints, 4 condition-search calls and 19 real-time types, sync (`KiwoomAPI`) and asyncio (`AsyncKiwoomAPI`) facades, automatic token refresh, per-TR rate limiting, response parsing to numbers/DataFrames, KRX tick sizes, and a built-in MCP server. REST, not OCX/COM — runs on Windows, macOS and Linux.
+> Python client for the Kiwoom Securities (키움증권) REST API and real-time WebSocket: 182 domestic REST endpoints plus 121 US-stock (미국주식) REST endpoints under `api.us` (not yet verified against the live server), 4 condition-search calls and 19 real-time types, sync (`KiwoomAPI`) and asyncio (`AsyncKiwoomAPI`) facades, automatic token refresh, per-TR rate limiting, response parsing to numbers/DataFrames, KRX tick sizes, and a built-in MCP server. REST, not OCX/COM — runs on Windows, macOS and Linux.
 
 Install `pip install kiwoom-client` (extras `[pandas]`, `[mcp]`), Python 3.10+, import name `kiwoom_client`. Keys come from the Kiwoom REST API portal (https://openapi.kiwoom.com).
 
@@ -8,7 +8,7 @@ Rules for writing code against this library:
 
 - `KiwoomAPI(app_key, app_secret, is_mock=False)` — **`is_mock` defaults to `False`, the live server.** Pass `is_mock=True` for paper trading (모의투자, mockapi.kiwoom.com). Live and paper keys are different; a key used against the wrong server is rejected (Kiwoom error 8030/8031, raised as `KiwoomServerMismatchError`).
 - `KiwoomAPI.from_env(is_mock=True)` reads `KIWOOM_APP_KEY` / `KIWOOM_APP_SECRET` / `KIWOOM_IS_MOCK` (the same variables as the MCP server). Never hard-code or print keys.
-- `api.order.*` and `api.credit_order.*` place **real, irreversible orders** when `is_mock=False`. Nothing in the Python API blocks them; only the MCP server has an opt-in guard (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`). Do not run order code against a live account unless the user explicitly asks.
+- `api.order.*`, `api.credit_order.*` and `api.us.order.*` (US stocks) place **real, irreversible orders** when `is_mock=False`, and `api.us.currency_exchange.request_exchange` (ust31302) really exchanges currency. Nothing in the Python API blocks them; only the MCP server has an opt-in guard (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`). Do not run order code against a live account unless the user explicitly asks.
 - `api.logout()` revokes the access token. Other processes sharing the same app key may lose their session — do not call it casually.
 - Every REST method has the same signature `(cont_yn="N", next_key="", **fields)`. Pass Kiwoom's own request field names as keyword arguments with **string** values (`stk_cd="005930"`, `ord_qty="10"`). Find the method for an api_id (`ka10081`) or a Korean TR name in the endpoint reference; look fields up with `kiwoom_client.spec.get("ka10081").required_fields` or Kiwoom's guide. Do not invent method names.
 - Coded fields have named constants in `kiwoom_client.codes` (`OrderType.LIMIT`, `Exchange.KRX`, …).
@@ -999,8 +999,9 @@ TR 하나의 사람이 읽을 도움말 — 호출 예, 요청 필드(필수 표
 def endpoint_index() -> Mapping[tuple[str, str], str]
 ```
 
-``(모듈 이름, 메서드 이름) → api_id`` — REST 모듈 메서드 전부.
+``(모듈 경로, 메서드 이름) → api_id`` — REST 모듈 메서드 전부.
 
+모듈 경로는 국내면 ``"chart"``, 미국주식이면 ``"us.chart"`` (``api.us.chart``) 다.
 소스를 파싱하지 않고 각 메서드를 기록용 가짜 클라이언트로 한 번씩 불러 얻는다
 (네트워크 없음). 조건검색(WebSocket)은 api_id 가 아니라 trnm 이라 뺀다.
 
@@ -1021,7 +1022,7 @@ DataFrame 열 이름을 바꿀 때 ``df.rename(columns=spec.field_names("ka10081
 def for_method(module_name: str, method_name: str) -> TRSpec
 ```
 
-``api.<module_name>.<method_name>`` 이 부르는 TR 의 명세.
+``api.<module_name>.<method_name>`` 이 부르는 TR 의 명세 (미국주식은 ``"us.chart"`` 처럼).
 
 ### `spec.get`
 
@@ -1060,8 +1061,9 @@ api_id 를 부르는 ``(모듈 이름, 메서드 이름)`` — 감싼 메서드�
 def resolve(target: Any) -> TRSpec
 ```
 
-api_id(``"ka10001"``), ``"stock_info.basic_stock_info"``, 또는 바운드 메서드
-(``api.stock_info.basic_stock_info``) → TR 명세.
+api_id(``"ka10001"``), ``"stock_info.basic_stock_info"``(미국주식은
+``"us.chart.daily_chart"``), 또는 바운드 메서드 (``api.stock_info.basic_stock_info``)
+→ TR 명세.
 
 ### `spec.search`
 
@@ -1071,9 +1073,9 @@ def search(query: str) -> list[TRSpec]
 
 api_id·TR 이름·메뉴에 ``query`` 가 들어간 TR (대소문자 무시).
 
-## REST endpoints (182)
+## REST endpoints (303)
 
-Format: `api_id` `api.<module>.<method>()` — 한글 TR 이름 (English) [POST url]. ⚠️ = places a real order when `is_mock=False`.
+Format: `api_id` `api.<module>.<method>()` — 한글 TR 이름 (English) [POST url]. ⚠️ = places a real order (or a real currency exchange) when `is_mock=False`. `api.us.*` (US stocks, 미국주식) is not yet verified against the live server and is not exposed as MCP tools.
 
 ### api.account — 계좌 (Account)
 
@@ -1298,6 +1300,157 @@ Format: `api_id` `api.<module>.<method>()` — 한글 TR 이름 (English) [POST 
 - `ka40008` `api.etf.daily_execution()` — ETF일자별체결요청 (ETF Daily Execution) [POST /api/dostk/etf]
 - `ka40009` `api.etf.time_nav()` — ETF시간대별NAV요청 (ETF Time NAV) [POST /api/dostk/etf]
 - `ka40010` `api.etf.time_trend()` — ETF시간대별추이요청 (ETF Time Trend) [POST /api/dostk/etf]
+
+### api.us.account — 미국주식 계좌 (US account)
+
+- `usa21670` `api.us.account.daily_account_return()` — 미국주식 일별계좌수익률현황 (US Daily Account Return) [POST /api/us/acnt]
+- `usa21680` `api.us.account.monthly_account_return()` — 미국주식 월별계좌수익률현황 (US Monthly Account Return) [POST /api/us/acnt]
+- `usa21690` `api.us.account.yearly_account_return()` — 미국주식 연도별계좌수익률현황 (US Yearly Account Return) [POST /api/us/acnt]
+- `usa21730` `api.us.account.daily_stock_return()` — 미국주식 일별종목수익률현황 (US Daily Return by Stock) [POST /api/us/acnt]
+- `usa21731` `api.us.account.monthly_stock_return()` — 미국주식 월별종목수익률현황 (US Monthly Return by Stock) [POST /api/us/acnt]
+- `usa21732` `api.us.account.yearly_stock_return()` — 미국주식 연도별종목수익률현황 (US Yearly Return by Stock) [POST /api/us/acnt]
+- `ust21050` `api.us.account.unfilled_orders()` — 미국주식 원장 미체결 (US Ledger Unfilled Orders) [POST /api/us/acnt]
+- `ust21070` `api.us.account.ledger_balance()` — 미국주식 원장잔고확인 (US Ledger Balance) [POST /api/us/acnt]
+- `ust21100` `api.us.account.transaction_history()` — 미국주식 거래내역 (US Transaction History) [POST /api/us/acnt]
+- `ust21110` `api.us.account.overseas_deposit()` — 해외주식 예수금 (Overseas Stock Deposit) [POST /api/us/acnt]
+- `ust21111` `api.us.account.krw_withdrawable_amount()` — 원화출금가능 금액 조회(원화대용 포함) (KRW Withdrawable Amount (incl. KRW Collateral)) [POST /api/us/acnt]
+- `ust21120` `api.us.account.deposit_valuation_by_currency()` — 통화별 예수금 및 증권 평가금현황 (Deposit and Securities Valuation by Currency) [POST /api/us/acnt]
+- `ust21121` `api.us.account.ledger_valuation()` — 해외증권 원장 평가금액현황 (Overseas Securities Ledger Valuation) [POST /api/us/acnt]
+- `ust21131` `api.us.account.valuation_on_date()` — 해외증권 특정일 평가금액 (Overseas Securities Valuation on a Date) [POST /api/us/acnt]
+- `ust21132` `api.us.account.deposit_valuation_by_currency_on_date()` — 특정일 통화별 예수금 및 증권 평가금 (Deposit and Valuation by Currency on a Date) [POST /api/us/acnt]
+- `ust21150` `api.us.account.daily_order_executions()` — 미국주식 일별 주문체결내역 (US Daily Order Executions) [POST /api/us/acnt]
+- `ust21160` `api.us.account.deposit_detail()` — 미국주식 예수금 상세 (US Deposit Detail) [POST /api/us/acnt]
+- `ust21170` `api.us.account.today_realized_pnl_by_stock()` — 미국주식 당일 종목별 실현손익 (US Today Realized P&L by Stock) [POST /api/us/acnt]
+- `ust21180` `api.us.account.orders_by_period()` — 미국주식 기간별 주문내역 (US Orders by Period) [POST /api/us/acnt]
+- `ust21510` `api.us.account.today_order_executions()` — 미국주식 당일 주문체결 확인 (US Today Order Executions) [POST /api/us/acnt]
+- `ust21530` `api.us.account.realized_pnl()` — 미국주식 실현손익 (US Realized P&L) [POST /api/us/acnt]
+- `ust21610` `api.us.account.today_trades()` — 미국주식 당일매매 (US Today Trades) [POST /api/us/acnt]
+- `ust21620` `api.us.account.today_trades_summary()` — 미국주식 당일매매정리 (US Today Trades Summary) [POST /api/us/acnt]
+- `ust21630` `api.us.account.today_realized_pnl()` — 미국주식 당일 실현손익 (US Today Realized P&L) [POST /api/us/acnt]
+- `ust21640` `api.us.account.daily_realized_pnl_by_stock()` — 미국주식 일별 종목별 실현손익 (US Daily Realized P&L by Stock) [POST /api/us/acnt]
+- `ust21650` `api.us.account.period_return()` — 미국주식 기간별 수익률 현황 (US Return by Period) [POST /api/us/acnt]
+- `ust21660` `api.us.account.daily_realized_pnl()` — 미국주식 일별 실현손익 (US Daily Realized P&L) [POST /api/us/acnt]
+- `ust21661` `api.us.account.monthly_realized_pnl()` — 미국주식 월별 실현손익 (US Monthly Realized P&L) [POST /api/us/acnt]
+
+### api.us.stock_info — 미국주식 종목정보 (US stock info)
+
+- `usa10098` `api.us.stock_info.exchange_list()` — 미국주식 거래소구분 조회 (US Exchange Codes) [POST /api/us/stkinfo]
+- `usa10099` `api.us.stock_info.stock_list()` — 미국주식 종목리스트 (US Stock List) [POST /api/us/stkinfo]
+- `usa10100` `api.us.stock_info.stock_lookup()` — 미국주식 종목 조회 (US Stock Lookup) [POST /api/us/stkinfo]
+- `usa10101` `api.us.stock_info.sector_list()` — 미국주식 업종리스트 (US Sector List) [POST /api/us/stkinfo]
+- `usa10102` `api.us.stock_info.index_list()` — 미국지수 리스트 (US Index List) [POST /api/us/stkinfo]
+- `usa10104` `api.us.stock_info.etf_etn_list()` — 미국 ETF,ETN 리스트 (US ETF/ETN List) [POST /api/us/stkinfo]
+- `usa10105` `api.us.stock_info.etf_category_list()` — 미국 ETF 카테고리 리스트 (US ETF Category List) [POST /api/us/stkinfo]
+- `usa20520` `api.us.stock_info.volume_surge()` — 미국주식 거래량급등락(주식/업종) (US Volume Surge/Drop (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa20521` `api.us.stock_info.volume_surge_etf()` — 미국주식 거래량급등락(ETF) (US Volume Surge/Drop (ETF)) [POST /api/us/stkinfo]
+- `usa20570` `api.us.stock_info.price_band_stocks()` — 미국주식 가격대별주가(주식/업종) (US Stocks by Price Band (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa20571` `api.us.stock_info.price_band_stocks_etf()` — 미국주식 가격대별주가(ETF) (US Stocks by Price Band (ETF)) [POST /api/us/stkinfo]
+- `usa20930` `api.us.stock_info.price_surge()` — 미국주식 가격급등락(주식/업종) (US Price Surge/Plunge (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa20931` `api.us.stock_info.price_surge_etf()` — 미국주식 가격급등락(ETF) (US Price Surge/Plunge (ETF)) [POST /api/us/stkinfo]
+- `usa20932` `api.us.stock_info.price_surge_watchlist()` — 미국주식 가격급등락(관심종목) (US Price Surge/Plunge (Watchlist)) [POST /api/us/stkinfo]
+- `usa20970` `api.us.stock_info.near_high_low()` — 미국주식 고가/저가 접근(주식/업종) (US Near High/Low (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa20971` `api.us.stock_info.near_high_low_etf()` — 미국주식 고가/저가 접근(ETF) (US Near High/Low (ETF)) [POST /api/us/stkinfo]
+- `usa20972` `api.us.stock_info.near_high_low_watchlist()` — 미국주식 고가/저가 접근(관심종목) (US Near High/Low (Watchlist)) [POST /api/us/stkinfo]
+- `usa23400` `api.us.stock_info.volume_renewal()` — 미국주식 거래량갱신(주식/업종) (US Volume Renewal (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa23401` `api.us.stock_info.volume_renewal_etf()` — 미국주식 거래량갱신(ETF) (US Volume Renewal (ETF)) [POST /api/us/stkinfo]
+- `usa23402` `api.us.stock_info.volume_renewal_watchlist()` — 미국주식 거래량갱신(관심종목) (US Volume Renewal (Watchlist)) [POST /api/us/stkinfo]
+- `usa24100` `api.us.stock_info.new_high_low()` — 미국주식 신고가/신저가(주식/업종) (US New High/Low (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa24101` `api.us.stock_info.new_high_low_etf()` — 미국주식 신고가/신저가(ETF) (US New High/Low (ETF)) [POST /api/us/stkinfo]
+- `usa24140` `api.us.stock_info.gap_up_down()` — 미국주식 갭상승/갭하락(주식/업종) (US Gap Up/Down (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa24141` `api.us.stock_info.gap_up_down_etf()` — 미국주식 갭상승/갭하락(ETF) (US Gap Up/Down (ETF)) [POST /api/us/stkinfo]
+- `usa24210` `api.us.stock_info.remaining_ratio_surge()` — 미국주식 잔량률급증(주식/업종) (US Order Book Remaining Ratio Surge (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa24211` `api.us.stock_info.remaining_ratio_surge_etf()` — 미국주식 잔량률급증(ETF) (US Order Book Remaining Ratio Surge (ETF)) [POST /api/us/stkinfo]
+- `usa24220` `api.us.stock_info.volume_profile_concentration()` — 미국주식 매물대집중(주식/업종) (US Volume Profile Concentration (Stock/Sector)) [POST /api/us/stkinfo]
+- `usa24221` `api.us.stock_info.volume_profile_concentration_etf()` — 미국주식 매물대집중(ETF) (US Volume Profile Concentration (ETF)) [POST /api/us/stkinfo]
+- `usa26410` `api.us.stock_info.yearly_change_by_stock()` — 미국주식 연도별 등락률(종목) (US Yearly Change Rate (Stock)) [POST /api/us/stkinfo]
+- `usa26411` `api.us.stock_info.yearly_stock_change_by_sector()` — 미국주식 연도별 업종별 종목등락률 (US Yearly Stock Change by Sector) [POST /api/us/stkinfo]
+- `usa26412` `api.us.stock_info.yearly_stock_change_by_etf_category()` — 미국주식 연도별 ETF 카테고리별 종목등락률 (US Yearly Stock Change by ETF Category) [POST /api/us/stkinfo]
+- `usa26413` `api.us.stock_info.yearly_change_by_sector()` — 미국주식 연도별 등락률(업종) (US Yearly Change Rate (Sector)) [POST /api/us/stkinfo]
+- `usa26414` `api.us.stock_info.yearly_change_by_etf()` — 미국주식 연도별 등락률(ETF) (US Yearly Change Rate (ETF)) [POST /api/us/stkinfo]
+
+### api.us.market — 미국주식 시세 (US market)
+
+- `usa20100` `api.us.market.current_price()` — 미국주식 현재가 종목정보 (US Current Price and Stock Info) [POST /api/us/mrkcond]
+- `usa20101` `api.us.market.order_book()` — 미국주식 현재가 10호가 (US 10-Level Order Book) [POST /api/us/mrkcond]
+- `usa20150` `api.us.market.trade_details()` — 미국주식 상세 체결내역 (US Detailed Trades) [POST /api/us/mrkcond]
+- `usa20151` `api.us.market.daily_trades()` — 미국주식 일별 체결내역 (US Daily Trades) [POST /api/us/mrkcond]
+- `usa20590` `api.us.market.daily_prices()` — 미국주식 일별주가 (US Daily Prices) [POST /api/us/mrkcond]
+
+### api.us.chart — 미국주식 차트 (US chart)
+
+- `usa06010` `api.us.chart.tick_chart()` — 미국주식 틱 차트 (US Tick Chart) [POST /api/us/chart]
+- `usa06011` `api.us.chart.minute_chart()` — 미국주식 분 차트 (US Minute Chart) [POST /api/us/chart]
+- `usa06012` `api.us.chart.daily_chart()` — 미국주식 일 차트 (US Daily Chart) [POST /api/us/chart]
+- `usa06013` `api.us.chart.weekly_chart()` — 미국주식 주 차트 (US Weekly Chart) [POST /api/us/chart]
+- `usa06014` `api.us.chart.monthly_chart()` — 미국주식 월 차트 (US Monthly Chart) [POST /api/us/chart]
+- `usa06015` `api.us.chart.yearly_chart()` — 미국주식 년 차트 (US Yearly Chart) [POST /api/us/chart]
+- `usa06016` `api.us.chart.quarterly_chart()` — 미국주식 분기 차트 (US Quarterly Chart) [POST /api/us/chart]
+
+### api.us.order — 미국주식 주문 (US order)
+
+- ⚠️ `ust20000` `api.us.order.buy_order()` — 미국주식 매수 주문 (US Stock Buy Order) [POST /api/us/ordr]
+- ⚠️ `ust20001` `api.us.order.sell_order()` — 미국주식 매도 주문 (US Stock Sell Order) [POST /api/us/ordr]
+- ⚠️ `ust20002` `api.us.order.modify_order()` — 미국주식 정정 주문 (US Stock Modify Order) [POST /api/us/ordr]
+- ⚠️ `ust20003` `api.us.order.cancel_order()` — 미국주식 취소 주문 (US Stock Cancel Order) [POST /api/us/ordr]
+- `ust31490` `api.us.order.orderable_quantity()` — 미국주식 주문가능수량(종목/증거금률별) (US Orderable Quantity (by Stock/Margin Rate)) [POST /api/us/ordr]
+
+### api.us.ranking — 미국주식 순위정보 (US ranking)
+
+- `usa01980` `api.us.ranking.realtime_lookup_rank()` — 미국주식 실시간 종목 조회 순위 (US Real-time Most Viewed Stocks) [POST /api/us/rkinfo]
+- `usa01990` `api.us.ranking.top_watchlist_registrations()` — 미국주식 관심종목 등록 상위 (US Top Watchlist Registrations) [POST /api/us/rkinfo]
+- `usa20510` `api.us.ranking.top_period_change()` — 미국주식 기간별 등락률상위(주식/업종) (US Top Change Rate by Period (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20511` `api.us.ranking.top_period_change_etf()` — 미국주식 기간별 등락률상위(ETF) (US Top Change Rate by Period (ETF)) [POST /api/us/rkinfo]
+- `usa20512` `api.us.ranking.top_period_change_watchlist()` — 미국주식 기간별 등락률상위(관심종목) (US Top Change Rate by Period (Watchlist)) [POST /api/us/rkinfo]
+- `usa20530` `api.us.ranking.top_volume_today()` — 미국주식 당일 거래량 상위(주식/업종) (US Top Volume Today (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20531` `api.us.ranking.top_volume_today_etf()` — 미국주식 당일 거래량 상위(ETF) (US Top Volume Today (ETF)) [POST /api/us/rkinfo]
+- `usa20540` `api.us.ranking.top_trade_value_today()` — 미국주식 당일 거래대금 상위(주식/업종) (US Top Trading Value Today (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20541` `api.us.ranking.top_trade_value_today_etf()` — 미국주식 당일 거래대금 상위(ETF) (US Top Trading Value Today (ETF)) [POST /api/us/rkinfo]
+- `usa20550` `api.us.ranking.top_market_cap()` — 미국주식 시가총액상위(주식/업종) (US Top Market Cap (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20551` `api.us.ranking.top_market_cap_etf()` — 미국주식 시가총액상위(ETF) (US Top Market Cap (ETF)) [POST /api/us/rkinfo]
+- `usa20880` `api.us.ranking.kiwoom_top_traded()` — 키움 거래 상위 종목(미국주식) (Kiwoom Top Traded (US Stocks)) [POST /api/us/rkinfo]
+- `usa20881` `api.us.ranking.kiwoom_top_traded_etf()` — 키움 거래 상위 종목(미국 ETF) (Kiwoom Top Traded (US ETF)) [POST /api/us/rkinfo]
+- `usa20910` `api.us.ranking.top_change_vs_prev_close()` — 미국주식 전일대비 등락률상위(주식/업종) (US Top Change vs Prev Close (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20911` `api.us.ranking.top_change_vs_prev_close_etf()` — 미국주식 전일대비 등락률상위(ETF) (US Top Change vs Prev Close (ETF)) [POST /api/us/rkinfo]
+- `usa20920` `api.us.ranking.top_change_vs_open()` — 미국주식 시가대비 등락률상위(주식/업종) (US Top Change vs Open (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20921` `api.us.ranking.top_change_vs_open_etf()` — 미국주식 시가대비 등락률상위(ETF) (US Top Change vs Open (ETF)) [POST /api/us/rkinfo]
+- `usa20922` `api.us.ranking.top_change_vs_open_watchlist()` — 미국주식 시가대비 등락률상위(관심종목) (US Top Change vs Open (Watchlist)) [POST /api/us/rkinfo]
+- `usa20940` `api.us.ranking.top_cumulative_change()` — 미국주식 누적 등락률 상위(주식/업종) (US Top Cumulative Change (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20941` `api.us.ranking.top_cumulative_change_etf()` — 미국주식 누적 등락률 상위(ETF) (US Top Cumulative Change (ETF)) [POST /api/us/rkinfo]
+- `usa20960` `api.us.ranking.top_prev_day_trading()` — 미국주식 전일 거래상위(주식/업종) (US Top Previous-Day Trading (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa20961` `api.us.ranking.top_prev_day_trading_etf()` — 미국주식 전일 거래상위(ETF) (US Top Previous-Day Trading (ETF)) [POST /api/us/rkinfo]
+- `usa24110` `api.us.ranking.change_vs_high_low()` — 미국주식 최고최저가대비 상승하락(주식/업종) (US Rise/Fall vs High/Low (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa24111` `api.us.ranking.change_vs_high_low_etf()` — 미국주식 최고최저가대비 상승하락(ETF) (US Rise/Fall vs High/Low (ETF)) [POST /api/us/rkinfo]
+- `usa24120` `api.us.ranking.rise_fall_on_date()` — 미국주식 특정일자 상승/하락 (주식/업종) (US Rise/Fall on a Date (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa24121` `api.us.ranking.rise_fall_on_date_etf()` — 미국주식 특정일자 상승/하락(ETF) (US Rise/Fall on a Date (ETF)) [POST /api/us/rkinfo]
+- `usa24150` `api.us.ranking.top_turnover()` — 미국주식 회전율 상위(주식/업종) (US Top Turnover (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa24151` `api.us.ranking.top_turnover_etf()` — 미국주식 회전율 상위(ETF) (US Top Turnover (ETF)) [POST /api/us/rkinfo]
+- `usa24160` `api.us.ranking.consecutive_rise_fall()` — 미국주식 연속상승/하락 순위(주식/업종) (US Consecutive Rise/Fall (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa24161` `api.us.ranking.consecutive_rise_fall_etf()` — 미국주식 연속상승/하락 순위(ETF) (US Consecutive Rise/Fall (ETF)) [POST /api/us/rkinfo]
+- `usa24162` `api.us.ranking.consecutive_rise_fall_watchlist()` — 미국주식 연속상승/하락 순위(관심종목) (US Consecutive Rise/Fall (Watchlist)) [POST /api/us/rkinfo]
+- `usa24200` `api.us.ranking.top_order_book_remaining()` — 미국주식 호가잔량상위(주식/업종) (US Top Order Book Remaining (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa24201` `api.us.ranking.top_order_book_remaining_etf()` — 미국주식 호가잔량상위(ETF) (US Top Order Book Remaining (ETF)) [POST /api/us/rkinfo]
+- `usa24290` `api.us.ranking.top_day_session_disparity()` — 미국주식 주간거래 괴리율 상위(주식/업종) (US Top Day-Session Disparity (Stock/Sector)) [POST /api/us/rkinfo]
+- `usa24291` `api.us.ranking.top_day_session_disparity_etf()` — 미국주식 주간거래 괴리율 상위(ETF) (US Top Day-Session Disparity (ETF)) [POST /api/us/rkinfo]
+
+### api.us.sector — 미국주식 업종 (US sector)
+
+- `usa23000` `api.us.sector.sector_period_return()` — 미국주식 업종별 기간별 수익률 조회 (US Sector Return by Period) [POST /api/us/sect]
+- `usa23100` `api.us.sector.sector_top_bottom_change()` — 미국주식 업종별 등락률 상위/하위 조회 (US Sector Top/Bottom Change Rate) [POST /api/us/sect]
+
+### api.us.investment_info — 미국주식 투자정보 (US investment info)
+
+- `usa24300` `api.us.investment_info.research()` — 미국주식 리서치(미국주식/ETF) (US Stock/ETF Research) [POST /api/us/invtinfo]
+
+### api.us.watchlist — 미국주식 관심종목 (US watchlist)
+
+- `usa20200` `api.us.watchlist.group_list()` — 미국주식 관심종목 그룹 리스트 조회 (US Watchlist Group List) [POST /api/us/watchlist]
+- `usa20201` `api.us.watchlist.group_detail()` — 미국주식 관심종목 그룹 상세 조회 (US Watchlist Group Detail) [POST /api/us/watchlist]
+
+### api.us.currency_exchange — 미국주식 환전 (US currency exchange)
+
+- `ust31300` `api.us.currency_exchange.estimated_exchange_amount()` — 환전 예상 금액 조회 (Estimated Exchange Amount) [POST /api/us/exchange]
+- `ust31301` `api.us.currency_exchange.exchange_rate()` — 환율 조회 (Exchange Rate) [POST /api/us/exchange]
+- ⚠️ `ust31302` `api.us.currency_exchange.request_exchange()` — 환전 신청 (Currency Exchange Request) [POST /api/us/exchange]
 
 ## Condition search (WebSocket payload builders)
 

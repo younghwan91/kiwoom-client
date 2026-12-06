@@ -6,7 +6,8 @@ description: Write, run and debug Python code that uses kiwoom-client, the clien
 # kiwoom-client
 
 `kiwoom-client` (`pip install kiwoom-client`, import `kiwoom_client`) wraps the Kiwoom Securities REST API:
-$n_rest REST endpoints as methods on `api.<module>`, $n_cs condition-search calls and $n_rt real-time types over
+$n_rest domestic REST endpoints as methods on `api.<module>`, $n_us US-stock (미국주식) REST endpoints on
+`api.us.<module>` (not yet verified against the live server), $n_cs condition-search calls and $n_rt real-time types over
 one WebSocket, with automatic token refresh, per-TR rate limiting and string-to-number parsing.
 
 **It can place real orders on a real brokerage account.** Read the rules before writing any call.

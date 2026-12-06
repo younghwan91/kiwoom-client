@@ -7,6 +7,9 @@
 
 ### Added
 
+- 미국주식 REST 엔드포인트 121개 — `api.us.<모듈>`(`kiwoom_client.overseas`)로 계좌(28)·종목정보(33)·시세(5)·차트(7)·주문(5)·순위정보(35)·업종(2)·투자정보(1)·관심종목(2)·환전(3)을 sync·async 둘 다 부릅니다. 시그니처·전송·토큰·연속조회·호출 제한은 국내와 같고, `.pyi` 스텁·필드 레퍼런스(`docs/reference/us_*.md`)·`spec.for_method("us.chart", "daily_chart")` 를 갖습니다. **실서버 미검증**입니다(not yet verified against the live server). `api.us.order`(ust20000~ust20003)와 `api.us.currency_exchange.request_exchange`(ust31302 환전 신청)는 실계좌에서 실제로 주문·환전합니다. MCP 서버는 미국주식을 도구로 내놓지 않고, 데모 백엔드는 미국주식 주문·환전 신청을 거부합니다. 미국주식 실시간(`/api/us/websocket`)은 아직 감싸지 않았습니다
+- TR 카탈로그에 키움 공식 명세의 `미국주식` 메뉴 129개(REST 121·WebSocket 8)를 더했습니다. 같은 고정 커밋에서 사실 정보만 옮기며, 국내 TR 항목은 그대로입니다
+
 - 문서: `ROADMAP.md` — 정적 감사에서 남은 Medium·Low 항목과 구조 개선 방향을 우선순위별로 정리하고 GitHub 이슈(#172–#181)와 연결했습니다
 - 문서: `ARCHITECTURE.md`(데이터 흐름·모듈 의존 관계·외부 API·파일·환경변수 표)와 `AUDIT_MASTER.md`(정적 감사 결과와 패치 로드맵)를 더했고, README(한·영)에 설치 → 키 준비 → 실행 순서, 주요 설정 값, 프로젝트 구조를 넣었습니다
 - 문서: 쿡북 [외국인·기관 일자별 순매수](docs/cookbook/investor-flow.md)(·영문) — `ka10059` 를 DataFrame 으로 만들고 연속 순매수 일수·최근 5일 합계를 구하는 예제. 금액(백만원)·수량(천주·단주) 단위를 밝힙니다
