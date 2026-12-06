@@ -17,6 +17,7 @@ export KIWOOM_APP_KEY=...  KIWOOM_APP_SECRET=...   # 모의투자용 키
 |---|---|
 | [일봉을 받아 DataFrame 으로](daily-chart.md) | `ka10081`, `to_dataframe()` |
 | [분봉을 받아 5분봉으로 묶기](minute-chart.md) | `ka10080`, `to_ohlcv()`, `resample()` |
+| [외국인·기관 일자별 순매수](investor-flow.md) | `ka10059`, `to_dataframe()` |
 | [연속조회를 끝까지](pagination.md) | `cont_yn`·`next_key`, `request_all()` |
 | [잔고·평가 요약](account-summary.md) | `kt00018`, `kt00001` |
 | [asyncio 로 동시에 조회하기](async-concurrency.md) | `AsyncKiwoomAPI`, `asyncio.gather` |
