@@ -463,7 +463,9 @@ def client_and_order_settings(
         policy = OrderPolicy.from_env(is_mock=is_mock, env=env)
         api = AsyncKiwoomAPI(app_key, app_secret, is_mock=is_mock)
         return api, order_tools_allowed(is_mock=is_mock, env=env), policy
-    demo_env = {AUDIT_LOG_ENV: "off", **(os.environ if env is None else env)}
+    demo_env = dict(os.environ if env is None else env)
+    if not demo_env.get(AUDIT_LOG_ENV, "").strip():
+        demo_env[AUDIT_LOG_ENV] = "off"  # empty means "default" = the real log file
     api = AsyncKiwoomAPI.demo()
     if not api.is_demo:  # never registers order tools on a client that could reach Kiwoom
         raise RuntimeError("demo mode needs a demo client")

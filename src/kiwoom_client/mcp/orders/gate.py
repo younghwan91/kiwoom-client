@@ -302,6 +302,15 @@ class OrderGate:
             self.audit.record(event, via=via or call.tool, tool=call.tool,
                               params=dict(call.params), **fields)  # fmt: skip
 
+    def audit_refused(
+        self, via: str, arguments: Mapping[str, Any], reasons: list[str], *, token_given: bool
+    ) -> None:
+        """Log a refusal that came before any TR call could be built (bad or
+        unknown tool arguments). ``arguments`` must already be without the token."""
+        if self.audit is not None:
+            self.audit.record("rejected", via=via, arguments=dict(arguments),
+                              reasons=reasons, token_given=token_given)  # fmt: skip
+
     def audit_preview(self, preview: Mapping[str, Any]) -> None:
         """Log one ``order_preview`` result (never its token)."""
         if self.audit is None:

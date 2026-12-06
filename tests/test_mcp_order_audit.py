@@ -110,6 +110,28 @@ class TestEvents:
         assert event == {**event, "event": "rejected", "via": "place_order",
                          "tool": "order_buy_order", "token_given": False}  # fmt: skip
 
+    @pytest.mark.parametrize(
+        ("extra", "word"),
+        [
+            ({"trde_tp": "3"}, "trde_tp"),  # an argument outside the tool's schema
+            ({"qty": -1}, "qty"),  # arguments that can't make an order at all
+        ],
+    )
+    async def test_high_level_refusals_before_the_checks_are_logged(
+        self, httpx_mock, api, tmp_path, extra, word
+    ):
+        log = tmp_path / "a.jsonl"
+        app = _app(api, log)
+        args = {"stock": "005930", "side": "buy", "qty": 10, "price": 70000,
+                "confirm_token": "1.2.3", **extra}  # fmt: skip
+        await refused(app, "place_order", args)
+        (event,) = _lines(log)
+        assert event["event"] == "rejected" and event["via"] == "place_order"
+        assert any(word in reason for reason in event["reasons"])
+        assert event["token_given"] is True
+        assert "1.2.3" not in log.read_text(encoding="utf-8")
+        assert order_requests(httpx_mock) == []
+
     async def test_failed_send_is_logged(self, httpx_mock, api, tmp_path):
         httpx_mock.add_response(url=ORDR, json={"return_code": 20, "return_msg": "주문 실패"})
         log = tmp_path / "a.jsonl"

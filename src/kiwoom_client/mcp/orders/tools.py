@@ -135,12 +135,16 @@ def order_tools(gate: OrderGate) -> list[LocalTool]:
             # The preview logic also reads TR field names (trde_tp, ord_uv ...);
             # here only the schema's own arguments may shape the order.
             unknown = sorted(set(arguments) - allowed)
-            if unknown:
-                raise OrderRejected(
-                    f"주문 거부(전송 안 함): {tool} 가 받지 않는 인자입니다: {', '.join(unknown)}"
-                )
             clean, token = pop_token(arguments)
-            call = await build_call(api, tool, clean)
+            if unknown:
+                reason = f"{tool} 가 받지 않는 인자입니다: {', '.join(unknown)}"
+                gate.audit_refused(tool, clean, [reason], token_given=token is not None)
+                raise OrderRejected(f"주문 거부(전송 안 함): {reason}")
+            try:
+                call = await build_call(api, tool, clean)
+            except Exception as exc:  # no order could be built: refused before the checks
+                gate.audit_refused(tool, clean, [str(exc)], token_given=token is not None)
+                raise
             module, method = _TR_METHODS[call.tool]
 
             async def sender() -> Any:

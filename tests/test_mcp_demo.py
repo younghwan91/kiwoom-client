@@ -46,6 +46,17 @@ async def test_settings_are_paper_orders_without_the_real_audit_log(demo_app):
     assert api.is_demo and allow_orders and policy.audit_log is None
 
 
+@pytest.mark.parametrize("value", ["", "  "])
+async def test_an_empty_audit_log_setting_keeps_demo_orders_out_of_the_real_log(value):
+    """An empty KIWOOM_MCP_AUDIT_LOG means "default", which outside demo mode is the
+    real log file — in demo mode it must stay off like an unset one."""
+    api, _, policy = mcp_server.client_and_order_settings(
+        app_key="", app_secret="", is_mock=False, demo=True, env={"KIWOOM_MCP_AUDIT_LOG": value}
+    )
+    await api.close()
+    assert policy.audit_log is None
+
+
 async def test_instructions_tell_the_agent_it_is_a_demo(demo_app):
     app = demo_app[0]
     assert "데모 모드" in app.instructions and "가상 데이터" in app.instructions
