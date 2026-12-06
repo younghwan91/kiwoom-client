@@ -6,7 +6,10 @@ arrives as ``"+70000"``, a change rate as ``"-1.23"``, a volume as
 
 Two things must survive parsing untouched: identifiers whose leading zero
 carries meaning (``"005930"``) and date-like fields that only look numeric
-(``"20260815"``). The first is caught by value shape, the second by field name.
+(``"20260815"``). :func:`to_number` alone sees only the value, so it keeps
+any zero-padded string. :func:`normalize` also knows the field name: it keeps
+identifiers, dates and code fields as strings and reads zero-padded amounts
+(``"000000070000"``) as numbers.
 """
 
 from __future__ import annotations
@@ -45,6 +48,46 @@ _TEXTUAL_NAMES = frozenset(
     {"dt", "date", "ymd", "cd", "code", "no", "id", "nm", "name", "tm", "time"}
 )
 
+# Fields the suffixes above miss that still carry codes, serial numbers or
+# clock times, not quantities. An unpadded value under them is converted as
+# before ("1" -> 1); a zero-padded one ("00", "0012345", "090102") stays a
+# string. tests/test_parsing.py checks this against the TR catalog.
+# - type/class codes: trde_tp="00", WebSocket type="00", stk_cls, elwrght_type,
+#   profa_100tp
+# - numbered codes: stk_cd_1, buy_trde_ori_cd_1
+_CODE_PATTERN = re.compile(r"(?:^|_)\d*(?:tp|type|cls)$|_(?:cd|code|no)_?\d+$")
+_CODE_NAMES = frozenset(
+    {
+        # REST and WebSocket fields named 코드·번호·구분·분류·일자 (catalog),
+        # lower-cased
+        "item",  # WebSocket REAL: the stock code the frame is about
+        "acctno",
+        "acnt_print",
+        "auditinfo",
+        "bgb",
+        "cod2",
+        "companyclassname",
+        "dt_n",
+        "gb",
+        "gcod",
+        "group",
+        "jmcode",
+        "mang_empno",
+        "marketcode",
+        "regday",
+        "seq",
+        "upsizename",
+        # Real-time FIDs: 거래원코드, 구분, 주문·체결·계좌·화면·터미널 번호, 종목코드
+        "146", "147", "148", "149", "150", "156", "157", "158", "159", "160",
+        "215", "290", "337", "841", "843", "904", "905", "906", "907", "909",
+        "912", "917", "920", "921", "922", "946", "1225", "2134", "9001", "9008",
+        "9068", "9069", "9075", "9081", "9201", "9203",
+        # Real-time FIDs: 시간·시각·대출일·만기일 ("090102")
+        "20", "21", "214", "567", "568", "908", "916", "918", "923", "1223",
+        "1224", "1890", "1891", "1892",
+    }
+)
+
 
 def is_textual_key(key: str) -> bool:
     """True if a field name marks its value as an identifier or date.
@@ -65,15 +108,39 @@ def is_textual_key(key: str) -> bool:
     return lowered in _TEXTUAL_NAMES or lowered.endswith(_TEXTUAL_SUFFIXES)
 
 
-def to_number(value: Any) -> Any:
+def _is_code_key(key: str) -> bool:
+    """True if a field name the textual suffixes miss still holds a code or time.
+
+    Only the zero-padding decision uses this: :func:`normalize` keeps a padded
+    value under such a key as a string, and converts an unpadded one.
+
+    Args:
+        key: A response field name, matched case-insensitively.
+
+    Returns:
+        True for type/class codes (``*_tp``, ``type``, ``*_cls``), numbered
+        codes (``stk_cd_1``) and the names in ``_CODE_NAMES`` (WebSocket
+        ``item``, real-time FIDs such as ``9203`` 주문번호 or ``908``
+        주문/체결시간).
+    """
+    lowered = key.lower()
+    return lowered in _CODE_NAMES or _CODE_PATTERN.search(lowered) is not None
+
+
+def to_number(value: Any, *, padded: bool = False) -> Any:
     """Convert a Kiwoom numeric string to int/float, leaving anything else.
 
     Handles a leading ``+``/``-``, comma grouping and surrounding whitespace.
     Blank strings become None. Strings with a meaningful leading zero
-    (``"005930"``) and any non-numeric text are returned unchanged.
+    (``"005930"``) and any non-numeric text are returned unchanged, unless
+    ``padded`` is set.
 
     Args:
         value: A raw field value of any type.
+        padded: Also read zero-padded digits as a number
+            (``"000000070000"`` -> 70000, ``"-00000001200"`` -> -1200). Off by
+            default: from the value alone a padded string may be a code.
+            :func:`normalize` turns it on for fields that are not codes.
 
     Returns:
         int, float, None for blanks, or the original value untouched.
@@ -93,7 +160,7 @@ def to_number(value: Any) -> Any:
     # "005930" is a code, not five thousand nine hundred thirty. "0" and
     # "0.5" are genuine numbers, so only a zero followed by another digit
     # marks a padded identifier.
-    if len(digits) > 1 and digits[0] == "0" and digits[1] != ".":
+    if not padded and len(digits) > 1 and digits[0] == "0" and digits[1] != ".":
         return value
 
     if "." in candidate:
@@ -106,6 +173,14 @@ def normalize(
     exclude: Iterable[str] | None = None,
 ) -> Any:
     """Recursively convert numeric strings in an API response.
+
+    The field name decides how a value is read. Identifier and date fields
+    (``stk_cd``, ``ord_no``, ``base_dt`` ...) stay strings. Code and time
+    fields the name suffixes miss (``trde_tp``, WebSocket ``type``/``item``,
+    real-time FIDs such as ``9203`` or ``908``) keep a zero-padded value as a
+    string. Any other field is a quantity, so a zero-padded amount becomes a
+    number (``"000000070000"`` -> 70000). A value with no field name (a bare
+    string or list) is read like :func:`to_number` with its defaults.
 
     Args:
         data: A response dict, a list of records, or a single value.
@@ -123,9 +198,11 @@ def normalize(
             return {k: _walk(v, k) for k, v in node.items()}
         if isinstance(node, (list, tuple)):
             return [_walk(item, key) for item in node]
-        if key is not None and (key in skip or is_textual_key(key)):
+        if key is None:
+            return to_number(node)
+        if key in skip or is_textual_key(key):
             return node
-        return to_number(node)
+        return to_number(node, padded=not _is_code_key(key))
 
     return _walk(data)
 
@@ -163,7 +240,10 @@ def extract_records(
                 f"응답에 '{key}' 키가 없습니다. 사용 가능한 키: {sorted(response)}"
             )
         value = response[key]
-        return key, list(value) if isinstance(value, Sequence) else []
+        # str and bytes are Sequences too; their characters are not records.
+        if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
+            return key, []
+        return key, list(value)
 
     best_key: str | None = None
     best: list[dict[str, Any]] = []
@@ -188,7 +268,8 @@ def to_dataframe(
     Args:
         response: A response dict, or the list returned by ``request_all()``.
         key: Payload key to use. Auto-detected when omitted.
-        numeric: Convert numeric strings to int/float. Identifier and date
+        numeric: Convert numeric strings to int/float, zero-padded amounts
+            included, as :func:`normalize` does. Identifier, date and code
             fields stay strings regardless.
 
     Returns:

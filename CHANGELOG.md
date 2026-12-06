@@ -35,9 +35,11 @@
 - 내부 정리(동작 변화 없음): 서버 URL·타임아웃·레이트리밋·재시도·토큰 만료 여유·WebSocket 재접속 간격·MCP 주문 안전 기본값과 `KIWOOM_*` 환경변수 이름을 새 모듈 `kiwoom_client.config`(frozen dataclass + 환경변수 레지스트리)에 모았습니다. 기존 이름(`BaseClient.DEFAULT_TIMEOUT`, `KiwoomWebSocket.PROD_WS_URL`, `mcp.guard.ENV_VAR` 등)은 같은 값의 별칭으로 남고, 기본값·환경변수 해석·에러 메시지는 그대로입니다
 - 내부: `src/kiwoom_client` 의 비공개·내부 함수와 클래스에 Google 형식 docstring(Args·Returns·Raises)을 채우고 `__init__` 몇 곳에 `-> None` 을 붙였습니다. 공개 API 의 docstring·시그니처와 동작은 그대로입니다
 - README 데모 GIF(`scripts/demo_mock_session.py`)가 자체 가짜 서버 대신 `kiwoom-client-mcp --demo` 와 같은 데모 백엔드로 돌아가도록 바꾸고 GIF 를 다시 만들었습니다. 화면에 `[DEMO]` 배너와 `_demo` 표시가 보입니다
+- **동작 변화** `normalize()`·`to_dataframe()`: 0 으로 채운 금액·수량(`"000000070000"`, `"-00000001200"`)을 이제 숫자로 바꿉니다(#178). 전에는 문자열로 남아 `tot_evlt_amt` 같은 열이 `object` 가 되고 `sum()` 이 문자열을 이어 붙였습니다. 필드 이름으로 가리므로 코드·날짜·식별자(`stk_cd`·`ord_no`·`acnt_no`·`*_dt` 등)는 전처럼 문자열이고, 접미사로 못 잡는 코드·시각 필드(`*_tp`·`type`·`*_cls`, WebSocket `item`, 실시간 FID `9203` 주문번호·`908` 체결시간 등)도 0 으로 채운 값은 문자열로 남깁니다. 같은 필드에서 0 채움이 없는 값은 전처럼 숫자로 바꿉니다. 이름 없는 값(`normalize("007")`)과 `to_number()` 단독 호출은 그대로이고, 0 채움 금액을 숫자로 읽으려면 새 키워드 인자 `to_number(v, padded=True)` 를 씁니다. 0 채움 값을 문자열로 기대하던 코드는 `to_dataframe(..., numeric=False)` 나 `normalize(..., exclude=[...])` 로 예전 값을 받을 수 있습니다
 
 ### Fixed
 
+- `extract_records(resp, key=...)`·`to_dataframe(resp, key=...)`: 지정한 키의 값이 문자열(또는 bytes)이면 글자 하나하나를 레코드로 돌려주던 것 — 이제 레코드가 없는 것으로 봅니다(#179)
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다

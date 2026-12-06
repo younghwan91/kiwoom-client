@@ -606,6 +606,14 @@ def normalize(data: Any, exclude: Iterable[str] | None = None) -> Any
 
 Recursively convert numeric strings in an API response.
 
+The field name decides how a value is read. Identifier and date fields
+(``stk_cd``, ``ord_no``, ``base_dt`` ...) stay strings. Code and time
+fields the name suffixes miss (``trde_tp``, WebSocket ``type``/``item``,
+real-time FIDs such as ``9203`` or ``908``) keep a zero-padded value as a
+string. Any other field is a quantity, so a zero-padded amount becomes a
+number (``"000000070000"`` -> 70000). A value with no field name (a bare
+string or list) is read like :func:`to_number` with its defaults.
+
 Args:
     data: A response dict, a list of records, or a single value.
     exclude: Field names to leave untouched, on top of the built-in
@@ -650,7 +658,8 @@ Turn a Kiwoom response into a pandas DataFrame.
 Args:
     response: A response dict, or the list returned by ``request_all()``.
     key: Payload key to use. Auto-detected when omitted.
-    numeric: Convert numeric strings to int/float. Identifier and date
+    numeric: Convert numeric strings to int/float, zero-padded amounts
+        included, as :func:`normalize` does. Identifier, date and code
         fields stay strings regardless.
 
 Returns:
@@ -663,17 +672,22 @@ Raises:
 ### `to_number`
 
 ```
-def to_number(value: Any) -> Any
+def to_number(value: Any, *, padded: bool = False) -> Any
 ```
 
 Convert a Kiwoom numeric string to int/float, leaving anything else.
 
 Handles a leading ``+``/``-``, comma grouping and surrounding whitespace.
 Blank strings become None. Strings with a meaningful leading zero
-(``"005930"``) and any non-numeric text are returned unchanged.
+(``"005930"``) and any non-numeric text are returned unchanged, unless
+``padded`` is set.
 
 Args:
     value: A raw field value of any type.
+    padded: Also read zero-padded digits as a number
+        (``"000000070000"`` -> 70000, ``"-00000001200"`` -> -1200). Off by
+        default: from the value alone a padded string may be a code.
+        :func:`normalize` turns it on for fields that are not codes.
 
 Returns:
     int, float, None for blanks, or the original value untouched.

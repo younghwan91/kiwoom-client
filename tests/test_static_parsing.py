@@ -157,13 +157,12 @@ class TestExtractRecordsEdges:
         records.append({"a": 2})
         assert len(resp["rows"]) == 1
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="explicit key whose value is a str: str is a Sequence, so list('abc') "
-        "returns characters as 'records' (parsing.py:157)",
-    )
     def test_explicit_key_with_string_value_has_no_records(self):
         assert extract_records({"k": "abc"}, key="k") == ("k", [])
+
+    @pytest.mark.parametrize("value", [b"abc", bytearray(b"abc"), ""])
+    def test_explicit_key_with_bytes_or_empty_string_has_no_records(self, value):
+        assert extract_records({"k": value}, key="k") == ("k", [])
 
 
 class TestToDataFrameEdges:
@@ -181,10 +180,12 @@ class TestToDataFrameEdges:
         assert list(df.columns) == ["a", "b"]
         assert pd.isna(df.loc[0, "b"]) and pd.isna(df.loc[1, "a"])
 
-    def test_padded_value_in_numeric_column_stays_string(self):
+    def test_padded_value_in_numeric_column_becomes_number(self):
+        # Before #178 this stayed "007": to_dataframe now reads padded values
+        # under quantity field names as numbers (codes are protected by name).
         pytest.importorskip("pandas")
         df = to_dataframe({"rows": [{"qty": "007"}]})
-        assert df["qty"].tolist() == ["007"]
+        assert df["qty"].tolist() == [7]
 
     @pytest.mark.parametrize("response", [None, [], {"rows": []}])
     def test_empty_inputs(self, response):

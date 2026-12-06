@@ -118,8 +118,10 @@ api.chart.stock_daily_chart(stk_cd="005930", base_date="20260326")  # warns: bas
 ## Responses
 
 - **`to_dataframe()` raises ImportError**: install pandas — `pip install 'kiwoom-client[pandas]'`.
-- **Numbers stay strings**: `to_number()` / `normalize()` deliberately keep zero-padded values (`"005930"`) and fields ending
-  in `_cd`, `_dt`, `_no`, `_nm` as strings. If an amount arrives zero-padded, convert it with `int()` yourself.
+- **Numbers stay strings**: fields ending in `_cd`, `_dt`, `_no`, `_nm` are codes or dates and deliberately stay strings.
+  `to_number()` on a single value does not know the field name, so it also keeps zero-padded values (`"005930"`);
+  convert a zero-padded amount (`"000000070000"`) with `to_number(v, padded=True)`. `normalize()` / `to_dataframe()`
+  read zero-padded amounts as numbers in every field that is not a code (up to 0.5.0 they stayed strings).
 - **Prices are negative**: the sign on Kiwoom quotes is the direction versus the previous close. Use `abs()` for a price.
 - **Continuation stops after page one**: a bug before 0.4.0 (Kiwoom sends the continuation flags as response headers).
   Upgrade.

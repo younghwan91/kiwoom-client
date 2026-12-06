@@ -98,7 +98,9 @@ data = normalize(result)      # dict 그대로 쓰고 싶다면
 price = to_number("+70000")   # 70000
 ```
 
-종목코드(`"005930"`)처럼 앞자리 0 이 의미를 갖는 값과 `base_dt` 같은 날짜·식별자 필드는 문자열로 남깁니다.
+`stk_cd`·`ord_no`·`base_dt` 같은 코드·날짜·식별자 필드는 문자열로 남깁니다. `to_dataframe()`·`normalize()` 는
+필드 이름을 보므로 금액이 `"000000070000"` 처럼 0 으로 채워져 와도 숫자로 바꿉니다. 값 하나만 받는 `to_number()` 는
+앞자리 0 을 코드로 보고 남기므로, 0 으로 채운 금액에는 `to_number(v, padded=True)` 를 씁니다.
 `to_dataframe()` 에는 pandas 가 필요합니다(`pip install 'kiwoom-client[pandas]'`).
 차트 응답은 `to_ohlcv(resp)` 가 `open/high/low/close/volume` + 날짜 인덱스 DataFrame 으로 바꿉니다.
 
