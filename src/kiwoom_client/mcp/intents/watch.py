@@ -36,6 +36,12 @@ class TickStats:
     """Running summary of one stock's trades."""
 
     def __init__(self, code: str, name: str | None) -> None:
+        """Start an empty summary.
+
+        Args:
+            code: Stock code.
+            name: Stock name, or ``None`` when the argument was a code.
+        """
         self.code = code
         self.name = name
         self.ticks = 0
@@ -51,6 +57,15 @@ class TickStats:
         self.last_time: str | None = None
 
     def add(self, values: dict[str, Any]) -> float | None:
+        """Fold one 0B trade into the summary.
+
+        Args:
+            values: The REAL item's ``values`` (0B field id -> value).
+
+        Returns:
+            The trade price, or ``None`` when the item has none (then it is
+            ignored).
+        """
         trade_price = price(values.get("10"))
         if trade_price is None:
             return None
@@ -75,6 +90,13 @@ class TickStats:
         return trade_price
 
     def as_dict(self) -> dict[str, Any]:
+        """The summary as a response dict.
+
+        Returns:
+            ``code``, ``name``, ``ticks`` and, with no ticks, a ``note``;
+            otherwise prices, ``move_pct``, volumes, ``change_pct`` and
+            ``last_time``.
+        """
         out: dict[str, Any] = {"code": self.code, "name": self.name, "ticks": self.ticks}
         if not self.ticks:
             out["note"] = NO_TICKS
@@ -100,6 +122,17 @@ class TickStats:
 
 
 def _seconds(value: Any) -> float:
+    """The watch window in seconds.
+
+    Args:
+        value: The ``seconds`` argument; ``None`` or ``""`` means the default.
+
+    Returns:
+        :data:`DEFAULT_SECONDS`, or the value clamped to ``[1, MAX_SECONDS]``.
+
+    Raises:
+        ValueError: if ``value`` is not a number.
+    """
     if value in (None, ""):
         return float(DEFAULT_SECONDS)
     try:
@@ -110,7 +143,22 @@ def _seconds(value: Any) -> float:
 
 
 async def _condition(api: Any, until: Any, codes: list[str]) -> tuple[str, str, float] | None:
-    """``until`` → ``(code, "above"|"below", price)``; ``None`` when unset."""
+    """``until`` → ``(code, "above"|"below", price)``; ``None`` when unset.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI`` (to resolve ``until.stock``).
+        until: ``{"stock": ..., "above": ...}`` or ``{..., "below": ...}``;
+            ``stock`` may be left out when one stock is watched.
+        codes: Codes being watched.
+
+    Returns:
+        The condition, or ``None`` when ``until`` is unset.
+
+    Raises:
+        ValueError: if ``until`` is not an object, has neither or both of
+            ``above``/``below``, has a non-positive price, leaves the stock
+            ambiguous, or names a stock not being watched.
+    """
     if until in (None, "", {}):
         return None
     if not isinstance(until, dict):
@@ -136,6 +184,28 @@ async def _condition(api: Any, until: Any, codes: list[str]) -> tuple[str, str, 
 async def watch(
     api: Any, session: Any, stocks: Any, *, seconds: Any = None, until: Any = None
 ) -> dict[str, Any]:
+    """Serve ``watch``: collect live trades, then summarise per stock.
+
+    Registers 0B for the stocks on the shared session, gathers trades until
+    the window ends or the ``until`` condition is hit, then unregisters.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        session: The server's :class:`ConditionSearchSession`, or ``None``.
+        stocks: Stock names or codes (at most :data:`MAX_STOCKS`).
+        seconds: Window length (default :data:`DEFAULT_SECONDS`, max
+            :data:`MAX_SECONDS`).
+        until: Optional price condition (see :func:`_condition`).
+
+    Returns:
+        ``{"source", "seconds_requested", "elapsed_seconds", "until",
+        "triggered", "stocks"}``; ``triggered`` is ``None`` unless the
+        condition was hit.
+
+    Raises:
+        ValueError: no session, no or too many stocks, a stock that can't be
+            resolved, or a bad ``seconds``/``until``.
+    """
     if session is None:
         raise ValueError("이 서버에는 WebSocket 세션이 없어 실시간 감시를 할 수 없습니다")
     queries = parse_stock_list(stocks)
@@ -191,7 +261,17 @@ async def watch(
 
 @register
 def watch_tools(context: IntentContext) -> list[LocalTool]:
+    """Build the ``watch`` intent tool.
+
+    Args:
+        context: Supplies the WebSocket session the handler uses.
+
+    Returns:
+        A one-item list with the ``watch`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`watch` on the context's session."""
         return await watch(
             api,
             context.session,

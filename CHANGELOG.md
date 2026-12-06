@@ -33,6 +33,7 @@
 ### Changed
 
 - 내부 정리(동작 변화 없음): 서버 URL·타임아웃·레이트리밋·재시도·토큰 만료 여유·WebSocket 재접속 간격·MCP 주문 안전 기본값과 `KIWOOM_*` 환경변수 이름을 새 모듈 `kiwoom_client.config`(frozen dataclass + 환경변수 레지스트리)에 모았습니다. 기존 이름(`BaseClient.DEFAULT_TIMEOUT`, `KiwoomWebSocket.PROD_WS_URL`, `mcp.guard.ENV_VAR` 등)은 같은 값의 별칭으로 남고, 기본값·환경변수 해석·에러 메시지는 그대로입니다
+- 내부: `src/kiwoom_client` 의 비공개·내부 함수와 클래스에 Google 형식 docstring(Args·Returns·Raises)을 채우고 `__init__` 몇 곳에 `-> None` 을 붙였습니다. 공개 API 의 docstring·시그니처와 동작은 그대로입니다
 - README 데모 GIF(`scripts/demo_mock_session.py`)가 자체 가짜 서버 대신 `kiwoom-client-mcp --demo` 와 같은 데모 백엔드로 돌아가도록 바꾸고 GIF 를 다시 만들었습니다. 화면에 `[DEMO]` 배너와 `_demo` 표시가 보입니다
 
 ### Fixed

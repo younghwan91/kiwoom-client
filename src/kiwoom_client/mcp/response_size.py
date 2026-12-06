@@ -40,6 +40,12 @@ ARGUMENT_SCHEMA: dict[str, Any] = {
 def parse_max_rows(value: Any) -> int | None:
     """``None``/``""`` → ``None``; otherwise a positive int.
 
+    Args:
+        value: The raw ``max_rows`` value (int, numeric string, blank or ``None``).
+
+    Returns:
+        The row limit, or ``None`` for no limit.
+
     Raises:
         ValueError: for zero, negatives or non-integers.
     """
@@ -57,6 +63,17 @@ def parse_max_rows(value: Any) -> int | None:
 
 
 def max_rows_from_env(env: Mapping[str, str] | None = None) -> int | None:
+    """Read the server-wide ``max_rows`` default from :data:`ENV_VAR`.
+
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        The row limit, or ``None`` when unset or blank.
+
+    Raises:
+        ValueError: if the variable is set to anything but a positive integer.
+    """
     source = os.environ if env is None else env
     return parse_max_rows(source.get(ENV_VAR))
 
@@ -66,6 +83,15 @@ def limit_rows(result: Any, max_rows: int | None) -> Any:
 
     Non-dict results and ``max_rows=None`` pass through untouched. The input
     is not modified; a shallow copy is returned when anything is cut.
+
+    Args:
+        result: The tool response.
+        max_rows: Most items to keep per top-level list, or ``None``.
+
+    Returns:
+        ``result`` itself when nothing is cut; otherwise a shallow copy with
+        the long lists cut and :data:`MARKER` mapping each cut key to its
+        ``total`` and ``returned`` counts.
     """
     if max_rows is None or not isinstance(result, dict):
         return result
@@ -84,7 +110,15 @@ def limit_rows(result: Any, max_rows: int | None) -> Any:
 
 
 def with_max_rows_argument(schema: dict[str, Any]) -> dict[str, Any]:
-    """Copy of an object input schema with the ``max_rows`` property added."""
+    """Copy of an object input schema with the ``max_rows`` property added.
+
+    Args:
+        schema: An object JSON schema; not modified.
+
+    Returns:
+        A new schema whose ``properties`` include :data:`ARGUMENT_SCHEMA`
+        under ``max_rows``, unless the schema already defines that property.
+    """
     properties = dict(schema.get("properties", {}))
     properties.setdefault(ARGUMENT, ARGUMENT_SCHEMA)
     return {**schema, "properties": properties}

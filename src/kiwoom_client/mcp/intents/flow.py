@@ -49,7 +49,16 @@ MAX_DAYS = 250
 
 
 def summarize_flow(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Per investor group: total net buying and the number of net-buying days. Pure."""
+    """Per investor group: total net buying and the number of net-buying days. Pure.
+
+    Args:
+        rows: Normalised daily rows in date order.
+
+    Returns:
+        ``days``, ``from``/``to`` (when there are rows), and for each investor
+        group with numeric values its ``net_total``, ``buy_days`` and
+        ``sell_days``.
+    """
     summary: dict[str, Any] = {"days": len(rows)}
     if rows:
         summary["from"] = rows[0].get("date")
@@ -68,6 +77,24 @@ def summarize_flow(rows: list[dict[str, Any]]) -> dict[str, Any]:
 async def investor_flow(
     api: Any, stock: Any, *, days: Any = None, unit: str = "amount", end_date: Any = None
 ) -> dict[str, Any]:
+    """Serve ``investor_flow``: daily net buying per investor group for one stock.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        stock: A stock name or code.
+        days: Trading days wanted (default :data:`DEFAULT_DAYS`, max
+            :data:`MAX_DAYS`).
+        unit: ``amount`` (백만원) or ``quantity`` (shares).
+        end_date: Last date (``YYYY-MM-DD`` or ``YYYYMMDD``); ``None`` is today (KST).
+
+    Returns:
+        ``{"stock", "unit", "source", "summary", "rows"}`` with the latest
+        ``days`` rows in ascending date order.
+
+    Raises:
+        ValueError: for an unknown ``unit``, a bad ``days`` or ``end_date``, or a
+            stock that can't be resolved.
+    """
     unit = str(unit or "amount").strip().lower()
     if unit not in UNITS:
         raise ValueError(f"unit 은 {', '.join(UNITS)} 중 하나여야 합니다: {unit!r}")
@@ -97,7 +124,17 @@ async def investor_flow(
 
 @register
 def flow_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the ``investor_flow`` intent tool.
+
+    Args:
+        _context: Unused; this tool needs no WebSocket session.
+
+    Returns:
+        A one-item list with the ``investor_flow`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`investor_flow` with the tool arguments."""
         return await investor_flow(
             api,
             arguments.get("stock"),

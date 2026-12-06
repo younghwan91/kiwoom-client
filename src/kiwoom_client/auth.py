@@ -32,6 +32,14 @@ class KiwoomAuthError(KiwoomError):
     """
 
     def __init__(self, *args: object, hint: str | None = None) -> None:
+        """Record the error code and hint, and append the hint to the message.
+
+        Args:
+            *args: Exception arguments; ``args[0]`` is the message, parsed for
+                ``error_code``.
+            hint: Optional next step, added as a ``"힌트:"`` line after the
+                message.
+        """
         self.error_code: int | None = parse_error_code(args[0]) if args else None
         self.hint = hint
         if hint and args:
@@ -42,7 +50,17 @@ class KiwoomAuthError(KiwoomError):
 def _auth_failure(
     prefix: str, detail: str, return_code: object, base_url: str | None
 ) -> KiwoomAuthError:
-    """Build a KiwoomAuthError with a hint derived from Kiwoom's error code."""
+    """Build a KiwoomAuthError with a hint derived from Kiwoom's error code.
+
+    Args:
+        prefix: What failed, e.g. ``"토큰 발급 실패"``.
+        detail: Kiwoom's message (``return_msg``) or other detail.
+        return_code: The response's ``return_code``, if any.
+        base_url: The auth client's base URL, used to name the server.
+
+    Returns:
+        An error whose message is ``"<prefix>: <detail>"`` (not raised here).
+    """
     hint = error_hint(parse_error_code(detail), return_code, base_url)
     return KiwoomAuthError(f"{prefix}: {detail}", hint=hint)
 
@@ -52,6 +70,14 @@ def _http_failure(prefix: str, exc: httpx.HTTPError, base_url: str | None) -> Ki
 
     For an HTTP error status the body's ``return_msg`` (if any) is added to the
     message, since httpx's own text doesn't include it.
+
+    Args:
+        prefix: What failed, e.g. ``"토큰 발급 요청 실패"``.
+        exc: The httpx error raised by the request.
+        base_url: The auth client's base URL, used to name the server.
+
+    Returns:
+        An error ready to raise ``from exc``.
     """
     detail = str(exc)
     return_code: object = None
@@ -75,10 +101,18 @@ class TokenProvider(Protocol):
     """
 
     def get_valid_token(self) -> str:
-        """Return a token that is valid now, issuing one if needed."""
+        """Return a token that is valid now, issuing one if needed.
+
+        Returns:
+            The access token to send as ``Bearer``.
+        """
 
     def refresh_token(self) -> str:
-        """Discard the cached token and issue a fresh one."""
+        """Discard the cached token and issue a fresh one.
+
+        Returns:
+            The newly issued access token.
+        """
 
 
 @runtime_checkable
@@ -86,10 +120,18 @@ class AsyncTokenProvider(Protocol):
     """Async counterpart of :class:`TokenProvider`."""
 
     async def get_valid_token(self) -> str:
-        """Return a token that is valid now, issuing one if needed."""
+        """Return a token that is valid now, issuing one if needed.
+
+        Returns:
+            The access token to send as ``Bearer``.
+        """
 
     async def refresh_token(self) -> str:
-        """Discard the cached token and issue a fresh one."""
+        """Discard the cached token and issue a fresh one.
+
+        Returns:
+            The newly issued access token.
+        """
 
 
 class _TokenCache:
@@ -105,6 +147,13 @@ class _TokenCache:
         expiry_margin: float = DEFAULT_EXPIRY_MARGIN,
         token_cache: str | os.PathLike[str] | None = None,
     ) -> None:
+        """Start with no token.
+
+        Args:
+            expiry_margin: Seconds before expiry at which a token counts as
+                expiring.
+            token_cache: Optional on-disk cache path (``~`` is expanded).
+        """
         self.expiry_margin = expiry_margin
         self._token: str | None = None
         self._expires_at: float | None = None
@@ -113,10 +162,23 @@ class _TokenCache:
         )
 
     def _cache_key(self) -> str:
+        """This client's entry id in ``token_cache`` (server URL + app key).
+
+        Returns:
+            The id from :func:`kiwoom_client._token_file.entry_id`; ``base_url``
+            and ``app_key`` are set by the subclasses.
+        """
         return _token_file.entry_id(getattr(self, "base_url", ""), getattr(self, "app_key", ""))
 
     def _load_cached(self) -> bool:
-        """Adopt a still-valid token from ``token_cache``; True if one was found."""
+        """Adopt a still-valid token from ``token_cache``; True if one was found.
+
+        Does nothing when there is no cache file or a token is already held. A
+        cached token within ``expiry_margin`` of expiry is not adopted.
+
+        Returns:
+            True if a token was loaded into memory, else False.
+        """
         if self.token_cache is None or self._token is not None:
             return False
         found = _token_file.load(self.token_cache, self._cache_key())
@@ -129,6 +191,11 @@ class _TokenCache:
         return True
 
     def __repr__(self) -> str:
+        """Base URL, masked app key and secret, token state and expiry.
+
+        Returns:
+            A repr that never shows the secret or the token.
+        """
         # Never the secret or the token: see kiwoom_client._redact.
         return (
             f"{type(self).__name__}(base_url={getattr(self, 'base_url', None)!r}, "
@@ -148,7 +215,21 @@ class _TokenCache:
         return self._expires_at
 
     def _store(self, data: dict[str, Any]) -> str:
-        """Cache the token from a token response, or raise if there isn't one."""
+        """Cache the token from a token response, or raise if there isn't one.
+
+        With ``token_cache`` set, the token is also saved to disk — or, when
+        the response has no usable expiry, any cached entry is dropped.
+
+        Args:
+            data: The ``/oauth2/token`` response body; the token is read from
+                ``token`` or ``access_token``.
+
+        Returns:
+            The stored access token.
+
+        Raises:
+            KiwoomAuthError: If the response carries no token.
+        """
         token = data.get("token") or data.get("access_token")
         if not token:
             msg = data.get("return_msg") or "응답에 토큰이 없습니다"
@@ -166,7 +247,14 @@ class _TokenCache:
         return token
 
     def _forget(self, token: str) -> None:
-        """After revoking ``token``: drop it from memory and from ``token_cache``."""
+        """After revoking ``token``: drop it from memory and from ``token_cache``.
+
+        If ``token`` is not the one held in memory, the in-memory token is
+        kept and the cache entry is dropped only if it holds ``token``.
+
+        Args:
+            token: The token that was revoked.
+        """
         if token == self._token:
             self._clear()
         elif self.token_cache is not None:
@@ -175,6 +263,7 @@ class _TokenCache:
                 _token_file.drop(self.token_cache, self._cache_key())
 
     def _clear(self) -> None:
+        """Forget the token and its expiry, and drop it from ``token_cache``."""
         self._token = None
         self._expires_at = None
         if self.token_cache is not None:
@@ -185,6 +274,9 @@ class _TokenCache:
 
         An unknown expiry (the API returned no expiry field) counts as *not*
         expiring — we let a 401 drive the refresh instead of reissuing blindly.
+
+        Returns:
+            True once ``now >= expires_at - expiry_margin``.
         """
         if self._expires_at is None:
             return False
@@ -198,6 +290,13 @@ class _TokenCache:
         ``yyyyMMddHHmmss`` — read as KST whatever the host's time zone; some
         responses carry a plain ``expires_in`` in seconds instead. Anything
         unparseable yields None (expiry unknown).
+
+        Args:
+            data: The ``/oauth2/token`` response body.
+
+        Returns:
+            The expiry as a Unix timestamp (``expires_dt`` preferred over
+            ``expires_in``), or None.
         """
         expires_dt = data.get("expires_dt")
         if expires_dt:
@@ -234,6 +333,15 @@ class _RevokeRequestBody(TypedDict):
 
 
 def _token_request_body(app_key: str, app_secret: str) -> _TokenRequestBody:
+    """JSON body for ``POST /oauth2/token`` (client-credentials grant).
+
+    Args:
+        app_key: API app key.
+        app_secret: API app secret.
+
+    Returns:
+        ``{"grant_type", "appkey", "secretkey"}``.
+    """
     return {
         "grant_type": "client_credentials",
         "appkey": app_key,
@@ -242,6 +350,16 @@ def _token_request_body(app_key: str, app_secret: str) -> _TokenRequestBody:
 
 
 def _revoke_request_body(app_key: str, app_secret: str, token: str) -> _RevokeRequestBody:
+    """JSON body for ``POST /oauth2/revoke``.
+
+    Args:
+        app_key: API app key.
+        app_secret: API app secret.
+        token: The access token to revoke.
+
+    Returns:
+        ``{"appkey", "secretkey", "token"}``.
+    """
     return {"appkey": app_key, "secretkey": app_secret, "token": token}
 
 
@@ -276,7 +394,7 @@ class KiwoomAuth(_TokenCache):
         *,
         timeout: float | httpx.Timeout = _TokenCache.DEFAULT_TIMEOUT,
         token_cache: str | os.PathLike[str] | None = None,
-    ):
+    ) -> None:
         super().__init__(expiry_margin, token_cache)
         self.app_key = app_key
         self.app_secret = app_secret
@@ -285,12 +403,23 @@ class KiwoomAuth(_TokenCache):
         self._lock = threading.Lock()
 
     def close(self) -> None:
+        """Close the HTTP client. The token is kept (not revoked)."""
         self._client.close()
 
     def __enter__(self) -> KiwoomAuth:
+        """Use the auth client as a context manager.
+
+        Returns:
+            This auth client.
+        """
         return self
 
     def __exit__(self, *args: Any) -> None:
+        """Close the HTTP client on leaving the ``with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         self.close()
 
     def issue_token(self) -> dict[str, Any]:
@@ -348,7 +477,17 @@ class KiwoomAuth(_TokenCache):
     # --- TokenProvider protocol ---
 
     def get_valid_token(self) -> str:
-        """Return a currently-valid token, issuing or reissuing as needed."""
+        """Return a currently-valid token, issuing or reissuing as needed.
+
+        Order: the in-memory token if not expiring, then a live token from
+        ``token_cache``, then a new one from :meth:`issue_token`. Thread-safe.
+
+        Returns:
+            The access token.
+
+        Raises:
+            KiwoomAuthError: If a new token is needed and issuance fails.
+        """
         with self._lock:
             if self._token is not None and not self._is_expiring():
                 return self._token
@@ -360,7 +499,16 @@ class KiwoomAuth(_TokenCache):
             return self._token
 
     def refresh_token(self) -> str:
-        """Force a new token even if the cached one still looks valid."""
+        """Force a new token even if the cached one still looks valid.
+
+        The old token is also dropped from ``token_cache``. Thread-safe.
+
+        Returns:
+            The newly issued access token.
+
+        Raises:
+            KiwoomAuthError: If issuance fails.
+        """
         with self._lock:
             self._clear()
             self.issue_token()
@@ -395,7 +543,7 @@ class AsyncKiwoomAuth(_TokenCache):
         *,
         timeout: float | httpx.Timeout = _TokenCache.DEFAULT_TIMEOUT,
         token_cache: str | os.PathLike[str] | None = None,
-    ):
+    ) -> None:
         super().__init__(expiry_margin, token_cache)
         self.app_key = app_key
         self.app_secret = app_secret
@@ -404,16 +552,33 @@ class AsyncKiwoomAuth(_TokenCache):
         self._lock = asyncio.Lock()
 
     async def aclose(self) -> None:
+        """Close the HTTP client. The token is kept (not revoked)."""
         await self._client.aclose()
 
     async def __aenter__(self) -> AsyncKiwoomAuth:
+        """Use the auth client as an async context manager.
+
+        Returns:
+            This auth client.
+        """
         return self
 
     async def __aexit__(self, *args: Any) -> None:
+        """Close the HTTP client on leaving the ``async with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         await self.aclose()
 
     async def issue_token(self) -> dict[str, Any]:
         """접근토큰발급 (Access Token Issuance).
+
+        POST /oauth2/token
+
+        Returns:
+            Dict with 'token' (access token string), 'token_type', and an
+            expiry field ('expires_dt' or 'expires_in').
 
         Raises:
             KiwoomAuthError: If the request fails or carries no token.
@@ -435,6 +600,12 @@ class AsyncKiwoomAuth(_TokenCache):
     async def revoke_token(self, token: str) -> dict[str, Any]:
         """접근토큰폐기 (Access Token Revocation).
 
+        Args:
+            token: The access token to revoke.
+
+        Returns:
+            API response dict.
+
         Raises:
             KiwoomAuthError: If the request fails.
         """
@@ -455,7 +626,17 @@ class AsyncKiwoomAuth(_TokenCache):
     # --- AsyncTokenProvider protocol ---
 
     async def get_valid_token(self) -> str:
-        """Return a currently-valid token, issuing or reissuing as needed."""
+        """Return a currently-valid token, issuing or reissuing as needed.
+
+        Same order as :meth:`KiwoomAuth.get_valid_token`; concurrent callers
+        share one issuance through an ``asyncio.Lock``.
+
+        Returns:
+            The access token.
+
+        Raises:
+            KiwoomAuthError: If a new token is needed and issuance fails.
+        """
         async with self._lock:
             if self._token is not None and not self._is_expiring():
                 return self._token
@@ -467,7 +648,16 @@ class AsyncKiwoomAuth(_TokenCache):
             return self._token
 
     async def refresh_token(self) -> str:
-        """Force a new token even if the cached one still looks valid."""
+        """Force a new token even if the cached one still looks valid.
+
+        The old token is also dropped from ``token_cache``.
+
+        Returns:
+            The newly issued access token.
+
+        Raises:
+            KiwoomAuthError: If issuance fails.
+        """
         async with self._lock:
             self._clear()
             await self.issue_token()

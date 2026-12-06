@@ -36,7 +36,17 @@ _LIVE_ORDER_WARNING = (
 
 @dataclass(frozen=True)
 class RestToolSpec:
-    """One discovered REST endpoint method, ready to become an MCP tool."""
+    """One discovered REST endpoint method, ready to become an MCP tool.
+
+    Attributes:
+        module_name: Endpoint module name (e.g. ``market``).
+        method_name: Public method name on that module.
+        tool_name: MCP tool name, ``f"{module_name}_{method_name}"``.
+        description: Tool description built from the method's docstring and
+            the TR catalog, with the live-order warning on guarded tools.
+        guarded: Whether the method places orders (module in
+            :data:`GUARDED_MODULES`).
+    """
 
     module_name: str
     method_name: str
@@ -50,6 +60,10 @@ def discover_rest_tools() -> list[RestToolSpec]:
 
     A throwaway ``ModuleRegistry`` (client=``object()``) is enough — module
     ``__init__`` only stores the client, it never calls it during discovery.
+
+    Returns:
+        One spec per public method of every module except ``condition_search``,
+        in module order and then method-name order.
     """
     registry: ModuleRegistry[Any] = ModuleRegistry()
     registry._client = object()  # type: ignore[assignment]

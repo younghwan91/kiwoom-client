@@ -119,19 +119,60 @@ _TITLES = {
 
 async def build_call(api: Any, tool: str, arguments: dict[str, Any]) -> OrderCall:
     """The TR call a high-level tool would make — the same one
-    ``order_preview`` previews for the same arguments."""
+    ``order_preview`` previews for the same arguments.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI`` (used to resolve the stock).
+        tool: High-level tool name (``place_order``/``modify_order``/``cancel_order``).
+        arguments: The tool's arguments without the confirm token.
+
+    Returns:
+        The TR tool name and request body ``order_preview`` would show.
+    """
     resolved = await resolve_stock(api, {**arguments, "action": _ACTIONS[tool]})
     preview = preview_any(resolved, order_tools_enabled=True)
     return OrderCall(preview["would_call"], preview["params"])
 
 
 def order_tools(gate: OrderGate) -> list[LocalTool]:
-    """The three high-level order tools, bound to ``gate``."""
+    """The three high-level order tools, bound to ``gate``.
+
+    Args:
+        gate: The order gate every call goes through.
+
+    Returns:
+        ``place_order``, ``modify_order`` and ``cancel_order``, annotated
+        destructive and not idempotent.
+    """
 
     def make(tool: str) -> LocalTool:
+        """Build one high-level order tool.
+
+        Args:
+            tool: High-level tool name.
+
+        Returns:
+            The tool, whose handler sends through ``gate`` with a token required.
+        """
         allowed = frozenset(_SCHEMAS[tool]["properties"])
 
         async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+            """Refuse unknown arguments, build the TR call and send it through the gate.
+
+            Args:
+                api: The server's ``AsyncKiwoomAPI``.
+                arguments: The tool's arguments, confirm token included.
+
+            Returns:
+                ``{"sent": True, "tool", "params", "response"}``.
+
+            Raises:
+                OrderRejected: for an argument outside the schema, or when the
+                    gate refuses the order (nothing is sent).
+                ValueError: if the order can't be built from the arguments
+                    (audited as refused, nothing is sent). Errors from the TR
+                    call itself also propagate.
+            """
             # The preview logic also reads TR field names (trde_tp, ord_uv ...);
             # here only the schema's own arguments may shape the order.
             unknown = sorted(set(arguments) - allowed)
@@ -148,6 +189,7 @@ def order_tools(gate: OrderGate) -> list[LocalTool]:
             module, method = _TR_METHODS[call.tool]
 
             async def sender() -> Any:
+                """Call the TR method on ``api`` with the built request body."""
                 return await getattr(getattr(api, module), method)(**call.params)
 
             response = await gate.send(call, token, require_token=True, sender=sender, via=tool)

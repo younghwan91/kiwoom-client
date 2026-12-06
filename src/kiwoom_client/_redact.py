@@ -18,6 +18,16 @@ def mask_secret(value: str | None, visible: int = 4) -> str:
     """``"****AbCd"`` for a long value, ``"****"`` for a short one, ``"None"`` if unset.
 
     Pass ``visible=0`` for secrets and tokens — nothing is revealed.
+
+    Args:
+        value: The secret to mask, or None.
+        visible: How many trailing characters to show. Only values of 16
+            characters or more show any; ``0`` or less shows none.
+
+    Returns:
+        ``"None"`` for None, ``"''"`` for an empty string, ``"****"`` for a
+        short value or ``visible <= 0``, otherwise ``"****"`` followed by the
+        last ``visible`` characters.
     """
     if value is None:
         return "None"
@@ -29,12 +39,27 @@ def mask_secret(value: str | None, visible: int = 4) -> str:
 
 
 def token_state(token: str | None) -> str:
-    """``"set"`` or ``"none"`` — the token itself is never shown."""
+    """``"set"`` or ``"none"`` — the token itself is never shown.
+
+    Args:
+        token: The access token, or None.
+
+    Returns:
+        ``"set"`` if ``token`` is a non-empty string, else ``"none"``.
+    """
     return "set" if token else "none"
 
 
 def server_label(base_url: str) -> str:
-    """``"mock"``, ``"live"``, ``"demo"`` or ``"custom"`` for a REST base URL."""
+    """``"mock"``, ``"live"``, ``"demo"`` or ``"custom"`` for a REST base URL.
+
+    Args:
+        base_url: The REST base URL a client talks to.
+
+    Returns:
+        ``"demo"`` for the offline demo host, ``"mock"`` for the mock-trading
+        host, ``"live"`` for the production host and ``"custom"`` otherwise.
+    """
     if "kiwoom-client.invalid" in base_url:
         return "demo"  # kiwoom_client.demo.DEMO_BASE_URL
     if SERVERS.mock_host in base_url:  # checked first: it contains the live host

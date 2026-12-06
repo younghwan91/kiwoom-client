@@ -55,22 +55,49 @@ _MARK = {OK: "[ok]  ", WARN: "[warn]", ERROR: "[err] ", INFO: "[--]  "}
 
 @dataclass
 class Report:
+    """The doctor's findings, in the order they were checked.
+
+    Attributes:
+        lines: ``(level, text)`` pairs; level is ``ok``/``warn``/``error``/``info``.
+    """
+
     lines: list[tuple[str, str]] = field(default_factory=list)
 
     def add(self, level: str, text: str) -> None:
+        """Append one finding.
+
+        Args:
+            level: :data:`OK`, :data:`WARN`, :data:`ERROR` or :data:`INFO`.
+            text: The message.
+        """
         self.lines.append((level, text))
 
     @property
     def failed(self) -> bool:
+        """Whether any finding is an error."""
         return any(level == ERROR for level, _ in self.lines)
 
     def render(self) -> str:
+        """Format the report for the terminal.
+
+        Returns:
+            One ``[mark] text`` line per finding, newline-terminated.
+        """
         return "\n".join(f"{_MARK[level]} {text}" for level, text in self.lines) + "\n"
 
 
 @dataclass(frozen=True)
 class Overrides:
-    """CLI flags that win over the environment (``None`` = not given)."""
+    """CLI flags that win over the environment (``None`` = not given).
+
+    Attributes:
+        mock: ``--mock`` given (forces mock trading).
+        toolsets: Toolsets from ``--toolsets``.
+        toolsets_all: ``--toolsets all`` given (every toolset).
+        mode: Mode from ``--mode``/``--full``/``--discovery``.
+        max_rows: Row limit from ``--max-rows``.
+        demo: ``--demo`` given.
+    """
 
     mock: bool = False
     toolsets: frozenset[str] | None = None
@@ -81,6 +108,11 @@ class Overrides:
 
 
 def _mcp_version() -> str | None:
+    """Installed ``mcp`` package version.
+
+    Returns:
+        The version string, or ``None`` when ``mcp`` is not installed.
+    """
     try:
         return importlib.metadata.version("mcp")
     except importlib.metadata.PackageNotFoundError:
@@ -88,7 +120,17 @@ def _mcp_version() -> str | None:
 
 
 def _resolve(report: Report, env: Mapping[str, str], flags: Overrides) -> dict[str, Any] | None:
-    """Resolve settings like the server does; report and return ``None`` on a bad value."""
+    """Resolve settings like the server does; report and return ``None`` on a bad value.
+
+    Args:
+        report: Report to add an error to.
+        env: Environment to read.
+        flags: CLI flags that win over ``env``.
+
+    Returns:
+        ``{"is_mock", "mode", "toolsets", "max_rows"}``, or ``None`` after the
+        first invalid value (an error is added to ``report``).
+    """
     settings: dict[str, Any] = {}
     try:
         raw = env.get(ENV_IS_MOCK, "")
@@ -125,7 +167,16 @@ def _resolve(report: Report, env: Mapping[str, str], flags: Overrides) -> dict[s
 def _tool_listing(
     *, allow_live_orders: bool, mode: str, toolsets: Collection[str] | None
 ) -> tuple[int, int]:
-    """(tool count, characters) of ``tools/list`` — built offline, ``api=None``."""
+    """(tool count, characters) of ``tools/list`` — built offline, ``api=None``.
+
+    Args:
+        allow_live_orders: Whether order tools would be registered.
+        mode: Listing mode.
+        toolsets: Toolsets to keep, or ``None`` for all.
+
+    Returns:
+        ``(number of tools, length of the tool list as JSON)``.
+    """
     from mcp import types
 
     from kiwoom_client.mcp.server import build_server
@@ -137,6 +188,7 @@ def _tool_listing(
     assert handler is not None
 
     async def listed() -> Any:
+        """Call the registered ``tools/list`` handler directly."""
         # The handlers registered by build_server ignore the request context.
         return await handler.handler(None, types.PaginatedRequestParams())  # type: ignore[arg-type]
 
@@ -147,6 +199,16 @@ def _tool_listing(
 
 
 async def _issue_token(app_key: str, app_secret: str, *, is_mock: bool) -> None:
+    """Issue one access token and close the client — never logout/revoke.
+
+    Args:
+        app_key: Kiwoom app key.
+        app_secret: Kiwoom app secret.
+        is_mock: Whether to use the mock-trading server.
+
+    Raises:
+        Exception: whatever the login raised (the doctor reports it).
+    """
     from kiwoom_client import AsyncKiwoomAPI
 
     api = AsyncKiwoomAPI(app_key, app_secret, is_mock=is_mock)
@@ -163,6 +225,22 @@ def diagnose(
     check_auth: bool = False,
     issue_token: Callable[..., Any] = _issue_token,
 ) -> Report:
+    """Check the MCP setup: versions, variables, resolved settings and tool list.
+
+    Makes no network call unless ``check_auth`` is set (and not in demo mode
+    and keys are present); then one token is issued with ``issue_token``.
+    Variable values are never reported, only whether they are set.
+
+    Args:
+        env: Environment to inspect.
+        flags: CLI flags that win over ``env``.
+        check_auth: Whether to issue one access token.
+        issue_token: Coroutine function that issues the token (injectable for
+            tests).
+
+    Returns:
+        The report; it stops early after an invalid setting.
+    """
     report = Report()
 
     report.add(INFO, f"kiwoom-client {__version__} · Python {platform.python_version()}")
@@ -257,6 +335,16 @@ def diagnose(
 
 
 def run(*, env: Mapping[str, str], flags: Overrides = Overrides(), check_auth: bool = False) -> int:
+    """Run :func:`diagnose` and print the report to stdout.
+
+    Args:
+        env: Environment to inspect.
+        flags: CLI flags that win over ``env``.
+        check_auth: Whether to issue one access token.
+
+    Returns:
+        Exit status: 1 if any check failed, else 0.
+    """
     report = diagnose(env=env, flags=flags, check_auth=check_auth)
     sys.stdout.write(report.render())
     return 1 if report.failed else 0
