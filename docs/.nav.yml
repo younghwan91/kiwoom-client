@@ -6,6 +6,7 @@ nav:
   - why.md
   - 엔드포인트 전체 목록: endpoints.md
   - 오류코드 전체 표: error-codes.md
+  - OpenAPI 레퍼런스: openapi.md
   # 아래 glob 이 나머지 페이지·폴더 전부를 이 자리에 넣는다. 남는 게 없어도 경고하지 않는다.
   - glob: "*"
     ignore_no_matches: true

@@ -132,9 +132,14 @@ class TestExtractRecordsEdges:
     def test_key_is_ignored_for_list_input(self):
         assert extract_records([{"a": 1}], key="nope") == (None, [{"a": 1}])
 
-    @pytest.mark.parametrize("response", [None, "text", 42, ({"a": 1},)])
+    @pytest.mark.parametrize("response", [None, "text", b"bytes", 42])
     def test_non_mapping_non_list_gives_nothing(self, response):
         assert extract_records(response) == (None, [])
+
+    def test_any_iterable_of_rows_is_rows(self):
+        # Since #193 a tuple or a generator (api.paginate_rows) counts like a list.
+        assert extract_records(({"a": 1},)) == (None, [{"a": 1}])
+        assert extract_records(r for r in [{"a": 1}, {"b": 2}]) == (None, [{"a": 1}, {"b": 2}])
 
     def test_explicit_key_with_non_sequence_value(self):
         assert extract_records({"k": None}, key="k") == ("k", [])
