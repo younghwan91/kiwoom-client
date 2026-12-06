@@ -25,7 +25,9 @@ Asyncio:
 
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 from collections.abc import Awaitable, Sequence
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
@@ -206,6 +208,9 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         self._base_client.token_provider = self._auth
         self._is_mock = is_mock
         self._stock_cache = StockCache()
+        # Single-flight for stock_list: threads that find the cache cold wait
+        # for one ka10099 download instead of each fetching every page.
+        self._stock_lock = threading.Lock()
         #: Set by :meth:`demo` (``DemoBackend.attach``); None for a real client.
         self._demo_backend: Any = None
         self._init_modules()
@@ -370,12 +375,16 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         refetches entries older than that. Records are the raw ka10099
         ``list`` items (``code``, ``name``, ``marketName``, ``state``, ...).
         """
-        for market in self._stock_cache.stale(markets, refresh, cache_ttl):
-            records = self._base_client.request_all(
-                STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market}, data_key=STOCK_LIST_KEY
-            )
-            self._stock_cache.store(market, records)
-        return self._stock_cache.records(markets)
+        # Stale check, download and store under one lock: concurrent callers
+        # on a cold cache re-check after the first download and hit the cache.
+        with self._stock_lock:
+            for market in self._stock_cache.stale(markets, refresh, cache_ttl):
+                records = self._base_client.request_all(
+                    STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market},
+                    data_key=STOCK_LIST_KEY,
+                )
+                self._stock_cache.store(market, records)
+            return self._stock_cache.records(markets)
 
     def find_stock(
         self,
@@ -473,6 +482,10 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         self._base_client.token_provider = self._auth
         self._is_mock = is_mock
         self._stock_cache = StockCache()
+        # Single-flight for stock_list (see KiwoomAPI). Since Python 3.10 an
+        # asyncio.Lock binds to the running loop on first contended use, not
+        # here, so creating it outside a loop is safe.
+        self._stock_lock = asyncio.Lock()
         #: Set by :meth:`demo` (``DemoBackend.attach``); None for a real client.
         self._demo_backend: Any = None
         self._init_modules()
@@ -597,12 +610,16 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         cache_ttl: float | None = None,
     ) -> list[dict[str, Any]]:
         """All listed stocks in ``markets``, cached — see :meth:`KiwoomAPI.stock_list`."""
-        for market in self._stock_cache.stale(markets, refresh, cache_ttl):
-            records = await self._base_client.request_all(
-                STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market}, data_key=STOCK_LIST_KEY
-            )
-            self._stock_cache.store(market, records)
-        return self._stock_cache.records(markets)
+        # One lock around check + fetch + store so concurrent tasks (e.g. MCP
+        # parallel tool calls) share a single ka10099 download per market.
+        async with self._stock_lock:
+            for market in self._stock_cache.stale(markets, refresh, cache_ttl):
+                records = await self._base_client.request_all(
+                    STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market},
+                    data_key=STOCK_LIST_KEY,
+                )
+                self._stock_cache.store(market, records)
+            return self._stock_cache.records(markets)
 
     async def find_stock(
         self,
