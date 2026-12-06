@@ -69,6 +69,30 @@ claude mcp add kiwoom -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --dem
 
 In Python, `KiwoomAPI.demo()` / `AsyncKiwoomAPI.demo(seed=...)` and, on the command line, `kiwoom --demo quote 005930` use the same demo backend. Dates are past business days counted from today, and the same `seed` gives the same data.
 
+## Spec-only mode (search TR specs without a key)
+
+Use it when all you need is "which TR, and how do I call it". Start it with `--spec-only` (or `KIWOOM_MCP_SPEC_ONLY=true`) and the server registers only four tools that read the packaged TR catalog (domestic and US stocks, field descriptions, code values, the official error-code table) plus the `kiwoom://tr/{api_id}` resource.
+
+```bash
+uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --spec-only
+claude mcp add kiwoom-spec -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --spec-only
+```
+
+`kiwoom-client-mcp config <client> --spec-only` prints the config for other clients.
+
+| Tool | What it does |
+|---|---|
+| `spec_search` | find TRs by keyword (Korean, English or api_id; `market` narrows to `domestic` or `us`). Each hit carries its kiwoom-client method path |
+| `spec_show` | one TR's request and response fields (required, length, description, codes) and URL |
+| `spec_snippet` | Python that calls the TR: `api.chart.stock_daily_chart(...)` for domestic, `api.us.chart.daily_chart(...)` for US stocks. Always `is_mock=True` (paper trading); required fields are arguments, optional ones comments. Order and currency-exchange TRs carry a real-account warning |
+| `spec_error_code` | Kiwoom's official error codes (e.g. 8005): message, the exception kiwoom-client raises, and a next-step hint |
+
+- **It connects to nothing.** No client object is built and there is no quote, account or order tool (no `call_tool` either). An app key in the environment is ignored, with a note on stderr. It wins over the demo (`--demo`).
+- It is explicit only. `KIWOOM_MCP_DEMO=auto` (no keys → demo) is unchanged; a missing key never switches to spec-only.
+- `kiwoom-client-mcp --spec-only doctor` shows this mode's tool count and never issues a token, even with `--check-auth`. The Claude Desktop bundle has a "spec-only mode" switch (off by default).
+
+In Python the same data is in `kiwoom_client.spec` (`spec.search("일봉")`, `spec.describe("ka10081")`, `spec.error_code(8005)`).
+
 ## Add it to your client
 
 ### Claude Desktop: one-click bundle (.mcpb)
@@ -82,6 +106,7 @@ Download `kiwoom-client-<version>.mcpb` from [GitHub Releases](https://github.co
 | Tool listing mode | `smart` | `full` or `discovery` (see "Saving context") |
 | Modules to expose | empty (all) | e.g. `market,chart,account` |
 | Demo mode | `auto` | `auto`: [demo](#demo-mode-try-it-without-a-key) (synthetic data, no connection) when the keys are empty; `true`: always; `false`: off |
+| Spec-only mode | off | on: [spec-only](#spec-only-mode-search-tr-specs-without-a-key) (TR search and code snippets, no connection) whatever the keys |
 
 The bundle carries no server code: on first run uv installs `kiwoom-client[mcp]` from PyPI at the bundle's version. To build one yourself run `python scripts/build_mcpb.py` (needs Node.js; validates and packs with the official `@anthropic-ai/mcpb` CLI).
 
@@ -104,6 +129,7 @@ The snippet goes to stdout and the "where to put it" note goes to stderr, so `> 
 |---|---|
 | `--live` | `KIWOOM_IS_MOCK=false` (lookups on the live server). Order tools stay off |
 | `--demo` | a keyless config that starts with `--demo` ([demo mode](#demo-mode-try-it-without-a-key)) |
+| `--spec-only` | a keyless config that starts with `--spec-only` ([spec-only mode](#spec-only-mode-search-tr-specs-without-a-key)) |
 | `--toolsets market,chart` | expose only these modules |
 | `--full` | list every TR tool (see "Saving context" below) |
 | `--discovery` | expose only three meta tools |
@@ -115,6 +141,7 @@ The snippet goes to stdout and the "where to put it" note goes to stderr, so `> 
 |---|---|---|---|
 | `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET` | — | App key and secret (required to serve) | — |
 | `KIWOOM_IS_MOCK` | `--mock` | paper-trading server. Accepts true/false, 1/0, yes/no; anything else is an error | `false` (live) |
+| `KIWOOM_MCP_SPEC_ONLY` | `--spec-only` | [spec-only mode](#spec-only-mode-search-tr-specs-without-a-key): only the TR search, field, snippet and error-code tools; no key, no connection, no order tool. Wins over the demo | `false` |
 | `KIWOOM_MCP_DEMO` | `--demo` | [demo mode](#demo-mode-try-it-without-a-key): no key, synthetic data, no connection. `auto` = only when no key is set | `false` |
 | `KIWOOM_MCP_TOOLSETS` | `--toolsets` | modules to expose, comma-separated. `all` = every module | all |
 | `KIWOOM_MCP_MODE` | `--full`, `--discovery` | `smart`, `full` or `discovery` (see "Saving context") | `smart` |

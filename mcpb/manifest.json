@@ -5,7 +5,7 @@
   "display_name": "kiwoom-client — 키움증권 REST API (비공식)",
   "version": "0.6.0",
   "description": "키움증권 REST API 로 시세·차트·순위·계좌를 조회하는 MCP 서버(비공식 오픈소스). 키 없이 설치하면 가상 데이터 데모로 바로 동작합니다. 실전 계좌의 주문 도구는 등록되지 않습니다.",
-  "long_description": "[kiwoom-client](https://github.com/younghwan91/kiwoom-client) 의 MCP 서버를 Claude Desktop 에 바로 설치하는 번들입니다. 키움증권이 만든 것이 아닌 비공식 오픈소스입니다.\n\n- **키 없이 설치하면 데모 모드**로 바로 동작합니다. 실제 종목명에 가상 시세·가상 계좌를 쓰고, 키움에 연결하지 않으며, 주문은 메모리 안의 종이 거래입니다. 실제 시세가 아니라는 표시가 모든 응답에 붙습니다. 앱키·시크릿을 넣으면 실제 서버에 연결합니다.\n- 앱키·시크릿은 [키움 REST API 포털](https://openapi.kiwoom.com)에서 발급합니다. 모의투자 키와 실전 키는 서로 다릅니다.\n- 기본은 **모의투자** 서버입니다. 끄면 실전 서버에 조회만 합니다 — 이 번들로는 실전 계좌의 주문 도구가 등록되지 않습니다.\n- 기본 모드(smart)는 편의 도구와 `search_tools`·`describe_tool`·`call_tool` 만 목록에 올려 컨텍스트를 아낍니다.\n- 서버 코드는 번들에 들어 있지 않습니다. 처음 실행할 때 uv 가 PyPI 의 `kiwoom-client[mcp]` 를 이 번들과 같은 버전으로 받습니다.",
+  "long_description": "[kiwoom-client](https://github.com/younghwan91/kiwoom-client) 의 MCP 서버를 Claude Desktop 에 바로 설치하는 번들입니다. 키움증권이 만든 것이 아닌 비공식 오픈소스입니다.\n\n- **키 없이 설치하면 데모 모드**로 바로 동작합니다. 실제 종목명에 가상 시세·가상 계좌를 쓰고, 키움에 연결하지 않으며, 주문은 메모리 안의 종이 거래입니다. 실제 시세가 아니라는 표시가 모든 응답에 붙습니다. 앱키·시크릿을 넣으면 실제 서버에 연결합니다.\n- 앱키·시크릿은 [키움 REST API 포털](https://openapi.kiwoom.com)에서 발급합니다. 모의투자 키와 실전 키는 서로 다릅니다.\n- 기본은 **모의투자** 서버입니다. 끄면 실전 서버에 조회만 합니다 — 이 번들로는 실전 계좌의 주문 도구가 등록되지 않습니다.\n- **명세 전용 모드**를 켜면 키 없이 TR 명세 검색·필드 설명·파이썬 호출 코드·오류코드 도구만 제공합니다(연결·주문 도구 없음).\n- 기본 모드(smart)는 편의 도구와 `search_tools`·`describe_tool`·`call_tool` 만 목록에 올려 컨텍스트를 아낍니다.\n- 서버 코드는 번들에 들어 있지 않습니다. 처음 실행할 때 uv 가 PyPI 의 `kiwoom-client[mcp]` 를 이 번들과 같은 버전으로 받습니다.",
   "author": {
     "name": "Younghwan Chae",
     "url": "https://github.com/younghwan91"
@@ -31,6 +31,7 @@
         "KIWOOM_MCP_MODE": "${user_config.mode}",
         "KIWOOM_MCP_TOOLSETS": "${user_config.toolsets}",
         "KIWOOM_MCP_DEMO": "${user_config.demo}",
+        "KIWOOM_MCP_SPEC_ONLY": "${user_config.spec_only}",
         "KIWOOM_MCP_ALLOW_LIVE_ORDERS": "false"
       }
     }
@@ -95,6 +96,13 @@
       "title": "데모 모드",
       "description": "auto(기본): 앱키·시크릿이 비어 있으면 데모(가상 데이터, 연결 없음), 넣으면 실제 서버. true: 키가 있어도 항상 데모. false: 데모를 쓰지 않음(키 필수).",
       "default": "auto",
+      "required": false
+    },
+    "spec_only": {
+      "type": "boolean",
+      "title": "명세 전용 모드",
+      "description": "켜면 키·데모와 상관없이 TR 명세 검색·필드 설명·파이썬 호출 코드·오류코드 도구만 제공합니다. 키움에 연결하지 않고 시세·계좌·주문 도구가 없습니다. 기본은 꺼짐.",
+      "default": false,
       "required": false
     }
   }

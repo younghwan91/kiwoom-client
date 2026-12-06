@@ -91,3 +91,9 @@ def method_name(self, cont_yn: str = "N", next_key: str = "", **kwargs: Any) -> 
 - 실시간 시세 구독(REG/REAL 지속 스트림)을 MCP 도구로 노출하는 것.
 - 개별 호출 단위의 확인 프롬프트(confirm 파라미터)나 금액 한도 — opt-in 환경변수 가드로 충분하다고 판단, 추가하지 않는다.
 - HTTP/SSE 등 stdio 이외의 MCP 전송 방식.
+
+## 추가: 명세 전용 모드 (#194, 2026-12-07)
+
+- `--spec-only` / `KIWOOM_MCP_SPEC_ONLY=true` 는 `build_server` 를 거치지 않고 `mcp/spec_tools.py` 의 별도 서버를 띄운다. `AsyncKiwoomAPI` 를 만들지 않으므로 TR 도구·`call_tool`·주문 도구가 구조적으로 없다 — 가드로 걸러내는 게 아니라 등록할 대상 자체가 없다.
+- 도구는 카탈로그(`kiwoom_client.spec`)만 읽는 4개(`spec_search`·`spec_show`·`spec_snippet`·`spec_error_code`)와 `kiwoom://tr/{api_id}` 템플릿뿐이다. 가이드·프롬프트는 시세·주문 도구를 가리키므로 싣지 않는다.
+- 데모보다 우선하고 키가 있어도 쓰지 않는다. 명시적으로만 켜진다 — `KIWOOM_MCP_DEMO=auto` 의 "키 없으면 데모" 기본값은 바꾸지 않았다.
