@@ -80,6 +80,7 @@ def test_mypy_sees_request_fields(tmp_path):
         "    api.stock_info.basic_stock_info(stk_cd=5930)  # E: int 는 str 이 아니다\n"
         "    api.us.chart.daily_chart(stex_tp='NASD', stk_cd='AAPL')\n"
         "    api.us.account.daily_account_return(to='20261130', **{'from': '20261101'})\n"
+        "    api.us.account.daily_account_return(from_='20261101', to='20261130')\n"
         "\n"
         "async def run(api: AsyncKiwoomAPI) -> None:\n"
         "    info = await api.stock_info.basic_stock_info(stk_cd='005930', cont_yn='Y')\n"
@@ -94,3 +95,19 @@ def test_mypy_sees_request_fields(tmp_path):
     assert ":7:" in errors[0] and '"stk_cd"' in errors[0]
     assert any("dict[str, Any]" in ln for ln in lines if "note: Revealed type" in ln), stdout
     assert status == 1
+
+
+def test_reserved_word_fields_appear_as_trailing_underscore():
+    # usa21670 등의 ``from`` 은 예약어 — 스텁은 런타임이 받는 철자 ``from_`` 으로 낸다 (#210).
+    from kiwoom_client.overseas import account
+
+    stub = Path(account.__file__).with_suffix(".pyi").read_text(encoding="utf-8")
+    cls = next(n for n in ast.parse(stub).body if isinstance(n, ast.ClassDef))
+    methods = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
+    for name in (
+        "daily_account_return", "monthly_account_return", "yearly_account_return",
+        "daily_stock_return", "monthly_stock_return", "yearly_stock_return",
+    ):
+        assert "from_" in [a.arg for a in methods[name].args.kwonlyargs], name
+        assert "from_: from" in (ast.get_docstring(methods[name]) or ""), name
+    assert '**{"from"' not in stub

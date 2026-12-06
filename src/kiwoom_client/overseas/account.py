@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Generic
 
+from kiwoom_client._keyword_fields import request_fields
 from kiwoom_client.base import ClientProtocol, ResponseT
 
 
@@ -26,37 +27,49 @@ class USAccount(Generic[ResponseT]):
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any
     ) -> ResponseT:
         """미국주식 일별계좌수익률현황 (US Daily Account Return)"""
-        return self._client.request(self.RESOURCE_URL, "usa21670", kwargs, cont_yn, next_key)
+        return self._client.request(
+            self.RESOURCE_URL, "usa21670", request_fields("usa21670", kwargs), cont_yn, next_key
+        )
 
     def monthly_account_return(
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any
     ) -> ResponseT:
         """미국주식 월별계좌수익률현황 (US Monthly Account Return)"""
-        return self._client.request(self.RESOURCE_URL, "usa21680", kwargs, cont_yn, next_key)
+        return self._client.request(
+            self.RESOURCE_URL, "usa21680", request_fields("usa21680", kwargs), cont_yn, next_key
+        )
 
     def yearly_account_return(
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any
     ) -> ResponseT:
         """미국주식 연도별계좌수익률현황 (US Yearly Account Return)"""
-        return self._client.request(self.RESOURCE_URL, "usa21690", kwargs, cont_yn, next_key)
+        return self._client.request(
+            self.RESOURCE_URL, "usa21690", request_fields("usa21690", kwargs), cont_yn, next_key
+        )
 
     def daily_stock_return(
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any
     ) -> ResponseT:
         """미국주식 일별종목수익률현황 (US Daily Return by Stock)"""
-        return self._client.request(self.RESOURCE_URL, "usa21730", kwargs, cont_yn, next_key)
+        return self._client.request(
+            self.RESOURCE_URL, "usa21730", request_fields("usa21730", kwargs), cont_yn, next_key
+        )
 
     def monthly_stock_return(
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any
     ) -> ResponseT:
         """미국주식 월별종목수익률현황 (US Monthly Return by Stock)"""
-        return self._client.request(self.RESOURCE_URL, "usa21731", kwargs, cont_yn, next_key)
+        return self._client.request(
+            self.RESOURCE_URL, "usa21731", request_fields("usa21731", kwargs), cont_yn, next_key
+        )
 
     def yearly_stock_return(
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any
     ) -> ResponseT:
         """미국주식 연도별종목수익률현황 (US Yearly Return by Stock)"""
-        return self._client.request(self.RESOURCE_URL, "usa21732", kwargs, cont_yn, next_key)
+        return self._client.request(
+            self.RESOURCE_URL, "usa21732", request_fields("usa21732", kwargs), cont_yn, next_key
+        )
 
     def unfilled_orders(
         self, cont_yn: str = "N", next_key: str = "", **kwargs: Any

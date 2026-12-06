@@ -18,6 +18,7 @@ import ast
 import pytest
 
 from kiwoom_client import spec
+from kiwoom_client._keyword_fields import request_fields
 from kiwoom_client.spec.validation import check_params
 from tests.test_docs_code_blocks import PY_BLOCKS, ROOT, Block, _attribute_calls, _tree
 
@@ -44,6 +45,7 @@ def _calls_with_fields(block):
         except KeyError:
             continue  # 엔드포인트 메서드가 아님 (이름 검사는 test_docs_code_blocks)
         fields = {kw.arg: "" for kw in node.keywords if kw.arg and kw.arg not in _PAGING}
+        fields = request_fields(tr.api_id, fields)  # from_= → from, 메서드와 같은 번역
         line = block.line + node.lineno - 1
         yield line, ".".join(chain), tr.api_id, fields, _is_placeholder(node)
 

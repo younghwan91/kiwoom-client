@@ -20,6 +20,7 @@ class USAccount(Generic[ResponseT]):
         cont_yn: str = "N",
         next_key: str = "",
         *,
+        from_: str = ...,
         to: str = ...,
         **kwargs: Any,
     ) -> ResponseT:
@@ -28,7 +29,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21670`` · 미국주식 일별계좌수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 일자 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMMDD
+            from_: from 일자 (필수) — 요청 필드 "from", 예약어라 from_= 로 넘긴다 — YYYYMMDD
             to: to 일자 (필수) — YYYYMMDD
         """
         ...
@@ -110,6 +111,7 @@ class USAccount(Generic[ResponseT]):
         cont_yn: str = "N",
         next_key: str = "",
         *,
+        from_: str = ...,
         to: str = ...,
         stex_tp: str = ...,
         stk_cd: str = ...,
@@ -120,7 +122,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21730`` · 미국주식 일별종목수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 일자 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMMDD
+            from_: from 일자 (필수) — 요청 필드 "from", 예약어라 from_= 로 넘긴다 — YYYYMMDD
             to: to 일자 (필수) — YYYYMMDD
             stex_tp: 거래소구분 — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
@@ -230,6 +232,7 @@ class USAccount(Generic[ResponseT]):
         cont_yn: str = "N",
         next_key: str = "",
         *,
+        from_: str = ...,
         to: str = ...,
         **kwargs: Any,
     ) -> ResponseT:
@@ -238,7 +241,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21680`` · 미국주식 월별계좌수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년월 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMM
+            from_: from 년월 (필수) — 요청 필드 "from", 예약어라 from_= 로 넘긴다 — YYYYMM
             to: to 년월 (필수) — YYYYMM
         """
         ...
@@ -267,6 +270,7 @@ class USAccount(Generic[ResponseT]):
         cont_yn: str = "N",
         next_key: str = "",
         *,
+        from_: str = ...,
         to: str = ...,
         stex_tp: str = ...,
         stk_cd: str = ...,
@@ -277,7 +281,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21731`` · 미국주식 월별종목수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년월 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMM
+            from_: from 년월 (필수) — 요청 필드 "from", 예약어라 from_= 로 넘긴다 — YYYYMM
             to: to 년월 (필수) — YYYYMM
             stex_tp: 거래소구분 — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
@@ -538,6 +542,7 @@ class USAccount(Generic[ResponseT]):
         cont_yn: str = "N",
         next_key: str = "",
         *,
+        from_: str = ...,
         to: str = ...,
         **kwargs: Any,
     ) -> ResponseT:
@@ -546,7 +551,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21690`` · 미국주식 연도별계좌수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년도 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYY
+            from_: from 년도 (필수) — 요청 필드 "from", 예약어라 from_= 로 넘긴다 — YYYY
             to: to 년도 (필수) — YYYY
         """
         ...
@@ -556,6 +561,7 @@ class USAccount(Generic[ResponseT]):
         cont_yn: str = "N",
         next_key: str = "",
         *,
+        from_: str = ...,
         to: str = ...,
         stex_tp: str = ...,
         stk_cd: str = ...,
@@ -566,7 +572,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21732`` · 미국주식 연도별종목수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년도 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYY
+            from_: from 년도 (필수) — 요청 필드 "from", 예약어라 from_= 로 넘긴다 — YYYY
             to: to 년도 (필수) — YYYY
             stex_tp: 거래소구분 — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
