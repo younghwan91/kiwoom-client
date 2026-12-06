@@ -19,7 +19,7 @@ Things change; check the official repository before you decide.
 |---|---|---|
 | Maintained by | Kiwoom Securities | Independent open source (not affiliated with Kiwoom) |
 | Python | 3.13+ | 3.10+ |
-| Install | CLI via `uv tool install kwcli`. For Python use, the README says to clone the repository and run `uv sync` | `pip install kiwoom-client` |
+| Install | `pip install kwcli` (installs the CLI plus the Python package `kiwoom`; pandas 3+ among required deps). The README points Python users to a repo clone + `uv sync` | `pip install kiwoom-client` (minimal required deps such as httpx; pandas optional) |
 | Call style | `get_client().fetch_page(api_id=..., path=..., body=...)` — you pass the api_id and URL | One method per TR (`api.stock_info.basic_stock_info(...)`), `.pyi` stubs autocomplete the fields |
 | Sync / async | REST is synchronous (`requests`), WebSocket is asyncio | `KiwoomAPI` and `AsyncKiwoomAPI` have the same methods |
 | Request pacing | No client-side limiter; the docs ask you to space calls | Per-TR rate limiter (about 1 req/s, burst 2) and 429 retries built in |
@@ -41,7 +41,7 @@ Things change; check the official repository before you decide.
 
 ## When kiwoom-client fits
 
-- You are on Python 3.10–3.12, or want a single `pip install` without cloning a repository.
+- You are on Python 3.10–3.12, or want a light install without heavy required dependencies such as pandas.
 - You want to call TRs by method name with autocomplete instead of remembering api_ids and URLs.
 - You call many TRs concurrently with `asyncio.gather` and want the library to keep each TR's rate limit.
 - You want to run your code against synthetic prices and paper trades before you have a key.
@@ -92,7 +92,7 @@ api = KiwoomAPI.from_keychain(profile="모의계좌", is_mock=True)  # the accou
 |---|---|
 | `from_keychain(profile="alias")` | That alias's keys. The server (mock/live) comes from the official `settings.json`; passing `is_mock` too checks that it matches |
 | `from_keychain(is_mock=True)` | The per-server entry (`kiwoom-demo`), else the current or only alias on that server — a default setup (alias `모의계좌`) is found this way |
-| `from_keychain()` | `kiwoomcli`'s current alias (the one `kiwoomcli setup` last selected) |
+| `from_keychain()` | `kiwoomcli`'s current alias (the one `kiwoomcli setup` last selected), only if it is a mock alias; the live server needs `profile=` or `is_mock=False` |
 
 - If it cannot tell which key to use, it raises `KiwoomKeychainError` rather than guessing the live server. Missing
   `keyring`, an unavailable keychain and a missing entry raise the same exception; the message never contains the key or

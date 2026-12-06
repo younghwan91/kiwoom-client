@@ -19,7 +19,7 @@ description: "키움증권 공식 저장소 Kiwoom-REST-API(PyPI kwcli, CLI kiwo
 |---|---|---|
 | 누가 관리하나 | 키움증권 | 개인 오픈소스 (키움증권과 무관) |
 | 파이썬 | 3.13 이상 | 3.10 이상 |
-| 설치 | CLI 는 `uv tool install kwcli`. 파이썬 사용은 저장소를 클론해 `uv sync` 하도록 안내합니다 | `pip install kiwoom-client` |
+| 설치 | `pip install kwcli` (CLI 와 함께 파이썬 패키지 `kiwoom` 이 깔립니다. pandas 3 이상 등이 필수 의존). README 는 파이썬 사용에 저장소 클론 후 `uv sync` 를 안내합니다 | `pip install kiwoom-client` (필수 의존은 httpx 등 최소, pandas 는 선택) |
 | 호출 방식 | `get_client().fetch_page(api_id=..., path=..., body=...)` — api_id 와 URL 을 직접 넘깁니다 | TR 하나에 메서드 하나(`api.stock_info.basic_stock_info(...)`), `.pyi` 스텁으로 필드 자동완성 |
 | 동기·비동기 | REST 는 동기(`requests`), WebSocket 은 asyncio | `KiwoomAPI`·`AsyncKiwoomAPI` 가 같은 메서드를 가집니다 |
 | 호출 속도 | 클라이언트 쪽 조절 없이 간격을 두라고 안내 | TR별 레이트 리미터(약 1 req/s, 버스트 2)와 429 재시도 내장 |
@@ -41,7 +41,7 @@ description: "키움증권 공식 저장소 Kiwoom-REST-API(PyPI kwcli, CLI kiwo
 
 ## kiwoom-client 가 맞는 경우
 
-- 파이썬 3.10~3.12 환경이거나, 저장소 클론 없이 `pip install` 하나로 쓰고 싶을 때.
+- 파이썬 3.10~3.12 환경이거나, pandas 같은 무거운 의존 없이 가볍게 설치하고 싶을 때.
 - api_id·URL 을 외우지 않고 메서드 이름과 자동완성으로 TR 을 부르고 싶을 때.
 - 여러 TR 을 `asyncio.gather` 로 동시에 부르면서 TR별 호출 한도를 라이브러리가 지켜 주길 바랄 때.
 - 키 발급 전에 가상 시세·종이 거래로 코드를 먼저 돌려 보고 싶을 때.
@@ -92,7 +92,7 @@ api = KiwoomAPI.from_keychain(profile="모의계좌", is_mock=True)  # setup 때
 |---|---|
 | `from_keychain(profile="별칭")` | 그 별칭의 키. 서버(모의/실전)는 공식 `settings.json` 에서 읽고, `is_mock` 을 함께 넘기면 일치하는지 검사합니다 |
 | `from_keychain(is_mock=True)` | 서버별 항목(`kiwoom-demo`), 없으면 같은 서버의 현재 별칭 또는 유일한 별칭 — 기본값으로 setup 한 `모의계좌` 도 여기서 찾습니다 |
-| `from_keychain()` | `kiwoomcli` 의 현재 별칭(`kiwoomcli setup` 이 마지막으로 고른 것) |
+| `from_keychain()` | `kiwoomcli` 의 현재 별칭(`kiwoomcli setup` 이 마지막으로 고른 것). 모의투자 별칭일 때만 — 실전은 `profile=` 이나 `is_mock=False` 로 직접 지정 |
 
 - 어느 키인지 정할 수 없으면 실전 서버로 짐작하지 않고 `KiwoomKeychainError` 를 냅니다. `keyring` 이 없거나 키체인을 쓸 수
   없거나 항목이 없을 때도 같은 예외이고, 메시지에 키·시크릿은 들어가지 않습니다.

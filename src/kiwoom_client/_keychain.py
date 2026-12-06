@@ -151,8 +151,9 @@ def read_keychain(
        (``kiwoom-demo`` / ``kiwoom-real``). ``kiwoomcli setup`` itself stores
        per alias, so when that entry is empty the current alias is used if it
        is on the same server, else the only alias on that server.
-    3. Otherwise the ``current_profile`` in ``settings.json``.
-    4. Otherwise raise — this never guesses the live server.
+    3. Otherwise the ``current_profile`` in ``settings.json``, only when it is a
+       mock-server (``demo``) alias.
+    4. Otherwise raise — the live server is used only when named explicitly.
 
     Raises:
         KiwoomKeychainError: keyring missing or unusable, no entry, or a
@@ -171,6 +172,14 @@ def read_keychain(
                 "어느 키를 읽을지 정할 수 없습니다. from_keychain(is_mock=True) 또는 "
                 "from_keychain(profile=\"별칭\") 처럼 지정하세요 "
                 "(kiwoomcli setup 의 현재 별칭도 없습니다)."
+            )
+        if modes.get(current) != "demo":
+            # The current alias may be a live account: never connect to the live
+            # server unless the caller asked for it by name or with is_mock=False.
+            raise KiwoomKeychainError(
+                f"kiwoomcli 의 현재 별칭 {current!r} 이 모의투자 별칭이 아닙니다. 실전 서버는 "
+                "from_keychain(profile=\"별칭\") 또는 from_keychain(is_mock=False) 처럼 "
+                "직접 지정해야 씁니다."
             )
         alias = current
 

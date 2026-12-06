@@ -136,7 +136,7 @@ env = { KIWOOM_APP_KEY = "YOUR_APP_KEY", KIWOOM_APP_SECRET = "YOUR_APP_SECRET", 
 
 | | 키움 공식 | kiwoom-client |
 |---|---|---|
-| 설치 · 파이썬 | CLI 는 `uv tool install kwcli`, 파이썬은 저장소 클론 후 `uv sync` · 3.13+ | `pip install kiwoom-client` · 3.10+ |
+| 설치 · 파이썬 | `pip install kwcli`(CLI + `kiwoom` 패키지, pandas 필수) · 3.13+ | `pip install kiwoom-client`(pandas 선택) · 3.10+ |
 | 호출 | `get_client().fetch_page(api_id=..., path=..., body=...)` | TR별 메서드와 `.pyi` 자동완성, sync · async |
 | 키 없이 | API 스펙 검색 MCP | 가상 시세 · 종이 거래 데모 |
 | 범위 | 337개 (미국주식 129 포함) | 국내주식 182개 + 실시간 · 조건검색. 미국주식: 지원 예정(진행 중) |

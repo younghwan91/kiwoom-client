@@ -167,8 +167,8 @@ Which entry is read:
 2. else ``is_mock`` → the per-server entry (``kiwoom-demo``/``kiwoom-real``),
    then the current alias, or the only alias, on that server — what a
    default ``kiwoomcli setup`` (alias ``모의계좌``/``실전계좌``) leaves.
-3. else the alias ``kiwoomcli`` marks as current.
-4. else it raises; it never falls back to the live server on its own.
+3. else the alias ``kiwoomcli`` marks as current, only if it is a mock alias.
+4. else it raises; the live server needs ``profile=`` or ``is_mock=False``.
 
 Args:
     profile: Account alias from ``kiwoomcli setup``.

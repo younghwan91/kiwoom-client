@@ -134,7 +134,7 @@ Kiwoom publishes the official repository [Kiwoom-REST-API](https://github.com/Ki
 
 | | Kiwoom official | kiwoom-client |
 |---|---|---|
-| Install · Python | CLI via `uv tool install kwcli`; Python use via repo clone + `uv sync` · 3.13+ | `pip install kiwoom-client` · 3.10+ |
+| Install · Python | `pip install kwcli` (CLI + `kiwoom` package, pandas required) · 3.13+ | `pip install kiwoom-client` (pandas optional) · 3.10+ |
 | Calls | `get_client().fetch_page(api_id=..., path=..., body=...)` | One method per TR with `.pyi` autocomplete, sync · async |
 | Without a key | API spec search MCP | Demo with synthetic prices and paper trading |
 | Coverage | 337 APIs (incl. 129 US stocks) | 182 domestic REST + real-time · condition search. US stocks: planned (in progress) |

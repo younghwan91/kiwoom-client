@@ -114,11 +114,22 @@ def test_unknown_profile_needs_is_mock(keyring):
     assert read_keychain(profile="x", is_mock=True).is_mock is True
 
 
-def test_current_profile_used_when_nothing_given(keyring, settings):
-    settings({"profiles": {"a": {"mode": "real"}}, "current_profile": "a"})
+def test_current_mock_profile_used_when_nothing_given(keyring, settings):
+    settings({"profiles": {"a": {"mode": "demo"}}, "current_profile": "a"})
     keyring.store(profile_service("a"))
     creds = read_keychain()
-    assert creds.profile == "a" and creds.is_mock is False
+    assert creds.profile == "a" and creds.is_mock is True
+
+
+def test_current_live_profile_is_not_used_implicitly(keyring, settings):
+    """A live alias marked current in kiwoomcli must be named to be used."""
+    settings({"profiles": {"a": {"mode": "real"}}, "current_profile": "a"})
+    keyring.store(profile_service("a"))
+    with pytest.raises(KiwoomKeychainError, match="모의투자 별칭이 아닙니다"):
+        read_keychain()
+    assert keyring.calls == []
+    assert read_keychain(profile="a").is_mock is False
+    assert read_keychain(is_mock=False).profile == "a"
 
 
 def test_nothing_to_go_on_raises_instead_of_guessing_live(keyring):
