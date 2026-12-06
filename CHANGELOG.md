@@ -7,6 +7,9 @@
 
 ### Added
 
+- `KiwoomAPI.from_keychain()` / `AsyncKiwoomAPI.from_keychain()` — 키움 공식 CLI 가 `kiwoomcli setup` 으로 OS 키체인(macOS 키체인·Windows 자격 증명 관리자·Linux Secret Service)에 저장한 앱키·시크릿을 읽어 클라이언트를 만듭니다. 새 선택 설치 `pip install "kiwoom-client[keychain]"`(keyring·platformdirs)가 필요하고, 기본 설치와 `from_env()` 동작은 그대로입니다. `profile=`(setup 때의 계좌 별칭)·`is_mock=`·공식 `settings.json` 의 현재 별칭 순으로 항목을 고르며, 정할 수 없거나 별칭의 서버와 `is_mock` 이 다르면 실전 서버로 짐작하지 않고 `KiwoomKeychainError` 를 냅니다. 키체인에 쓰거나 지우지 않고, 키·시크릿을 로그나 예외 메시지에 넣지 않습니다
+- 문서: [공식 SDK와 무엇이 다른가](docs/vs-official.md)(·영문)와 README(한·영) 요약 절 — 키움 공식 저장소(`kwcli`·`kiwoomcli`)와 설치·파이썬 버전·호출 방식·비동기·키 저장·다루는 API 를 비교하고, 공식 쪽이 나은 경우와 `fetch_page` 코드·`kiwoomcli setup` 키를 옮기는 방법을 적었습니다. 미국주식은 "지원 예정(진행 중)"으로 표기합니다
+
 - 문서: `ROADMAP.md` — 정적 감사에서 남은 Medium·Low 항목과 구조 개선 방향을 우선순위별로 정리하고 GitHub 이슈(#172–#181)와 연결했습니다
 - 문서: `ARCHITECTURE.md`(데이터 흐름·모듈 의존 관계·외부 API·파일·환경변수 표)와 `AUDIT_MASTER.md`(정적 감사 결과와 패치 로드맵)를 더했고, README(한·영)에 설치 → 키 준비 → 실행 순서, 주요 설정 값, 프로젝트 구조를 넣었습니다
 - 문서: 쿡북 [외국인·기관 일자별 순매수](docs/cookbook/investor-flow.md)(·영문) — `ka10059` 를 DataFrame 으로 만들고 연속 순매수 일수·최근 5일 합계를 구하는 예제. 금액(백만원)·수량(천주·단주) 단위를 밝힙니다
@@ -37,6 +40,7 @@
 
 ### Fixed
 
+- 문서: [왜 kiwoom-client 인가](docs/why.md)(·영문)의 키움 공식 저장소 라이선스를 현재 `LICENSE.md`·`NOTICE` 에 맞춰 Apache-2.0 으로 고쳤습니다
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다

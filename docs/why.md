@@ -33,9 +33,9 @@ REST 에 아직 없을 수 있으니, 꼭 필요한 TR 은 [키움 REST API 가�
 
 | 저장소 / 패키지 | 최신 (올린 날) | 파이썬 | 라이선스 | README 에 적힌 내용 |
 |---|---|---|---|---|
-| [Kiwoom-Securities/Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · PyPI `kwcli` | `kwcli` 1.0.3 (2026-09) | ≥ 3.13 | 키움증권 자체 라이선스(키움 OpenAPI 이용 목적으로 사용 허락) | API 337종 스펙(국내주식·**미국주식**), 함수별 예제 362개, Postman 컬렉션, CLI `kiwoomcli`(설정·doctor, 프로필, 실시간 `--named` 출력), MCP 서버 2종(키 없이 쓰는 스펙 검색용·실행용 — 주문은 명시 허용 시에만). 토큰은 디스크에 캐시해 프로세스끼리 나눠 쓰고, 클라이언트 쪽 호출 속도 조절은 없이 간격을 두라고 안내 |
+| [Kiwoom-Securities/Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · PyPI `kwcli` | `kwcli` 1.0.3 (2026-09) | ≥ 3.13 | Apache-2.0 (`LICENSE.md`·`NOTICE`, 2026-12 확인) | API 337종 스펙(국내주식·**미국주식**), 함수별 예제 362개, Postman 컬렉션, CLI `kiwoomcli`(설정·doctor, 프로필, 실시간 `--named` 출력), MCP 서버 2종(키 없이 쓰는 스펙 검색용·실행용 — 주문은 명시 허용 시에만). 토큰은 디스크에 캐시해 프로세스끼리 나눠 쓰고, 클라이언트 쪽 호출 속도 조절은 없이 간격을 두라고 안내 |
 
-키움증권이 직접 내는 저장소라 API 스펙의 정본에 가장 가깝고, 미국주식까지 다룹니다. 아래 비교는 이 공식 도구와 겹치는 부분이 있다는 것을 전제로 읽어 주세요.
+키움증권이 직접 내는 저장소라 API 스펙의 정본에 가장 가깝고, 미국주식까지 다룹니다. 항목별 비교와 옮겨 오는 방법은 [공식 SDK와 무엇이 다른가](vs-official.md)에 있습니다. 아래 비교는 이 공식 도구와 겹치는 부분이 있다는 것을 전제로 읽어 주세요.
 
 ### MCP 서버
 
