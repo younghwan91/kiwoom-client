@@ -25,8 +25,9 @@ class TestAsyncRateLimiter:
         for _ in range(4):
             await limiter.acquire("ka10001")
         elapsed = time.monotonic() - start
-        # 2 burst free, 2 more at 100/s → 최소 ~0.02s
-        assert elapsed >= 0.015
+        # 2 burst free, 2 more at 100/s → 이론상 0.02s. Windows 는 타이머 해상도 때문에
+        # asyncio.sleep 이 조금 일찍 깨어 0.0149999… 가 나온 적이 있다 — 여유를 둔다.
+        assert elapsed >= 0.012
 
     async def test_keys_are_independent(self):
         limiter = AsyncPerKeyRateLimiter(rate=1.0, capacity=1)
