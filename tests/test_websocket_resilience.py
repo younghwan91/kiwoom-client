@@ -267,7 +267,7 @@ class TestLoginTimeout:
         scripted.append(silent)
         ws = KiwoomWebSocket("tok", ws_url="ws://fake", login_timeout=0.05)
 
-        with pytest.raises(KiwoomWebSocketError, match="LOGIN 응답을 0.05초"):
+        with pytest.raises(KiwoomWebSocketError, match=r"LOGIN 응답을 0\.05초"):
             await asyncio.wait_for(ws.connect(), 2.0)
         assert silent.closed
         assert ws._ws is None
