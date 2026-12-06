@@ -36,6 +36,8 @@ You need a Kiwoom Securities account to apply. The portal's service page links t
 Click **API 사용신청** (apply for API use) at the top right of the [portal](https://openapi.kiwoom.com), log in, read the
 terms and notes, and click **신청하기** (apply). A KakaoTalk message confirms the application.
 
+<a id="register-ip"></a>
+
 ## 3. Register your IP — the step most people miss
 
 Kiwoom **only accepts API authentication from registered IP addresses.** Register the public IP of the computer you

@@ -68,7 +68,7 @@ Let each place issue its own token (the default behaviour).
 Kiwoom accepts authentication only from IPs registered on the portal. Kiwoom's own client groups 8010, 8040, 8050 and
 8103 as "device authentication failed". Check that this computer's public IP is registered on the
 [portal](https://openapi.kiwoom.com) and that your home IP hasn't changed. How to register:
-[Getting an API key](api-key.md#3-register-your-ip--the-step-most-people-miss).
+[Getting an API key](api-key.md#register-ip).
 
 ### Token issuance fails — `KiwoomAuthError`
 
