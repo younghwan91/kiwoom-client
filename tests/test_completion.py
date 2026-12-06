@@ -163,8 +163,15 @@ def _bash_complete(script: str, words: list[str], tmp_path) -> list[str]:
 @pytest.mark.parametrize(
     ("words", "expected"),
     [
-        (["kiwoom", ""], ["quote", "chart", "balance", "find", "endpoints", "completion"]),
+        (["kiwoom", ""],
+         ["quote", "chart", "balance", "find", "endpoints", "call", "completion"]),
         (["kiwoom", "ch"], ["chart"]),
+        # call offers read-only targets only: never the order module's methods.
+        (["kiwoom", "call", "order.b"], []),
+        (["kiwoom", "call", "kt1000"], []),
+        (["kiwoom", "call", "us.order."], ["us.order.orderable_quantity"]),
+        (["kiwoom", "call", "chart.stock_d"], ["chart.stock_daily_chart"]),
+        (["kiwoom", "call", "ka10081", "--max"], ["--max-pages"]),
         (["kiwoom", "chart", "005930", "--mi"], ["--minute"]),
         (["kiwoom", "--demo", "balance", "--exchange", ""], ["KRX", "NXT"]),
         (
@@ -183,6 +190,7 @@ def _bash_complete(script: str, words: list[str], tmp_path) -> list[str]:
         ),
         (["kiwoom", "endpoints", "chart.stock_d"], ["chart.stock_daily_chart"]),
         (["kiwoom", "completion", "p"], ["powershell"]),
+        (["kiwoom", "quote", "005930", "--format", "j"], ["json", "jsonl"]),
         (["kiwoom-client-mcp", "config", "claude-"], ["claude-code", "claude-desktop"]),
         (["kiwoom-client-mcp", "config", "codex", "--launcher", ""], ["uvx", "installed"]),
         (["kiwoom-client-mcp", "--toolsets", "char"], ["chart"]),
