@@ -11,6 +11,7 @@
 - 조건검색: ``ConditionSearch`` 메서드가 만드는 페이로드의 ``trnm``
 - 실시간: ``kiwoom_client.websocket.REALTIME_TYPES``
 - 오류코드: ``kiwoom_client.spec.error_codes()`` (공식 명세) + 예외 클래스·``error_hint``
+- OpenAPI 3.1: ``docs/openapi.json`` (``scripts/gen_openapi.py``, TR 카탈로그의 REST TR 전부)
 
 ``tests/test_generated_docs.py`` 가 생성 결과와 커밋된 파일이 같은지 본다 — 엔드포인트를 더하거나
 이름을 바꾸면 이 스크립트를 다시 돌려 같이 커밋한다.
@@ -44,6 +45,7 @@ from kiwoom_client.domestic.condition_search import ConditionSearch  # noqa: E40
 from kiwoom_client.websocket import REALTIME_TYPES  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_openapi  # noqa: E402  (scripts/gen_openapi.py — OpenAPI 3.1 문서)
 import gen_reference  # noqa: E402  (scripts/gen_reference.py — 필드 레퍼런스)
 
 REPO_URL = "https://github.com/younghwan91/kiwoom-client"
@@ -975,6 +977,14 @@ def render_skill_endpoints() -> str:
     ])
 
 
+def render_openapi() -> str:
+    eps = rest_endpoints()
+    return gen_openapi.render(
+        {ep.api_id: (ep.call, ep.name_en) for ep in eps},
+        {ep.api_id for ep in eps if ep.is_order},
+    )
+
+
 # --------------------------------------------------------------------------- 진입점
 
 #: 생성 파일 경로(레포 루트 기준) → 렌더 함수.
@@ -989,6 +999,7 @@ TARGETS: dict[str, Callable[[], str]] = {
     SKILL_ENDPOINTS_PATH: render_skill_endpoints,
     ERROR_CODES_PATH: render_error_codes,
     ERROR_CODES_EN_PATH: render_error_codes_en,
+    gen_openapi.OPENAPI_PATH: render_openapi,
     **gen_reference.targets(),
 }
 
