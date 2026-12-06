@@ -113,11 +113,6 @@ class TestOddBodies:
             with pytest.raises(ValueError):
                 client.request(PATH, "ka10001")
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="a JSON array/scalar body hits data['cont-yn'] = ... and raises a bare "
-        "TypeError instead of a KiwoomError (base.py:399-402)",
-    )
     def test_non_object_json_body_is_a_kiwoom_error(self, httpx_mock):
         httpx_mock.add_response(url=URL, json=[{"return_code": 0}])
         with _client() as client:
