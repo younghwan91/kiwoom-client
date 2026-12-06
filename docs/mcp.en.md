@@ -165,7 +165,7 @@ A regression test (`tests/test_mcp_order_safety_regression.py`) checks that ever
 
 `order_preview` sends nothing. Apart from a stock-list lookup (ka10099) when you give a name, it makes no network call. It returns:
 
-- the price snapped to the tick size (down for a buy, up for a sell)
+- the price snapped to the tick size (down for a buy, up for a sell); an ETF/ETN/ELW found in the cached stock listing is not snapped — its price goes as given and Kiwoom checks the tick
 - field checks
 - the estimated amount
 - warnings

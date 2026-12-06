@@ -22,6 +22,7 @@ from typing import Any
 from mcp import types
 
 from kiwoom_client import spec
+from kiwoom_client.codes import StockListMarket
 from kiwoom_client.mcp.codes import (
     EXCHANGES,
     LIMIT_PRICE_TRADE_TYPES,
@@ -34,6 +35,7 @@ from kiwoom_client.mcp.orders.checks import market_checks
 from kiwoom_client.mcp.orders.confirm import normalize_params
 from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate, order_facts
 from kiwoom_client.mcp.tools import discover_rest_tools
+from kiwoom_client.stocks import StockCache
 from kiwoom_client.tick_size import round_to_tick, tick_size
 
 TOOL_NAME = "order_preview"
@@ -123,12 +125,14 @@ def _positive_int(value: Any, field: str) -> int:
         The number.
 
     Raises:
-        ValueError: if it is not a number, not whole, or not positive.
+        ValueError: if it is not a finite number, not whole, or not positive.
     """
     try:
         number = Decimal(str(value).strip().replace(",", ""))
     except InvalidOperation as exc:
         raise ValueError(f"{field} 는 숫자여야 합니다: {value!r}") from exc
+    if not number.is_finite():
+        raise ValueError(f"{field} 는 유한한 숫자여야 합니다(Infinity·NaN 불가): {value!r}")
     if number <= 0 or number != number.to_integral_value():
         raise ValueError(f"{field} 는 양의 정수여야 합니다: {value!r}")
     return int(number)
@@ -145,12 +149,14 @@ def _price(value: Any, field: str = "ord_uv") -> Decimal:
         The price as a ``Decimal``.
 
     Raises:
-        ValueError: if it is not a number or not positive.
+        ValueError: if it is not a finite number or not positive.
     """
     try:
         price = Decimal(str(value).strip().replace(",", ""))
     except InvalidOperation as exc:
         raise ValueError(f"{field} 는 숫자여야 합니다: {value!r}") from exc
+    if not price.is_finite():
+        raise ValueError(f"{field} 는 유한한 숫자여야 합니다(Infinity·NaN 불가): {value!r}")
     if price <= 0:
         raise ValueError(f"{field} 는 0보다 커야 합니다: {value!r}")
     return price
@@ -171,6 +177,87 @@ def _snap(price: Decimal, side: str) -> Decimal:
     if side == "buy" or down == price:
         return down
     return down + tick_size(down)
+
+
+#: ka10099 markets (``mrkt_tp``/``marketCode``) whose quotes don't follow the
+#: stock tick table in :mod:`kiwoom_client.tick_size`. Their prices are sent as
+#: given, never snapped or refused by that table.
+NON_STOCK_TICK_MARKETS: dict[str, str] = {
+    StockListMarket.ETF.value: "ETF",
+    StockListMarket.ETN.value: "ETN",
+    StockListMarket.LOSS_LIMITED_ETN.value: "ETN",
+    StockListMarket.VOLATILITY_ETN.value: "ETN",
+    StockListMarket.ELW.value: "ELW",
+}
+
+
+def cached_instrument(api: Any, stk_cd: str) -> str | None:
+    """``ETF``/``ETN``/``ELW`` when the client's ka10099 cache lists ``stk_cd``
+    in one of :data:`NON_STOCK_TICK_MARKETS`; makes no request.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``, or ``None``.
+        stk_cd: Stock code.
+
+    Returns:
+        The instrument label, or ``None`` for a stock or an unknown code (the
+        stock tick table then applies, as before).
+    """
+    cache = getattr(api, "_stock_cache", None)
+    if not isinstance(cache, StockCache):
+        return None
+    for market in cache.markets_of(str(stk_cd).strip().upper()):
+        label = NON_STOCK_TICK_MARKETS.get(market)
+        if label is not None:
+            return label
+    return None
+
+
+def instrument_of(api: Any, arguments: dict[str, Any]) -> str | None:
+    """:func:`cached_instrument` for the stock in resolved tool arguments.
+
+    ``order_preview`` and the high-level order tools both call this, so the
+    two build the same order (and the confirm token matches).
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``, or ``None``.
+        arguments: Tool arguments after :func:`resolve_stock`.
+
+    Returns:
+        The instrument label, or ``None`` (raw TR mode, no stock, or a stock).
+    """
+    if api is None or arguments.get("tool") not in (None, ""):
+        return None
+    stk_cd = str(_first(arguments, "stk_cd", "stock") or "").strip().upper()
+    return cached_instrument(api, stk_cd) if stk_cd else None
+
+
+def _as_given(price: Decimal, instrument: str, warnings: list[str]) -> Decimal:
+    """An ETF/ETN/ELW price, unsnapped: the stock tick table doesn't apply.
+
+    Kiwoom checks the instrument's own tick rule; nothing here guesses it.
+
+    Args:
+        price: Requested (positive, finite) price.
+        instrument: ``ETF``, ``ETN`` or ``ELW``.
+        warnings: List the "not adjusted" warning is added to.
+
+    Returns:
+        ``price`` as a whole number of won.
+
+    Raises:
+        ValueError: if ``price`` has a fraction of a won.
+    """
+    if price != price.to_integral_value():
+        raise ValueError(
+            f"{instrument} 단가 {price} 는 원 단위 정수로 넣으세요 — {instrument} 는 주식 "
+            "호가단위 표를 쓰지 않아 단가를 맞춰 드리지 않습니다"
+        )
+    warnings.append(
+        f"{instrument} 종목은 주식 호가단위 표를 쓰지 않아 단가를 맞추지 않았습니다 — "
+        f"{int(price):,}원 그대로 보내며, {instrument} 호가단위에 맞지 않으면 키움이 거부합니다"
+    )
+    return Decimal(int(price))
 
 
 def _first(arguments: dict[str, Any], *names: str) -> Any:
@@ -253,7 +340,9 @@ def _disabled_warning(order_tools_enabled: bool, warnings: list[str]) -> None:
         )
 
 
-def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[str, Any]:
+def preview_order(
+    arguments: dict[str, Any], *, order_tools_enabled: bool, instrument: str | None = None
+) -> dict[str, Any]:
     """Validate and normalise one new stock order (buy/sell). Pure: no I/O.
 
     Accepts the TR field names (``stk_cd``/``ord_qty``/``ord_uv``) or the
@@ -265,6 +354,9 @@ def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> di
             exchange).
         order_tools_enabled: Whether order tools are registered (reported, and
             a warning when not).
+        instrument: ``ETF``/``ETN``/``ELW`` when known (:func:`instrument_of`):
+            the price is then sent as given (whole won), not snapped to the
+            stock tick table. ``None`` snaps as before.
 
     Returns:
         ``{"sent": False, "summary", "would_call", "params", "price",
@@ -310,12 +402,15 @@ def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> di
             warnings.append(f"{trde_label} 주문은 단가를 쓰지 않습니다 — ord_uv 를 비웠습니다")
     elif has_price:
         requested = _price(raw_price)
-        adjusted = _snap(requested, side)
+        if instrument:
+            adjusted = _as_given(requested, instrument, warnings)
+        else:
+            adjusted = _snap(requested, side)
         ord_uv = str(adjusted)
         price_info = {
             "requested": str(requested),
             "adjusted": ord_uv,
-            "tick_size": str(tick_size(adjusted)),
+            "tick_size": None if instrument else str(tick_size(adjusted)),
             "changed": adjusted != requested,
         }
         if adjusted != requested:
@@ -376,17 +471,23 @@ def _order_no(arguments: dict[str, Any]) -> str:
     return order_no
 
 
-def preview_modify(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[str, Any]:
+def preview_modify(
+    arguments: dict[str, Any], *, order_tools_enabled: bool, instrument: str | None = None
+) -> dict[str, Any]:
     """Validate and normalise a price/quantity change of an open order. Pure.
 
     The price must be on a tick. With ``side`` it is snapped like a new order
     (buy down, sell up); without it an off-tick price is an error, since the
-    safe direction depends on the original order's side.
+    safe direction depends on the original order's side. For a known
+    ETF/ETN/ELW (``instrument``) the stock tick table doesn't apply: the price
+    is sent as given (whole won) and Kiwoom checks the tick.
 
     Args:
         arguments: Tool arguments (``order_no``, stock, quantity, price,
             optional ``side``, exchange).
         order_tools_enabled: Whether order tools are registered.
+        instrument: ``ETF``/``ETN``/``ELW`` when known (:func:`instrument_of`),
+            else ``None``.
 
     Returns:
         The preview dict for ``order_modify_order`` (same keys as
@@ -407,7 +508,9 @@ def preview_modify(arguments: dict[str, Any], *, order_tools_enabled: bool) -> d
         )
     requested = _price(raw_price, "price")
     side = str(arguments.get("side", "")).strip().lower()
-    if side in _SIDES:
+    if instrument:
+        adjusted = _as_given(requested, instrument, warnings)
+    elif side in _SIDES:
         adjusted = _snap(requested, side)
         if adjusted != requested:
             direction = "내림" if side == "buy" else "올림"
@@ -435,7 +538,8 @@ def preview_modify(arguments: dict[str, Any], *, order_tools_enabled: bool) -> d
         "would_call": MODIFY_TOOL,
         "params": params,
         "price": {"requested": str(requested), "adjusted": str(adjusted),
-                  "tick_size": str(tick_size(adjusted)), "changed": adjusted != requested},
+                  "tick_size": None if instrument else str(tick_size(adjusted)),
+                  "changed": adjusted != requested},
         "estimated_amount": int(adjusted * qty),
         "order_tools_enabled": order_tools_enabled,
         "warnings": warnings,
@@ -564,12 +668,16 @@ def preview_tr(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[
     }
 
 
-def preview_any(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[str, Any]:
+def preview_any(
+    arguments: dict[str, Any], *, order_tools_enabled: bool, instrument: str | None = None
+) -> dict[str, Any]:
     """Dispatch on ``tool`` (raw TR mode) or ``action`` (new/modify/cancel). Pure.
 
     Args:
         arguments: Tool arguments; ``tool`` wins over ``action`` (default ``new``).
         order_tools_enabled: Whether order tools are registered.
+        instrument: ``ETF``/``ETN``/``ELW`` when known (:func:`instrument_of`);
+            passed to :func:`preview_order`/:func:`preview_modify`.
 
     Returns:
         The preview dict from the matching ``preview_*`` function.
@@ -581,9 +689,13 @@ def preview_any(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict
         return preview_tr(arguments, order_tools_enabled=order_tools_enabled)
     action = str(arguments.get("action") or "new").strip().lower()
     if action == "new":
-        return preview_order(arguments, order_tools_enabled=order_tools_enabled)
+        return preview_order(
+            arguments, order_tools_enabled=order_tools_enabled, instrument=instrument
+        )
     if action == "modify":
-        return preview_modify(arguments, order_tools_enabled=order_tools_enabled)
+        return preview_modify(
+            arguments, order_tools_enabled=order_tools_enabled, instrument=instrument
+        )
     if action == "cancel":
         return preview_cancel(arguments, order_tools_enabled=order_tools_enabled)
     raise ValueError(f"action 은 {'/'.join(ACTIONS)} 중 하나여야 합니다: {action!r}")
@@ -646,7 +758,11 @@ async def build_preview(
         ValueError: if the stock can't be resolved or the order can't be formed.
     """
     resolved = await resolve_stock(api, arguments)
-    result = preview_any(resolved, order_tools_enabled=order_tools_enabled)
+    result = preview_any(
+        resolved,
+        order_tools_enabled=order_tools_enabled,
+        instrument=instrument_of(api, resolved),
+    )
     result["errors"] = []
     if api is not None:
         checks = await market_checks(api, result)
