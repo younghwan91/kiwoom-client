@@ -382,6 +382,13 @@ def preview_tr(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[
     amount = None
     qty = params.get("ord_qty") or params.get("mdfy_qty")
     price = params.get("ord_uv") or params.get("mdfy_uv")
+    if price and str(params.get("trde_tp", "")).strip() in NO_PRICE_TRADE_TYPES:
+        warnings.append(
+            f"trde_tp={params['trde_tp']} 는 거래소가 가격을 정하는 주문이라 "
+            "단가(ord_uv)를 쓰지 않습니다 — 예상금액은 계산하지 않고, "
+            "금액 한도는 상한가로 검사합니다"
+        )
+        price = None
     if qty and price:
         try:
             amount = int(Decimal(price) * Decimal(qty))

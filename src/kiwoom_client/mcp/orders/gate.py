@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from kiwoom_client.mcp.codes import NO_PRICE_TRADE_TYPES
 from kiwoom_client.mcp.orders.audit import AuditLog, summarize_response
 from kiwoom_client.mcp.orders.confirm import ConfirmTokens, canonical, normalize_params
 from kiwoom_client.mcp.orders.fields import unknown_fields
@@ -118,11 +119,16 @@ def order_facts(call: OrderCall) -> OrderFacts:
         kind, qty, price = "cancel", body.get("cncl_qty"), None
     else:
         kind, qty, price = "other", None, None
+    if kind == "new" and str(body.get("trde_tp", "")).strip() in NO_PRICE_TRADE_TYPES:
+        # The exchange prices these (시장가·최유리·최우선 …) and ignores ord_uv, so
+        # a small or zero ord_uv must not shrink the amount: bound it by the upper limit.
+        price = None
+    unit = None if price is None else _int(price)
     return OrderFacts(
         kind=kind,
         stock=stock,
         qty=None if qty is None else _int(qty),
-        price=None if price is None else _int(price),
+        price=unit if unit is not None and unit > 0 else None,
     )
 
 
