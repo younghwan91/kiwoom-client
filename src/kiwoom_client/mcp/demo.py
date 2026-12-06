@@ -14,8 +14,9 @@ import os
 from collections.abc import Mapping
 
 from kiwoom_client._env import parse_bool
+from kiwoom_client.config import ENV_MCP_DEMO
 
-ENV_VAR = "KIWOOM_MCP_DEMO"
+ENV_VAR = ENV_MCP_DEMO  # "KIWOOM_MCP_DEMO"
 AUTO = "auto"
 
 

@@ -7,6 +7,8 @@ they are long enough that four characters reveal little.
 
 from __future__ import annotations
 
+from kiwoom_client.config import SERVERS
+
 __all__ = ["mask_secret", "server_label", "token_state"]
 
 _MASK = "****"
@@ -35,8 +37,8 @@ def server_label(base_url: str) -> str:
     """``"mock"``, ``"live"``, ``"demo"`` or ``"custom"`` for a REST base URL."""
     if "kiwoom-client.invalid" in base_url:
         return "demo"  # kiwoom_client.demo.DEMO_BASE_URL
-    if "mockapi.kiwoom.com" in base_url:
+    if SERVERS.mock_host in base_url:  # checked first: it contains the live host
         return "mock"
-    if "api.kiwoom.com" in base_url:
+    if SERVERS.prod_host in base_url:
         return "live"
     return "custom"

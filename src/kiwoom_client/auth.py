@@ -8,13 +8,14 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypedDict, runtime_checkable
 
 import httpx
 
 from kiwoom_client import _token_file
 from kiwoom_client._errors import KiwoomError, error_hint, parse_error_code
 from kiwoom_client._redact import mask_secret, token_state
+from kiwoom_client.config import TOKEN
 
 #: Kiwoom's ``expires_dt`` is Korean wall time.
 _KST = timezone(timedelta(hours=9))
@@ -94,7 +95,10 @@ class AsyncTokenProvider(Protocol):
 class _TokenCache:
     """Token + expiry bookkeeping shared by the sync and async auth clients."""
 
-    DEFAULT_EXPIRY_MARGIN = 60.0
+    #: Reissue this many seconds before expiry (kiwoom_client.config.TOKEN).
+    DEFAULT_EXPIRY_MARGIN = TOKEN.expiry_margin
+    #: Seconds before a token issue/revoke request gives up.
+    DEFAULT_TIMEOUT = TOKEN.timeout
 
     def __init__(
         self,
@@ -213,7 +217,23 @@ class _TokenCache:
         return None
 
 
-def _token_request_body(app_key: str, app_secret: str) -> dict[str, str]:
+class _TokenRequestBody(TypedDict):
+    """JSON body of ``POST /oauth2/token`` (au10001). Type only: still a plain dict."""
+
+    grant_type: str
+    appkey: str
+    secretkey: str
+
+
+class _RevokeRequestBody(TypedDict):
+    """JSON body of ``POST /oauth2/revoke`` (au10002). Type only: still a plain dict."""
+
+    appkey: str
+    secretkey: str
+    token: str
+
+
+def _token_request_body(app_key: str, app_secret: str) -> _TokenRequestBody:
     return {
         "grant_type": "client_credentials",
         "appkey": app_key,
@@ -221,7 +241,7 @@ def _token_request_body(app_key: str, app_secret: str) -> dict[str, str]:
     }
 
 
-def _revoke_request_body(app_key: str, app_secret: str, token: str) -> dict[str, str]:
+def _revoke_request_body(app_key: str, app_secret: str, token: str) -> _RevokeRequestBody:
     return {"appkey": app_key, "secretkey": app_secret, "token": token}
 
 
@@ -254,7 +274,7 @@ class KiwoomAuth(_TokenCache):
         base_url: str,
         expiry_margin: float = _TokenCache.DEFAULT_EXPIRY_MARGIN,
         *,
-        timeout: float | httpx.Timeout = 30.0,
+        timeout: float | httpx.Timeout = _TokenCache.DEFAULT_TIMEOUT,
         token_cache: str | os.PathLike[str] | None = None,
     ):
         super().__init__(expiry_margin, token_cache)
@@ -373,7 +393,7 @@ class AsyncKiwoomAuth(_TokenCache):
         base_url: str,
         expiry_margin: float = _TokenCache.DEFAULT_EXPIRY_MARGIN,
         *,
-        timeout: float | httpx.Timeout = 30.0,
+        timeout: float | httpx.Timeout = _TokenCache.DEFAULT_TIMEOUT,
         token_cache: str | os.PathLike[str] | None = None,
     ):
         super().__init__(expiry_margin, token_cache)

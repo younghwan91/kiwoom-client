@@ -12,6 +12,7 @@ import httpx
 from kiwoom_client._errors import KiwoomError, error_hint, parse_error_code
 from kiwoom_client._redact import mask_secret, server_label, token_state
 from kiwoom_client.auth import AsyncTokenProvider, TokenProvider
+from kiwoom_client.config import HTTP, SERVERS
 from kiwoom_client.rate_limiter import AsyncPerKeyRateLimiter, PerKeyRateLimiter
 
 #: DEBUG-level request tracing: api-id, path, HTTP status, return_code, retries.
@@ -152,14 +153,21 @@ class ClientProtocol(Protocol[ResponseT]):
 class _ClientCore:
     """URL resolution, headers, and response checking shared by both clients."""
 
-    PROD_URL = "https://api.kiwoom.com"
-    MOCK_URL = "https://mockapi.kiwoom.com"
+    # Values come from kiwoom_client.config; these names stay as aliases.
+    PROD_URL = SERVERS.rest_prod_url
+    MOCK_URL = SERVERS.rest_mock_url
 
     # Defaults tuned to the measured Kiwoom per-TR limit (1 req/s, burst 2).
-    DEFAULT_RATE_LIMIT = 1.0
-    DEFAULT_RATE_BURST = 2
+    DEFAULT_RATE_LIMIT = HTTP.rate_limit
+    DEFAULT_RATE_BURST = HTTP.rate_burst
     #: Seconds before an HTTP request gives up (connect/read/write/pool).
-    DEFAULT_TIMEOUT = 30.0
+    DEFAULT_TIMEOUT = HTTP.timeout
+    #: Automatic retries on HTTP 429 / return_code 5.
+    DEFAULT_MAX_RETRIES = HTTP.max_retries
+    #: Base seconds before a retry (attempt n waits n times this).
+    DEFAULT_RETRY_BACKOFF = HTTP.retry_backoff
+    #: Safety limit on the pages ``request_all`` fetches.
+    DEFAULT_MAX_PAGES = HTTP.max_pages
 
     # Statuses that mean "your token is no longer good" — refresh and retry.
     TOKEN_ERROR_STATUSES = (401,)
@@ -296,8 +304,8 @@ class BaseClient(_ClientCore):
         is_mock: bool = False,
         rate_limit: float | None = _ClientCore.DEFAULT_RATE_LIMIT,
         rate_burst: int = _ClientCore.DEFAULT_RATE_BURST,
-        max_retries: int = 3,
-        retry_backoff: float = 1.1,
+        max_retries: int = _ClientCore.DEFAULT_MAX_RETRIES,
+        retry_backoff: float = _ClientCore.DEFAULT_RETRY_BACKOFF,
         token_provider: TokenProvider | None = None,
         *,
         timeout: float | httpx.Timeout = _ClientCore.DEFAULT_TIMEOUT,
@@ -436,7 +444,7 @@ class BaseClient(_ClientCore):
         api_id: str,
         body: dict[str, Any] | None = None,
         data_key: str | None = None,
-        max_pages: int = 100,
+        max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
     ) -> list[dict[str, Any]]:
         """Auto-paginate through all pages of a Kiwoom API endpoint.
 
@@ -492,8 +500,8 @@ class AsyncBaseClient(_ClientCore):
         is_mock: bool = False,
         rate_limit: float | None = _ClientCore.DEFAULT_RATE_LIMIT,
         rate_burst: int = _ClientCore.DEFAULT_RATE_BURST,
-        max_retries: int = 3,
-        retry_backoff: float = 1.1,
+        max_retries: int = _ClientCore.DEFAULT_MAX_RETRIES,
+        retry_backoff: float = _ClientCore.DEFAULT_RETRY_BACKOFF,
         token_provider: AsyncTokenProvider | None = None,
         *,
         timeout: float | httpx.Timeout = _ClientCore.DEFAULT_TIMEOUT,
@@ -620,7 +628,7 @@ class AsyncBaseClient(_ClientCore):
         api_id: str,
         body: dict[str, Any] | None = None,
         data_key: str | None = None,
-        max_pages: int = 100,
+        max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
     ) -> list[dict[str, Any]]:
         """Auto-paginate through all pages of a Kiwoom API endpoint.
 

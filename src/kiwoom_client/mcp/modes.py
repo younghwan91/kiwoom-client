@@ -20,7 +20,9 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 
-ENV_VAR = "KIWOOM_MCP_MODE"
+from kiwoom_client.config import ENV_MCP_MODE
+
+ENV_VAR = ENV_MCP_MODE  # "KIWOOM_MCP_MODE"
 SMART = "smart"
 FULL = "full"
 DISCOVERY = "discovery"

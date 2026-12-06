@@ -15,9 +15,10 @@ import os
 from collections.abc import Mapping
 
 from kiwoom_client._registry import MODULE_NAMES
+from kiwoom_client.config import ENV_MCP_TOOLSETS
 
 #: Environment variable holding a comma-separated list of toolset names.
-ENV_VAR = "KIWOOM_MCP_TOOLSETS"
+ENV_VAR = ENV_MCP_TOOLSETS  # "KIWOOM_MCP_TOOLSETS"
 
 #: Valid toolset names — one per endpoint module, in facade order.
 TOOLSET_NAMES: tuple[str, ...] = MODULE_NAMES
