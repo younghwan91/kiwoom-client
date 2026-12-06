@@ -107,13 +107,61 @@ def _user_sid() -> str:
     return sid
 
 
-def _dacl_sddl(path: Path) -> str:
-    """The DACL of ``path`` as SDDL, read independently of the code under test."""
+def _sddl_api():
     import ctypes
     from ctypes import wintypes
 
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = wintypes.BOOL
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.LPWSTR),
+        ctypes.c_void_p,
+    ]
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.c_void_p,
+    ]
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    return ctypes, wintypes, advapi32, kernel32
+
+
+def _sd_to_sddl(sd, info: int) -> str:
+    ctypes, wintypes, advapi32, kernel32 = _sddl_api()
+    text = wintypes.LPWSTR()
+    ok = advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+        sd, 1, info, ctypes.byref(text), None
+    )
+    assert ok, ctypes.get_last_error()
+    try:
+        return str(text.value)
+    finally:
+        kernel32.LocalFree(text)
+
+
+def _sddl_form(sid: str) -> str:
+    """``sid`` as SDDL prints it — well-known accounts get aliases (RID 500 → ``LA``)."""
+    ctypes, _wintypes, advapi32, kernel32 = _sddl_api()
+    sd = ctypes.c_void_p()
+    ok = advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        f"O:{sid}", 1, ctypes.byref(sd), None
+    )
+    assert ok, ctypes.get_last_error()
+    try:
+        return _sd_to_sddl(sd, 1).removeprefix("O:")  # OWNER_SECURITY_INFORMATION
+    finally:
+        kernel32.LocalFree(sd)
+
+
+def _dacl_sddl(path: Path) -> str:
+    """The DACL of ``path`` as SDDL, read independently of the code under test."""
+    ctypes, wintypes, advapi32, kernel32 = _sddl_api()
     advapi32.GetNamedSecurityInfoW.restype = wintypes.DWORD
     advapi32.GetNamedSecurityInfoW.argtypes = [
         wintypes.LPCWSTR,
@@ -125,28 +173,11 @@ def _dacl_sddl(path: Path) -> str:
         ctypes.c_void_p,
         ctypes.POINTER(ctypes.c_void_p),
     ]
-    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = wintypes.BOOL
-    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
-        ctypes.c_void_p,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        ctypes.POINTER(wintypes.LPWSTR),
-        ctypes.c_void_p,
-    ]
-    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     sd = ctypes.c_void_p()
     err = advapi32.GetNamedSecurityInfoW(str(path), 1, 4, None, None, None, None, ctypes.byref(sd))
     assert err == 0, err
     try:
-        text = wintypes.LPWSTR()
-        ok = advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
-            sd, 1, 4, ctypes.byref(text), None
-        )
-        assert ok, ctypes.get_last_error()
-        try:
-            return str(text.value)
-        finally:
-            kernel32.LocalFree(text)
+        return _sd_to_sddl(sd, 4)  # DACL_SECURITY_INFORMATION
     finally:
         kernel32.LocalFree(sd)
 
@@ -168,7 +199,7 @@ FULL = {"FA", "0X1F01FF"}
 @windows_only
 class TestWindowsAclReal:
     def test_cache_file_and_new_directory_are_current_user_only(self, tmp_path):
-        sid = _user_sid()
+        sid = _sddl_form(_user_sid())
         path = tmp_path / "cache" / "t.json"
         _token_file.save(path, "k", "tok", time.time() + 3600)
         assert json.loads(path.read_text(encoding="utf-8"))["tokens"]["k"]["token"] == "tok"
@@ -194,5 +225,5 @@ class TestWindowsAclReal:
         _token_file.save(path, "b", "tb", time.time() + 3600)
         _token_file.drop(path, "a")
         _flags, aces = _parse(_dacl_sddl(path))
-        assert [a[3] for a in aces] == [_user_sid()]
+        assert [a[3] for a in aces] == [_sddl_form(_user_sid())]
         assert _token_file.load(path, "b") is not None
