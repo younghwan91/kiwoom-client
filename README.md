@@ -132,6 +132,10 @@ env = { KIWOOM_APP_KEY = "YOUR_APP_KEY", KIWOOM_APP_SECRET = "YOUR_APP_SECRET", 
 
 ## 설치와 환경 설정
 
+Python **3.10 이상**이 필요합니다.
+
+**1. 설치**
+
 ```bash
 pip install kiwoom-client            # 기본
 pip install 'kiwoom-client[pandas]'  # to_dataframe() 포함
@@ -139,13 +143,69 @@ pip install 'kiwoom-client[mcp]'     # MCP 서버 포함
 uv add kiwoom-client                 # uv 프로젝트
 ```
 
-Python **3.10 이상**이 필요합니다. 환경변수 목록은 [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)을 참고하세요.
+**2. 키 준비** — 작업 폴더에 `.env` 를 만듭니다([`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example) 참고). 키가 없으면 이 단계를 건너뛰고 데모로 실행하세요.
+
+```bash
+KIWOOM_APP_KEY=발급받은_앱키
+KIWOOM_APP_SECRET=발급받은_시크릿키
+KIWOOM_IS_MOCK=true
+```
+
+**3. 실행**
+
+```bash
+kiwoom --demo quote 삼성전자                     # 키 없이 가상 데이터로 시세 확인
+kiwoom --env-file .env --mock quote 삼성전자     # 모의투자 키로 시세 확인 (조회 전용 CLI)
+python my_script.py                              # KiwoomAPI.from_env(".env", is_mock=True) 를 쓰는 스크립트
+uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp doctor   # MCP 서버 설정 점검 (서버는 띄우지 않음)
+```
 
 | 구분 | 실전투자 | 모의투자 |
 |---|---|---|
 | `is_mock` | `False` (기본값) | `True` |
 | REST URL | `https://api.kiwoom.com` | `https://mockapi.kiwoom.com` |
 | WebSocket URL | `wss://api.kiwoom.com:10000` | `wss://mockapi.kiwoom.com:10000` |
+
+### 주요 설정 값
+
+`KiwoomAPI(...)`·`AsyncKiwoomAPI(...)`·`from_env(...)` 가 받는 값입니다. 기본값으로도 동작합니다.
+
+| 인자 | 기본값 | 뜻 |
+|---|---|---|
+| `is_mock` | `False` | `True` 면 모의투자 서버. **기본값은 실전 서버입니다** |
+| `rate_limit` · `rate_burst` | `1.0` · `2` | TR별 초당 요청 수와 순간 허용량. `rate_limit=None` 이면 끕니다 |
+| `max_retries` · `retry_backoff` | `3` · `1.1` | HTTP 429 · `return_code 5` 때 재시도 횟수와 대기 기준(초, 시도마다 늘어남) |
+| `timeout` | `30` | API · 토큰 요청의 HTTP 타임아웃(초) |
+| `expiry_margin` | `60` | 토큰 만료 몇 초 전에 새로 받을지 |
+| `token_cache` | 없음 | 토큰을 저장할 JSON 파일(0600). 다음 실행이 같은 토큰을 다시 씁니다 |
+| `validate_params` | `False` | `"warn"`·`"error"` 면 보내기 전에 요청 필드를 공식 명세와 대조합니다 |
+
+| 환경변수 | 뜻 |
+|---|---|
+| `KIWOOM_APP_KEY` · `KIWOOM_APP_SECRET` | 앱키 · 시크릿키 (`from_env` 와 MCP 서버가 읽음) |
+| `KIWOOM_IS_MOCK` | `true` 면 모의투자. 비우면 경고와 함께 실전 서버 |
+| `KIWOOM_TOKEN_CACHE` | `from_env` 의 `token_cache` |
+| `KIWOOM_MCP_*` | MCP 서버 모드 · 툴셋 · 주문 한도 · 감사 로그 — [MCP 서버 문서](https://younghwan91.github.io/kiwoom-client/mcp/) |
+
+전체 목록과 각 값이 쓰이는 위치는 [ARCHITECTURE.md](https://github.com/younghwan91/kiwoom-client/blob/main/ARCHITECTURE.md#환경변수)에 있습니다.
+
+## 프로젝트 구조
+
+```text
+src/kiwoom_client/
+├── __init__.py      KiwoomAPI · AsyncKiwoomAPI
+├── base.py          요청 · 재시도 · 속도 제한 · 오류 매핑
+├── auth.py          토큰 발급 · 갱신 · 캐시
+├── websocket.py     실시간 WebSocket
+├── parsing.py       to_dataframe · to_ohlcv
+├── domestic/        REST 모듈 15개 (TR 하나 = 메서드 하나)
+├── spec/            TR 요청 · 응답 필드 카탈로그와 검증
+├── demo/            키 없는 가상 서버 (데모 모드)
+└── mcp/             MCP 서버, 의도 도구, 주문 안전장치
+tests/  examples/  docs/  scripts/  mcpb/
+```
+
+요청이 흐르는 경로, 모듈 의존 관계, 외부 인터페이스는 [ARCHITECTURE.md](https://github.com/younghwan91/kiwoom-client/blob/main/ARCHITECTURE.md)에 정리했습니다. 개발 환경과 테스트 명령은 [CONTRIBUTING.md](https://github.com/younghwan91/kiwoom-client/blob/main/CONTRIBUTING.md)에 있습니다.
 
 ## 주의 사항
 
