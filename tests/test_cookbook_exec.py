@@ -56,6 +56,8 @@ def _value(field_id: str, row: int) -> str:
     fid = field_id.lower()
     if fid in {"dt", "date"} or fid.endswith(("_dt", "_date")):
         return f"202603{26 - row:02d}"
+    if fid == "cntr_tm":  # 분봉·틱 체결시간 YYYYMMDDHHMMSS, 행마다 1분씩 과거로
+        return f"20260326{1530 - row:04d}00"
     if fid in {"stk_cd", "code"} or fid.endswith("_cd"):
         return "005930"
     if fid.endswith(("_nm", "name")) or fid == "nm":

@@ -16,6 +16,7 @@ export KIWOOM_APP_KEY=...  KIWOOM_APP_SECRET=...   # a mock-trading key
 | Recipe | Uses |
 |---|---|
 | [Daily bars as a DataFrame](daily-chart.md) | `ka10081`, `to_dataframe()` |
+| [Minute bars, resampled to 5-minute bars](minute-chart.md) | `ka10080`, `to_ohlcv()`, `resample()` |
 | [Paging through a continuation query](pagination.md) | `cont_yn`·`next_key`, `request_all()` |
 | [Account balance and valuation summary](account-summary.md) | `kt00018`, `kt00001` |
 | [Concurrent queries with asyncio](async-concurrency.md) | `AsyncKiwoomAPI`, `asyncio.gather` |
