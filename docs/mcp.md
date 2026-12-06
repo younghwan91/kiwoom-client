@@ -41,6 +41,7 @@ pip 로 설치해도 됩니다. `[mcp]` extra 가 필요합니다(`mcp>=2.0`).
 ```bash
 pip install 'kiwoom-client[mcp]'
 kiwoom-client-mcp --version
+eval "$(kiwoom-client-mcp completion bash)"   # 셸 자동완성 (zsh·fish·powershell 도, 키 불필요)
 ```
 
 앱키·시크릿키는 [키움 REST API 포털](https://openapi.kiwoom.com)에서 발급합니다. 처음에는 모의투자 키로 시작하세요(모의투자와 실전투자 키는 서로 다르고, 다른 서버에 쓰면 8030 오류가 납니다).
