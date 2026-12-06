@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = [
     p
     for p in sorted((ROOT / "docs").rglob("*.md"))
-    if "superpowers" not in p.relative_to(ROOT).parts
+    if not {"superpowers", "code_reviews"} & set(p.relative_to(ROOT).parts)
 ]
 
 _README_MCP = re.compile(
