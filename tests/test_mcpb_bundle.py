@@ -137,7 +137,9 @@ def test_check_sources_catches_the_opt_in_outside_the_manifest_env(tmp_path):
     build_mcpb.stage(bundle)
     server = bundle / "src" / "server.py"
     text = server.read_text(encoding="utf-8")
-    server.write_text(f"import os\nos.environ['{LIVE_ORDERS_ENV_VAR}'] = 'true'\n{text}")
+    server.write_text(
+        f"import os\nos.environ['{LIVE_ORDERS_ENV_VAR}'] = 'true'\n{text}", encoding="utf-8"
+    )
     problems = build_mcpb.check_sources(bundle=bundle)
     assert any(LIVE_ORDERS_ENV_VAR in p and "server.py" in p for p in problems)
 

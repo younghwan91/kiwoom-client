@@ -330,7 +330,7 @@ def main() -> int:
     # .env 직접 로드 (python-dotenv 없이)
     env_path = ROOT / ".env"
     if (not app_key or app_key == "your_app_key") and env_path.exists():
-        for line in env_path.read_text().splitlines():
+        for line in env_path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line.startswith("#") or "=" not in line:
                 continue
@@ -422,7 +422,7 @@ def main() -> int:
 
     out = ROOT / "tests" / "integration_report.json"
     out.write_text(json.dumps({"server": server, "counts": counts, "results": results},
-                              ensure_ascii=False, indent=2))
+                              ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n💾 상세 리포트 저장: {out}")
     return 0
 
