@@ -38,6 +38,10 @@
 
 ### Fixed
 
+- WebSocket 재연결(#173): 끊긴 뒤 처음 받은 토큰을 계속 쓰며 1초마다 끝없이 재시도하던 것을 고쳤습니다. `KiwoomWebSocket(..., token_provider=, max_reconnect_delay=60, login_timeout=10)` 선택 인자를 더했고 `create_websocket()` 은 클라이언트의 토큰 갱신 함수를 넘깁니다. 재시도 간격은 지터를 섞어 두 배씩 늘고(상한 60초), 트레이스는 첫 실패에만 남기며, 실패한 소켓은 닫고, LOGIN 응답이 10초 안에 없으면 `KiwoomWebSocketError` 를 냅니다. 기존 생성자 호출은 그대로 동작합니다
+- WebSocket `listen()`(#174): 재구독 중 연결이 끊기면 `ConnectionClosed` 로, `[]`·`1` 같은 객체가 아닌 프레임에는 `AttributeError` 로 끝나던 것을 고쳤습니다. 재구독 실패는 재연결을 이어 가고 객체가 아닌 프레임은 경고 후 건너뜁니다. MCP 조건검색 세션은 리스너가 멈춘 연결을 버리고 다음 요청에서 다시 접속합니다
+- MCP 조건검색 세션(#175): 병렬 첫 호출이 WebSocket 을 두 개 열어 한쪽 응답이 사라지던 것을 잠금으로 막았습니다. `seq` 는 문자열로 맞춰 정수 `1` 요청도 키움의 `"1"` 응답과 짝이 맞고, 같은 `(trnm, seq)` 요청이 진행 중이면 앞 요청을 덮어쓰지 않고 오류를 돌려줍니다
+- WebSocket 구독 목록(#176): 일부 종목만 `unsubscribe` 하면 재연결 때 다시 등록되고 같은 `subscribe` 를 반복하면 목록이 계속 자라던 것을 고쳤습니다. 등록을 `(grp_no, type, item)` 집합으로 기억해 해지한 종목만 빼고, `refresh="0"` 은 그 그룹을 바꾸며, 재연결 때는 그룹·타입별 REG 를 다시 만듭니다
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다

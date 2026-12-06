@@ -368,7 +368,8 @@ async def connect() -> None
 Open the connection and complete the LOGIN handshake.
 
 Raises:
-    KiwoomWebSocketError: If the server rejects the token.
+    KiwoomWebSocketError: If the server rejects the token or does not
+        answer LOGIN within ``login_timeout`` seconds.
 
 ### `ws.disconnect`
 

@@ -93,6 +93,10 @@ class WebSocketDefaults:
 
     #: Seconds to wait before retrying a lost connection.
     reconnect_delay: float = 1.0
+    #: Ceiling of the doubling wait between reconnect attempts.
+    max_reconnect_delay: float = 60.0
+    #: Seconds to wait for the LOGIN reply before giving up.
+    login_timeout: float = 10.0
 
 
 @dataclass(frozen=True)
