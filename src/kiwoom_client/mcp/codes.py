@@ -62,6 +62,42 @@ NO_PRICE_TRADE_TYPES: frozenset[str] = frozenset(
     {"3", "13", "23", "6", "16", "26", "7", "61", "81"}
 )
 
+#: trde_tp values (stock and credit orders) that never fill at a price worse
+#: than ``ord_uv`` — the only ones whose amount (``ord_uv`` x qty) the order
+#: amount limit may trust. An allow-list: every other value — exchange-priced
+#: ones, 조건부지정가 (``5``: the unfilled remainder becomes a market order at
+#: the close), 중간가 (``29``-``31``) and any spelling not listed here (``03`` ...)
+#: — is bounded by the upper price limit instead.
+PRICE_BOUNDED_TRADE_TYPES: frozenset[str] = frozenset(
+    {
+        OrderType.LIMIT.value,
+        OrderType.LIMIT_IOC.value,
+        OrderType.LIMIT_FOK.value,
+        OrderType.STOP_LIMIT.value,
+        OrderType.AFTER_HOURS_SINGLE.value,
+    }
+)
+
+#: 금현물 주문 (kt50000/kt50001) 매매구분 that are limit orders: 00 보통,
+#: 10 보통(IOC), 20 보통(FOK). Gold spot uses its own two-digit codes.
+GOLD_SPOT_PRICE_BOUNDED_TRADE_TYPES: frozenset[str] = frozenset({"00", "10", "20"})
+
+#: Raw TR tools whose ``trde_tp`` is a gold spot code, not an :class:`OrderType`.
+GOLD_SPOT_NEW_ORDER_TOOLS: frozenset[str] = frozenset(
+    {"order_gold_spot_buy_order", "order_gold_spot_sell_order"}
+)
+
+
+def price_bounded(tool: str, trde_tp: str) -> bool:
+    """Whether a new order sent with ``tool`` and ``trde_tp`` fills at
+    ``ord_uv`` or better, so ``ord_uv`` x qty bounds its amount."""
+    allowed = (
+        GOLD_SPOT_PRICE_BOUNDED_TRADE_TYPES
+        if tool in GOLD_SPOT_NEW_ORDER_TOOLS
+        else PRICE_BOUNDED_TRADE_TYPES
+    )
+    return trde_tp.strip() in allowed
+
 #: 국내거래소구분 (``dmst_stex_tp``), code → 이름.
 EXCHANGES: dict[str, str] = {
     "KRX": "한국거래소",

@@ -29,6 +29,8 @@ from tests.mcp_order_helpers import (
 )
 
 CANCEL_PARAMS = {"dmst_stex_tp": "KRX", "orig_ord_no": "1", "stk_cd": "005930", "cncl_qty": "0"}
+#: 금현물 매수 (kt50000): its own 매매구분 codes, 00 = 보통.
+GOLD_PARAMS = {"stk_cd": "M04020000", "ord_qty": "1", "ord_uv": "150000", "trde_tp": "00"}
 
 
 class TestPolicyFromEnv:
@@ -90,6 +92,30 @@ class TestFacts:
         call = OrderCall("order_buy_order", {**BUY_PARAMS, "ord_uv": price})
         assert order_facts(call).price is None
 
+    @pytest.mark.parametrize("trde_tp", ["5", "29", "30", "31", "03", "00", "99", ""])
+    def test_types_that_can_fill_above_ord_uv_do_not_trust_it(self, trde_tp):
+        """조건부지정가 turns into a market order at the close, 중간가 isn't bound by
+        ord_uv, and an unknown spelling is not known to be a limit order."""
+        call = OrderCall("order_buy_order", {**BUY_PARAMS, "trde_tp": trde_tp})
+        assert order_facts(call).price is None
+
+    @pytest.mark.parametrize("trde_tp", ["0", "10", "20", "28", "62"])
+    @pytest.mark.parametrize("tool", ["order_buy_order", "credit_order_margin_sell_order"])
+    def test_pure_limit_types_use_ord_uv(self, tool, trde_tp):
+        call = OrderCall(tool, {**BUY_PARAMS, "trde_tp": trde_tp})
+        assert order_facts(call).price == 70_000
+
+    @pytest.mark.parametrize("trde_tp", ["00", "10", "20"])
+    def test_gold_spot_limit_codes_use_ord_uv(self, trde_tp):
+        call = OrderCall("order_gold_spot_buy_order", {**GOLD_PARAMS, "trde_tp": trde_tp})
+        facts = order_facts(call)
+        assert (facts.kind, facts.qty, facts.price) == ("new", 1, 150_000)
+
+    @pytest.mark.parametrize("trde_tp", ["0", "3", "99"])
+    def test_gold_spot_other_codes_do_not_trust_ord_uv(self, trde_tp):
+        call = OrderCall("order_gold_spot_sell_order", {**GOLD_PARAMS, "trde_tp": trde_tp})
+        assert order_facts(call).price is None
+
 
 @pytest.fixture
 async def api(httpx_mock):
@@ -149,6 +175,32 @@ class TestEnforcedBeforeSending:
         app = _app(api, max_order_amount=10 * 91_000 - 1)
         assert "상한가" in await refused(app, "order_buy_order", {"params": market})
         assert order_requests(httpx_mock) == []
+
+    @pytest.mark.parametrize("trde_tp", ["5", "29", "03"])
+    async def test_types_not_bound_by_ord_uv_are_capped_at_the_upper_limit(
+        self, httpx_mock, api, trde_tp
+    ):
+        """A tiny ord_uv on 조건부지정가, 중간가 or an unknown code used to pass the cap."""
+        params = {**BUY_PARAMS, "trde_tp": trde_tp, "ord_uv": "100"}
+        app = _app(api, max_order_amount=10 * 91_000 - 1)
+        assert "상한가" in await refused(app, "order_buy_order", {"params": params})
+        assert order_requests(httpx_mock) == []
+        app = _app(api, max_order_amount=10 * 91_000)
+        await ok(app, "order_buy_order", {"params": params})
+        assert len(order_requests(httpx_mock)) == 1
+
+    async def test_a_pure_limit_order_is_still_valued_at_its_price(self, httpx_mock, api):
+        app = _app(api, max_order_amount=10 * 70_000)  # below 10 x 상한가 91,000
+        await ok(app, "order_buy_order", {"params": BUY_PARAMS})
+        assert len(order_requests(httpx_mock)) == 1
+
+    async def test_gold_spot_amount_still_uses_ord_uv(self):
+        # No quote source: a gold order needing the upper limit would be refused.
+        gate = OrderGate(OrderPolicy(max_order_amount=150_000))
+        fits = OrderCall("order_gold_spot_buy_order", GOLD_PARAMS)
+        assert not any("MAX_ORDER_AMOUNT" in p for p in await gate.problems(fits))
+        over = OrderCall("order_gold_spot_buy_order", {**GOLD_PARAMS, "ord_qty": "2"})
+        assert any("단가 150,000원" in p for p in await gate.problems(over))
 
     async def test_market_order_without_a_quote_is_refused_when_amount_is_limited(self):
         gate = OrderGate(OrderPolicy(max_order_amount=1))
@@ -218,6 +270,30 @@ class TestPreview:
         assert "confirm_token" not in result
         assert result["estimated_amount"] is None
         assert any("단가" in w for w in result["warnings"])
+
+    async def test_conditional_limit_preview_matches_the_gate(self, httpx_mock, api):
+        """The preview must not show 10 x 70,000 when the gate checks 10 x 91,000."""
+        app = _app(api, max_order_amount=10 * 91_000 - 1)
+        result = await ok(app, "order_preview", {**BUY, "trde_tp": "5"})
+        assert result["params"]["ord_uv"] == "70000"
+        assert result["estimated_amount"] is None
+        assert any("상한가로 검사" in w for w in result["warnings"])
+        assert any("KIWOOM_MCP_MAX_ORDER_AMOUNT" in e for e in result["errors"])
+        assert "confirm_token" not in result
+
+    async def test_raw_mid_price_preview_has_no_price_based_amount(self, httpx_mock, api):
+        app = _app(api)
+        params = {**BUY_PARAMS, "trde_tp": "29"}
+        result = await ok(app, "order_preview", {"tool": "order_buy_order", "params": params})
+        assert result["estimated_amount"] is None
+        assert any("상한가로 검사" in w for w in result["warnings"])
+
+    async def test_gold_spot_preview_keeps_its_estimate(self, httpx_mock, api):
+        app = _app(api)
+        args = {"tool": "order_gold_spot_buy_order", "params": GOLD_PARAMS}
+        result = await ok(app, "order_preview", args)
+        assert result["estimated_amount"] == 150_000
+        assert not any("상한가로 검사" in w for w in result["warnings"])
 
     async def test_place_order_cannot_get_past_the_allowlist(self, httpx_mock, api):
         policy = OrderPolicy(allowed_stocks=frozenset({"000660"}))

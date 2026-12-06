@@ -27,11 +27,12 @@ from kiwoom_client.mcp.codes import (
     LIMIT_PRICE_TRADE_TYPES,
     NO_PRICE_TRADE_TYPES,
     TRADE_TYPES,
+    price_bounded,
 )
 from kiwoom_client.mcp.local_tools import LocalTool
 from kiwoom_client.mcp.orders.checks import market_checks
 from kiwoom_client.mcp.orders.confirm import normalize_params
-from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate
+from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate, order_facts
 from kiwoom_client.mcp.tools import discover_rest_tools
 from kiwoom_client.tick_size import round_to_tick, tick_size
 
@@ -207,7 +208,10 @@ def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> di
             f"price='market' 과 지정가 계열 trde_tp={trde_tp!r} 를 함께 쓸 수 없습니다"
         )
     if trde_label is None:
-        warnings.append(f"알 수 없는 매매구분 trde_tp={trde_tp!r} — 키움 가이드에서 확인하세요")
+        warnings.append(
+            f"알 수 없는 매매구분 trde_tp={trde_tp!r} — 키움 가이드에서 확인하세요"
+            "(예상금액은 계산하지 않고, 금액 한도는 상한가로 검사합니다)"
+        )
 
     exchange = _exchange(arguments, warnings)
 
@@ -243,7 +247,15 @@ def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> di
         "ord_uv": ord_uv,
         "trde_tp": trde_tp,
     }
-    amount = int(Decimal(ord_uv) * qty) if ord_uv else None
+    # Same rule as the order gate (order_facts): only a pure limit type is
+    # bounded by its price; the gate checks every other type at the upper limit.
+    bounded = price_bounded(tool_name, trde_tp)
+    if ord_uv and not bounded and trde_label is not None:
+        warnings.append(
+            f"{trde_label} 주문은 단가(ord_uv)와 다른 가격에 체결될 수 있어 예상금액을 "
+            "계산하지 않습니다 — 금액 한도는 상한가로 검사합니다"
+        )
+    amount = int(Decimal(ord_uv) * qty) if ord_uv and bounded else None
     price_text = f"{int(Decimal(ord_uv)):,}원" if ord_uv else "시장가격"
     summary = f"{stk_cd} {qty:,}주 {price_text} {trde_label or trde_tp} {side_label} ({exchange})"
     _disabled_warning(order_tools_enabled, warnings)
@@ -382,18 +394,19 @@ def preview_tr(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[
     amount = None
     qty = params.get("ord_qty") or params.get("mdfy_qty")
     price = params.get("ord_uv") or params.get("mdfy_uv")
-    if price and str(params.get("trde_tp", "")).strip() in NO_PRICE_TRADE_TYPES:
+    # The amount is the one the order gate checks (order_facts), never another.
+    facts = order_facts(OrderCall(tool, params))
+    if price and facts.kind == "new" and not price_bounded(tool, params.get("trde_tp", "")):
         warnings.append(
-            f"trde_tp={params['trde_tp']} 는 거래소가 가격을 정하는 주문이라 "
-            "단가(ord_uv)를 쓰지 않습니다 — 예상금액은 계산하지 않고, "
+            f"trde_tp={params.get('trde_tp', '')!r} 는 단가(ord_uv)와 다른 가격에 체결될 수 "
+            "있는 주문(시장가·조건부지정가·중간가 등)이라 예상금액은 계산하지 않고, "
             "금액 한도는 상한가로 검사합니다"
         )
-        price = None
-    if qty and price:
-        try:
-            amount = int(Decimal(price) * Decimal(qty))
-        except InvalidOperation:
-            warnings.append("수량·단가가 숫자가 아니어서 예상금액을 계산하지 못했습니다")
+    elif qty and price:
+        if facts.qty is not None and facts.price is not None:
+            amount = facts.price * facts.qty
+        else:
+            warnings.append("수량·단가를 양의 정수로 읽지 못해 예상금액을 계산하지 못했습니다")
     _disabled_warning(order_tools_enabled, warnings)
     label = f"{tr.api_id} {tr.name}" if tr is not None else tool
     return {
