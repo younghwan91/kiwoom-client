@@ -20,6 +20,10 @@
 - 키움 공식 명세의 `LICENSE`(Apache License 2.0)와 `NOTICE` 를 `src/kiwoom_client/spec/` 에 같이 싣고 wheel·sdist 에 넣습니다(Apache-2.0 §4). 카탈로그 `source` 에 `license` 를 적습니다. kiwoom-client 자체 코드의 라이선스는 MIT 그대로이고, "키움"·"Kiwoom" 상표 사용 범위도 바뀌지 않습니다
 - MCP `--full` 의 `tools/list` 는 필드 설명이 들어가 약 228 K → 248 K 글자로 늘었습니다. 기본 `smart` 모드의 목록 크기는 그대로입니다
 
+### Security
+
+- 토큰 캐시(`token_cache=`·`KIWOOM_TOKEN_CACHE`)를 Windows 에서도 현재 사용자만 읽게 합니다. 지금까지는 `chmod(0o600)` 만 불러 Windows 에서는 폴더에서 물려받은 권한이 그대로였습니다. 이제 임시 파일에 토큰을 쓰기 전에 상속을 끊고 현재 사용자 SID 하나에만 모든 권한을 준 DACL 을 걸고(ctypes·advapi32, 추가 의존성·`icacls` 창 없음, 시스템 언어와 무관), 캐시가 새로 만든 폴더에도 같은 권한을 겁니다. 권한을 걸지 못하면(FAT·네트워크 드라이브 등) 경고만 남기고 캐시는 그대로 씁니다. POSIX 동작은 바뀌지 않습니다 (#195)
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
