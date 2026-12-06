@@ -59,7 +59,7 @@ spec.error_code(8030).exception  # KiwoomServerMismatchError
 | 8011 | Access Token을 발급하는데 실패했습니다. 입력값에 grant_type이 들어오지 않았습니다 | `KiwoomAPIError` | 토큰 요청의 grant_type 이 없거나 틀렸습니다 — 라이브러리는 client_credentials 를 채웁니다. /oauth2/token 을 직접 부른다면 grant_type=client_credentials 를 넣으세요. |
 | 8012 | Access Token을 발급하는데 실패했습니다. grant_type의 값이 맞지 않습니다 | `KiwoomAPIError` | 토큰 요청의 grant_type 이 없거나 틀렸습니다 — 라이브러리는 client_credentials 를 채웁니다. /oauth2/token 을 직접 부른다면 grant_type=client_credentials 를 넣으세요. |
 | 8015 | Access Token을 폐기하는데 실패했습니다. 실패사유={?} | `KiwoomAPIError` | 토큰 폐기에 실패했습니다 — 이미 만료·폐기된 토큰일 수 있습니다. 같은 앱키를 쓰는 다른 프로세스가 있다면 폐기하지 마세요. |
-| 8016 | Access Token을 폐기하는데 실패했습니다. 입력값에 Token이 들어오지 않았습니다 | `KiwoomAPIError` | 토큰 폐기에 실패했습니다 — 이미 만료·폐기된 토큰일 수 있습니다. 같은 앱키를 쓰는 다른 프로세스가 있다면 폐기하지 마세요. |
+| 8016 | Access Token을 폐기하는데 실패했습니다. 입력값에 Token이 들어오지 않았습니다 | `KiwoomAPIError` | 폐기 요청에 토큰이 비어 있습니다 — 아직 토큰을 받기 전에 logout() 을 불렀거나, /oauth2/revoke 를 직접 부르면서 token 을 넣지 않았는지 확인하세요. |
 | 8020 | 입력파라미터로 appkey 또는 secretkey가 들어오지 않았습니다. | `KiwoomAPIError` | 앱키나 시크릿키가 비어 있습니다 — KIWOOM_APP_KEY·KIWOOM_APP_SECRET 이 설정됐는지(빈 문자열·따옴표 포함 여부) 확인하세요. |
 | 8030 | 투자구분(실전/모의)이 달라서 Appkey를 사용할수가 없습니다 | `KiwoomServerMismatchError` | 모의투자 키와 실전투자 키는 서로 다릅니다 — is_mock 을 키 종류에 맞추세요. |
 | 8031 | 투자구분(실전/모의)이 달라서 Token를 사용할수가 없습니다 | `KiwoomServerMismatchError` | 모의투자 키와 실전투자 키는 서로 다릅니다 — is_mock 을 키 종류에 맞추세요. |

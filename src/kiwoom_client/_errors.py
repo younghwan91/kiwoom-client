@@ -176,10 +176,13 @@ _CODE_HINTS: dict[int, str] = {
         "토큰 요청의 grant_type 이 없거나 틀렸습니다 — 라이브러리는 client_credentials 를 "
         "채웁니다. /oauth2/token 을 직접 부른다면 grant_type=client_credentials 를 넣으세요.",
     ),
-    **dict.fromkeys(
-        (8015, 8016),
+    8015: (
         "토큰 폐기에 실패했습니다 — 이미 만료·폐기된 토큰일 수 있습니다. "
-        "같은 앱키를 쓰는 다른 프로세스가 있다면 폐기하지 마세요.",
+        "같은 앱키를 쓰는 다른 프로세스가 있다면 폐기하지 마세요."
+    ),
+    8016: (
+        "폐기 요청에 토큰이 비어 있습니다 — 아직 토큰을 받기 전에 logout() 을 불렀거나, "
+        "/oauth2/revoke 를 직접 부르면서 token 을 넣지 않았는지 확인하세요."
     ),
     8020: (
         "앱키나 시크릿키가 비어 있습니다 — KIWOOM_APP_KEY·KIWOOM_APP_SECRET 이 "
