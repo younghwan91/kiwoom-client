@@ -8,8 +8,9 @@
     kiwoom-client-mcp config claude-code   # 클라이언트 설정 스니펫 출력
     kiwoom-client-mcp doctor               # 설정 점검 (키·네트워크 없이)
     kiwoom-client-mcp --version
+    kiwoom-client-mcp completion zsh       # 셸 자동완성 스크립트 (bash·zsh·fish·powershell)
 
-``--help``, ``--version`` and ``config`` need neither API keys nor the ``mcp``
+``--help``, ``--version``, ``config`` and ``completion`` need neither API keys nor the ``mcp``
 extra, so they work right after ``pip install kiwoom-client`` or via ``uvx``.
 The ``mcp`` package is imported only when the server actually starts (or
 ``doctor`` counts the tools). ``doctor`` needs no keys and makes no network
@@ -24,6 +25,8 @@ import sys
 from collections.abc import Mapping, Sequence
 
 from kiwoom_client import __version__
+from kiwoom_client._completion import add_completion_command, complete_words
+from kiwoom_client._completion import render as render_completion
 from kiwoom_client._console import tolerate_legacy_encoding
 from kiwoom_client._env import ENV_IS_MOCK, parse_bool
 from kiwoom_client.mcp.client_config import CLIENTS, LAUNCHERS, render
@@ -72,6 +75,10 @@ toolset 이름: {", ".join(TOOLSET_NAMES)}
 실전 계좌(KIWOOM_IS_MOCK=false)에서는 {LIVE_ORDERS_ENV_VAR}=true 를 켜기 전까지
 주문 도구가 등록되지 않습니다. 이 CLI 에는 그 가드를 켜는 옵션이 없습니다.
 """
+
+
+#: ``--toolsets`` completions: one name at a time (a comma list is not completed past the first).
+_TOOLSET_WORDS: tuple[str, ...] = ("all", *TOOLSET_NAMES)
 
 
 def _toolsets_arg(value: str) -> frozenset[str]:
@@ -167,12 +174,13 @@ def build_parser() -> argparse.ArgumentParser:
             "주문은 메모리 안의 종이 거래. 키가 설정돼 있어도 쓰지 않는다"
         ),
     )
-    parser.add_argument(
+    toolsets = parser.add_argument(
         "--toolsets",
         type=_toolsets_arg,
         metavar="LIST",
         help=f"노출할 모듈, 쉼표 구분 ({TOOLSETS_ENV_VAR} 보다 우선). 예: market,chart,account",
     )
+    complete_words(toolsets, _TOOLSET_WORDS)
 
     listing = parser.add_mutually_exclusive_group()
     listing.add_argument(
@@ -205,7 +213,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
-    sub = parser.add_subparsers(dest="command", metavar="{config,doctor}")
+    sub = parser.add_subparsers(dest="command", metavar="{config,doctor,completion}")
     config = sub.add_parser(
         "config",
         help="MCP 클라이언트 설정 스니펫 출력 (키는 placeholder)",
@@ -235,13 +243,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="키 없이 가상 데이터로 도는 --demo 설정 출력 (키 자리표시자 없음)",
     )
-    config.add_argument(
+    config_toolsets = config.add_argument(
         "--toolsets",
         dest="config_toolsets",
         type=_toolsets_arg,
         metavar="LIST",
         help="KIWOOM_MCP_TOOLSETS 값으로 넣을 모듈 목록",
     )
+    complete_words(config_toolsets, _TOOLSET_WORDS)
     config_listing = config.add_mutually_exclusive_group()
     config_listing.add_argument(
         "--full",
@@ -277,6 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="앱키로 토큰을 한 번 발급해 본다 (키움 서버에 요청 1회, 토큰 폐기는 하지 않음)",
     )
+    add_completion_command(sub, "kiwoom-client-mcp")
     return parser
 
 
@@ -343,6 +353,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     if args.command == "doctor":
         _doctor(args)
+    if args.command == "completion":
+        sys.stdout.write(render_completion(build_parser(), args.shell))
+        return
 
     app_key = os.environ.get("KIWOOM_APP_KEY")
     app_secret = os.environ.get("KIWOOM_APP_SECRET")

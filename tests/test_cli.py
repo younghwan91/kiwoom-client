@@ -197,7 +197,8 @@ class TestSafety:
     def test_no_order_or_logout_subcommand(self):
         parser = cli.build_parser()
         sub = next(a for a in parser._actions if a.dest == "command")
-        assert set(sub.choices) == {"quote", "chart", "balance", "find", "endpoints"}
+        assert set(sub.choices) == {"quote", "chart", "balance", "find", "endpoints",
+                                    "completion"}
 
     def test_missing_credentials_is_a_clean_error(self, monkeypatch, capsys):
         monkeypatch.delenv("KIWOOM_APP_KEY")
