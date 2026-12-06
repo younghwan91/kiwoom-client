@@ -147,6 +147,21 @@ kiwoom --demo quote 삼성전자      # 키 없이 가상 데이터로 (연결 �
 `--demo` 는 키 없이 [데모 백엔드](mcp.md#데모-모드-키-없이-체험)를 쓰고, 출력 첫 줄에 `[데모] 가상 데이터` 배너를 찍습니다(`--json` 이면 stderr). 시세는 실제가 아닙니다.
 **조회만 합니다** — 주문·토큰 폐기 명령은 일부러 없습니다. `python -m kiwoom_client` 로도 실행됩니다.
 
+### 셸 자동완성
+
+`completion <셸>` 이 자동완성 스크립트를 출력합니다. 키·네트워크·`--demo` 없이 동작하고, 추가 설치가 필요 없습니다.
+
+```bash
+eval "$(kiwoom completion bash)"                                  # ~/.bashrc
+eval "$(kiwoom completion zsh)"                                   # ~/.zshrc
+kiwoom completion fish > ~/.config/fish/completions/kiwoom.fish   # fish
+kiwoom completion powershell | Out-String | Invoke-Expression     # PowerShell $PROFILE
+```
+
+서브커맨드·옵션·선택지(`--exchange KRX|NXT`)와 `--env-file` 경로를 완성하고, `kiwoom endpoints ` 뒤에서는 api_id(`ka10081`)와
+`모듈.메서드`(`chart.stock_daily_chart`)를 완성합니다. 스크립트는 실행할 때마다 명령 정의에서 다시 만들어지므로 버전을 올린 뒤
+다시 출력하면 새 옵션이 따라옵니다. MCP 서버도 같습니다: `kiwoom-client-mcp completion bash`(`config` 클라이언트 이름·`--toolsets` 모듈 이름까지).
+
 ## 디버깅 — repr · 로그 · timeout
 
 ```python

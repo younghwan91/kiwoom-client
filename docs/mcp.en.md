@@ -41,6 +41,7 @@ You can also install it with pip. You need the `[mcp]` extra (`mcp>=2.0`):
 ```bash
 pip install 'kiwoom-client[mcp]'
 kiwoom-client-mcp --version
+eval "$(kiwoom-client-mcp completion bash)"   # shell completion (zsh, fish, powershell too; no key needed)
 ```
 
 Get an app key and secret from the [Kiwoom REST API portal](https://openapi.kiwoom.com). Start with a paper-trading (모의투자) key. Paper and live keys are different, and using one against the other server fails with error 8030.
