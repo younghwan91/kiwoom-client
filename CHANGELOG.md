@@ -38,6 +38,10 @@
 
 ### Fixed
 
+- 토큰 재발급 몰림(#172): 같은 토큰으로 나간 요청이 동시에 거절(`return_code 3`·HTTP 401)되면 요청마다 `/oauth2/token` 을 불렀는데, 이제 요청마다 보낸 토큰을 기억해 그 토큰이 아직 현재 토큰일 때만 재발급하므로 동시에 거절된 요청들이 재발급 한 번을 함께 씁니다. `KiwoomAuth.refresh_token(stale=None)`(async 도 같음)이 선택 인자를 받고, `stale` 이 없는 기존 사용자 `TokenProvider` 는 예전처럼 인자 없이 불립니다
+- 토큰 파일 캐시(`token_cache`): 재발급할 때 파일에 다른 프로세스가 쓴 더 새 토큰이 있으면 지우지 않고 받아 씁니다. 메모리의 토큰이 만료 직전이면 `get_valid_token()` 이 새로 발급하기 전에 파일의 더 새 토큰을 먼저 받아들입니다
+- 토큰 발급·폐기 응답이 HTTP 200 인데 본문이 JSON 이 아니거나(점검 안내 HTML 등) JSON 객체가 아니면 `json.JSONDecodeError`·`AttributeError` 대신 `KiwoomAuthError` 를 냅니다(#179)
+- REST 응답 본문이 JSON 객체가 아닌 JSON(배열·문자열·숫자)이면 맨 `TypeError` 대신 `KiwoomAPIError`(`code` -1)를 냅니다. JSON 이 아닌 본문은 전처럼 `ValueError` 입니다(#179)
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다
