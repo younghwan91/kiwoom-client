@@ -193,6 +193,14 @@ all_data = api.request_all(
 )
 ```
 
+메서드를 그대로 넘기면 한 줄씩 지연으로 받습니다 — 리스트 키는 TR 카탈로그에서 찾습니다
+(`api.paginate()` 는 쪽 단위, 자세한 것은 [연속조회 쿡북](cookbook/pagination.md)).
+
+```python
+for row in api.paginate_rows(api.chart.stock_daily_chart, stk_cd="005930", max_pages=10):
+    print(row["dt"], row["cur_prc"])
+```
+
 ### 요청 제한 (Rate Limit)
 
 키움 REST API 는 **TR(api_id)별로 독립적인** 호출 제한을 둡니다. 실측 결과:

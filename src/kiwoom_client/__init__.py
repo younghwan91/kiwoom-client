@@ -29,13 +29,14 @@ from __future__ import annotations
 import asyncio
 import os
 import threading
-from collections.abc import Awaitable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
 from typing import Any, TypeVar
 
 import httpx
 
+from kiwoom_client import _paginate
 from kiwoom_client._env import resolve_credentials
 from kiwoom_client._redact import mask_secret, server_label, token_state
 from kiwoom_client._registry import ModuleRegistry
@@ -127,6 +128,7 @@ __all__ = [
 _SyncT = TypeVar("_SyncT", bound="KiwoomAPI")
 _AsyncT = TypeVar("_AsyncT", bound="AsyncKiwoomAPI")
 _R = TypeVar("_R")
+_PageT = TypeVar("_PageT", bound=Mapping[str, Any])
 
 
 def _with_validation(client: ClientProtocol[_R], validate_params: bool | str) -> ClientProtocol[_R]:
@@ -454,6 +456,78 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         )
         return rows
 
+    def paginate(
+        self,
+        method: Callable[..., _PageT],
+        /,
+        *,
+        max_pages: int = BaseClient.DEFAULT_MAX_PAGES,
+        strict: bool = False,
+        **fields: Any,
+    ) -> Iterator[_PageT]:
+        """Pages of a continuation query (연속조회), one at a time, as they arrive.
+
+        ``for page in api.paginate(api.chart.stock_daily_chart, stk_cd="005930"):``
+        calls the endpoint method with ``cont_yn``/``next_key`` page after page
+        (``api.us.*`` methods too). Nothing is sent until the first page is
+        asked for; leave the loop to stop fetching. Each call goes through the
+        client like a direct call (rate limiter, retries, ``validate_params``).
+        Running out of ``max_pages`` with pages left logs a warning on the
+        ``kiwoom_client`` logger (``strict=True`` raises), as ``request_all``.
+
+        Args:
+            method: The endpoint method, not called (``api.chart.stock_daily_chart``).
+            max_pages: Safety limit on the pages fetched.
+            strict: Raise instead of warning when ``max_pages`` cuts it short.
+            **fields: Request fields, sent unchanged on every page.
+
+        Returns:
+            An iterator of response dicts (``"cont-yn"``/``"next-key"`` folded in).
+
+        Raises:
+            TypeError: ``fields`` holds ``cont_yn``/``next_key``, or ``method``
+                is async (use :meth:`AsyncKiwoomAPI.paginate`).
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+        """
+        return _paginate.paginate(method, fields, max_pages, strict)
+
+    def paginate_rows(
+        self,
+        method: Callable[..., Mapping[str, Any]],
+        /,
+        *,
+        data_key: str | None = None,
+        max_pages: int = BaseClient.DEFAULT_MAX_PAGES,
+        strict: bool = False,
+        **fields: Any,
+    ) -> Iterator[dict[str, Any]]:
+        """The rows of every page, one at a time — :meth:`paginate`, flattened.
+
+        The rows are the items of the TR's list field, found in the TR catalog
+        (``stk_dt_pole_chart_qry`` for ka10081), so no ``data_key`` is needed.
+        ``to_ohlcv(api.paginate_rows(api.chart.stock_daily_chart, ...))`` and
+        ``to_dataframe(...)`` take the iterator (or a list of its rows) as is.
+
+        Args:
+            method: The endpoint method, not called.
+            data_key: Response key of the list to iterate; overrides the catalog.
+            max_pages: Safety limit on the pages fetched.
+            strict: Raise instead of warning when ``max_pages`` cuts it short.
+            **fields: Request fields, sent unchanged on every page.
+
+        Returns:
+            An iterator of row dicts. A page without the list adds nothing.
+
+        Raises:
+            ValueError: No ``data_key`` and the TR's response has no list
+                field, or several (the message names them). Raised at the
+                call, before anything is sent.
+            TypeError: As :meth:`paginate`, or ``method`` is not an endpoint
+                method and no ``data_key`` was given.
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+        """
+        return _paginate.paginate_rows(method, fields, data_key, max_pages, strict)
+
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) ---
 
     def stock_list(
@@ -738,6 +812,39 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
             resource_url, api_id, body, data_key, max_pages, strict=strict
         )
         return rows
+
+    def paginate(
+        self,
+        method: Callable[..., Awaitable[_PageT]],
+        /,
+        *,
+        max_pages: int = AsyncBaseClient.DEFAULT_MAX_PAGES,
+        strict: bool = False,
+        **fields: Any,
+    ) -> AsyncIterator[_PageT]:
+        """Pages one at a time — ``async for page in api.paginate(api.chart.<method>, ...)``.
+
+        Same arguments and behaviour as :meth:`KiwoomAPI.paginate`; not
+        awaited itself, iterate it with ``async for``.
+        """
+        return _paginate.apaginate(method, fields, max_pages, strict)
+
+    def paginate_rows(
+        self,
+        method: Callable[..., Awaitable[Mapping[str, Any]]],
+        /,
+        *,
+        data_key: str | None = None,
+        max_pages: int = AsyncBaseClient.DEFAULT_MAX_PAGES,
+        strict: bool = False,
+        **fields: Any,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Rows one at a time — ``async for row in api.paginate_rows(...)``.
+
+        Same arguments and behaviour as :meth:`KiwoomAPI.paginate_rows`
+        (the list key comes from the TR catalog unless ``data_key`` is given).
+        """
+        return _paginate.apaginate_rows(method, fields, data_key, max_pages, strict)
 
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) — see KiwoomAPI ---
 

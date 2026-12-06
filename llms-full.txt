@@ -14,7 +14,7 @@ Rules for writing code against this library:
 - Every REST method has the same signature `(cont_yn="N", next_key="", **fields)`. Pass Kiwoom's own request field names as keyword arguments with **string** values (`stk_cd="005930"`, `ord_qty="10"`). Find the method for an api_id (`ka10081`) or a Korean TR name in the endpoint reference; look fields up with `kiwoom_client.spec.get("ka10081").required_fields` or Kiwoom's guide. Do not invent method names.
 - Coded fields have named constants in `kiwoom_client.codes` (`OrderType.LIMIT`, `Exchange.KRX`, …).
 - Responses are plain dicts whose values are strings (`"+70000"`, `"1,234"`). `to_dataframe()` / `normalize()` / `to_number()` convert them; codes and dates stay strings. A non-zero `return_code` raises `KiwoomAPIError(code, message, response)` or one of its subclasses in `kiwoom_client.errors`.
-- Continuation: a response carries `"cont-yn"` and `"next-key"`; call again with `cont_yn="Y", next_key=...`, or use `api.request_all(url, api_id, body, data_key=...)`.
+- Continuation: a response carries `"cont-yn"` and `"next-key"`; call again with `cont_yn="Y", next_key=...`, or iterate `api.paginate_rows(api.chart.stock_daily_chart, stk_cd="005930", max_pages=10)` (rows of the TR's list field, lazily; `api.paginate(...)` for whole pages; `async for` on `AsyncKiwoomAPI`), or use `api.request_all(url, api_id, body, data_key=...)`.
 - Rate limits are per api_id (about 1 req/s, burst 2) and handled by the client; different api_ids run concurrently under `AsyncKiwoomAPI`.
 - Limit prices must be on the KRX tick grid: `round_to_tick(price)`.
 - Real-time: `ws = api.create_websocket()`, `await ws.connect()`, `ws.on("0B", cb)`, `await ws.subscribe("0B", "005930")`, `await ws.listen()`. `values` keys are Kiwoom FID numbers (`"10"` = current price).
@@ -201,6 +201,67 @@ def logout() -> dict[str, Any]
 
 Revoke the current access token.
 
+### `KiwoomAPI.paginate`
+
+```
+def paginate(method: Callable[..., _PageT], *, max_pages: int = 100, strict: bool = False, **fields: Any) -> Iterator[_PageT]
+```
+
+Pages of a continuation query (연속조회), one at a time, as they arrive.
+
+``for page in api.paginate(api.chart.stock_daily_chart, stk_cd="005930"):``
+calls the endpoint method with ``cont_yn``/``next_key`` page after page
+(``api.us.*`` methods too). Nothing is sent until the first page is
+asked for; leave the loop to stop fetching. Each call goes through the
+client like a direct call (rate limiter, retries, ``validate_params``).
+Running out of ``max_pages`` with pages left logs a warning on the
+``kiwoom_client`` logger (``strict=True`` raises), as ``request_all``.
+
+Args:
+    method: The endpoint method, not called (``api.chart.stock_daily_chart``).
+    max_pages: Safety limit on the pages fetched.
+    strict: Raise instead of warning when ``max_pages`` cuts it short.
+    **fields: Request fields, sent unchanged on every page.
+
+Returns:
+    An iterator of response dicts (``"cont-yn"``/``"next-key"`` folded in).
+
+Raises:
+    TypeError: ``fields`` holds ``cont_yn``/``next_key``, or ``method``
+        is async (use :meth:`AsyncKiwoomAPI.paginate`).
+    KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+
+### `KiwoomAPI.paginate_rows`
+
+```
+def paginate_rows(method: Callable[..., Mapping[str, Any]], *, data_key: str | None = None, max_pages: int = 100, strict: bool = False, **fields: Any) -> Iterator[dict[str, Any]]
+```
+
+The rows of every page, one at a time — :meth:`paginate`, flattened.
+
+The rows are the items of the TR's list field, found in the TR catalog
+(``stk_dt_pole_chart_qry`` for ka10081), so no ``data_key`` is needed.
+``to_ohlcv(api.paginate_rows(api.chart.stock_daily_chart, ...))`` and
+``to_dataframe(...)`` take the iterator (or a list of its rows) as is.
+
+Args:
+    method: The endpoint method, not called.
+    data_key: Response key of the list to iterate; overrides the catalog.
+    max_pages: Safety limit on the pages fetched.
+    strict: Raise instead of warning when ``max_pages`` cuts it short.
+    **fields: Request fields, sent unchanged on every page.
+
+Returns:
+    An iterator of row dicts. A page without the list adds nothing.
+
+Raises:
+    ValueError: No ``data_key`` and the TR's response has no list
+        field, or several (the message names them). Raised at the
+        call, before anything is sent.
+    TypeError: As :meth:`paginate`, or ``method`` is not an endpoint
+        method and no ``data_key`` was given.
+    KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+
 ### `KiwoomAPI.request_all`
 
 ```
@@ -375,6 +436,28 @@ async def logout() -> dict[str, Any]
 ```
 
 Revoke the current access token.
+
+### `AsyncKiwoomAPI.paginate`
+
+```
+def paginate(method: Callable[..., Awaitable[_PageT]], *, max_pages: int = 100, strict: bool = False, **fields: Any) -> AsyncIterator[_PageT]
+```
+
+Pages one at a time — ``async for page in api.paginate(api.chart.<method>, ...)``.
+
+Same arguments and behaviour as :meth:`KiwoomAPI.paginate`; not
+awaited itself, iterate it with ``async for``.
+
+### `AsyncKiwoomAPI.paginate_rows`
+
+```
+def paginate_rows(method: Callable[..., Awaitable[Mapping[str, Any]]], *, data_key: str | None = None, max_pages: int = 100, strict: bool = False, **fields: Any) -> AsyncIterator[dict[str, Any]]
+```
+
+Rows one at a time — ``async for row in api.paginate_rows(...)``.
+
+Same arguments and behaviour as :meth:`KiwoomAPI.paginate_rows`
+(the list key comes from the TR catalog unless ``data_key`` is given).
 
 ### `AsyncKiwoomAPI.request_all`
 
@@ -690,16 +773,20 @@ Kiwoom names the payload key differently per endpoint (``stk_infr``,
 ``acnt_evlt_remn_indv_tot``, …), so callers otherwise hunt for it by hand.
 
 Args:
-    response: A response dict, or the list returned by ``request_all()``.
+    response: A response dict; the list returned by ``request_all()``;
+        or any iterable of rows (``api.paginate_rows(...)``) or of page
+        dicts (``api.paginate(...)``, ``request_all()`` without
+        ``data_key``), whose lists are joined.
     key: Payload key to use. Auto-detected when omitted — the longest
-        list of dicts in the response wins.
+        list of dicts in the response wins (for pages: in the first page
+        that has one).
 
 Returns:
-    ``(key, records)``. The key is None when the response was already a
-    list or held no record list.
+    ``(key, records)``. The key is None when the response was already
+    rows or held no record list.
 
 Raises:
-    KeyError: If an explicit key is absent from the response.
+    KeyError: If an explicit key is absent from a single response dict.
 
 ### `normalize`
 
@@ -739,7 +826,8 @@ intraday charts), oldest first. Field detection, sign handling and errors
 are those of :func:`to_ohlcv`; ``keep`` adds extra fields the same way.
 
 Args:
-    response: A chart response dict, or the list from ``request_all()``.
+    response: A chart response dict, the list from ``request_all()``, or
+        the rows/pages from ``api.paginate_rows()``/``api.paginate()``.
     key: Payload key. Auto-detected when omitted.
     keep: Extra fields to carry over, numeric-converted with :func:`to_number`.
 
@@ -759,7 +847,9 @@ def to_dataframe(response: Any, key: str | None = None, numeric: bool = True) ->
 Turn a Kiwoom response into a pandas DataFrame.
 
 Args:
-    response: A response dict, or the list returned by ``request_all()``.
+    response: A response dict, the list returned by ``request_all()``,
+        or rows/pages from ``api.paginate_rows()``/``api.paginate()``
+        (see :func:`extract_records`).
     key: Payload key to use. Auto-detected when omitted.
     numeric: Convert numeric strings to int/float, zero-padded amounts
         included, as :func:`normalize` does. Identifier, date and code
@@ -804,7 +894,8 @@ def to_ohlcv(response: Any, key: str | None = None, keep: Iterable[str] = ()) ->
 Turn a chart response into an OHLCV DataFrame indexed by time.
 
 Works for the stock, sector and gold-spot chart TRs (tick, minute, daily,
-weekly, monthly, yearly), single page or the list from ``request_all()``.
+weekly, monthly, yearly), single page, the list from ``request_all()``, or the rows/pages from
+``api.paginate_rows()``/``api.paginate()``.
 
 The result has columns ``open``, ``high``, ``low``, ``close``, ``volume``
 and a ``DatetimeIndex`` named ``date`` (daily and longer) or ``datetime``
@@ -817,7 +908,8 @@ Notes:
     - :func:`to_dataframe` is unchanged and still returns every raw field.
 
 Args:
-    response: A chart response dict, or the list from ``request_all()``.
+    response: A chart response dict, the list from ``request_all()``, or
+        the rows/pages from ``api.paginate_rows()``/``api.paginate()``.
     key: Payload key (e.g. ``"stk_dt_pole_chart_qry"``). Auto-detected
         when omitted.
     keep: Extra fields to carry over as columns, numeric-converted with

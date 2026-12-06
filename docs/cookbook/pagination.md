@@ -33,6 +33,54 @@ rows = [r for r in rows if r["dt"] >= "20200101"]
 print(len(rows), "일")
 ```
 
+## `api.paginate_rows()` — 메서드로, 한 줄씩
+
+URL·api_id·리스트 키를 몰라도 됩니다. 엔드포인트 메서드를 **부르지 않고** 넘기면, 연속조회를 한 쪽씩 따라가며
+행을 하나씩 내줍니다. 리스트 키(`ka10081` 이면 `stk_dt_pole_chart_qry`)는 TR 카탈로그에서 찾습니다.
+필요한 만큼만 받고 `break` 하면 다음 쪽은 요청하지 않습니다. 위의 "원하는 날짜에서 멈추기" 가 이렇게 줄어듭니다.
+
+```python
+from kiwoom_client import KiwoomAPI, to_ohlcv
+
+api = KiwoomAPI.from_env(is_mock=True)
+
+rows = []
+for row in api.paginate_rows(
+    api.chart.stock_daily_chart,
+    stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1",
+    max_pages=50,
+):
+    if row["dt"] < "20200101":
+        break  # 원하는 날짜까지 왔다 — 다음 쪽은 받지 않는다
+    rows.append(row)
+
+df = to_ohlcv(rows)  # to_dataframe(rows) 도 같다
+```
+
+- 요청 필드는 메서드에 넘기듯 키워드로 줍니다. `cont_yn`·`next_key` 는 이터레이터가 쪽마다 넣으므로 넘기면 `TypeError` 입니다.
+- 쪽마다 메서드를 그대로 부르므로 Rate Limiter·재시도·토큰 갱신·`validate_params` 가 직접 부를 때와 같습니다.
+- `max_pages`(기본 100)에서 남은 쪽이 있으면 `request_all()` 처럼 `kiwoom_client` 로거에 경고를 남기고, `strict=True` 면 `KiwoomError` 를 냅니다.
+- 미국주식 메서드(`api.us.chart.daily_chart` → `result_list`)와 `TypedKiwoomAPI` 에서도 같습니다.
+- 리스트 필드가 없거나 여러 개인 TR 은 부르는 순간 `ValueError` 가 납니다(여러 개면 이름을 알려 줍니다). 그때는
+  `data_key="..."` 로 직접 고릅니다. 카탈로그와 다른 키를 쓰고 싶을 때도 `data_key=` 가 이깁니다.
+- `to_ohlcv()`·`to_dataframe()` 은 이터레이터를 그대로 받아도 됩니다 — `to_ohlcv(api.paginate_rows(...))`.
+
+쪽 단위(응답 dict)가 필요하면 `api.paginate()` 를 씁니다. 각 쪽은 `"cont-yn"`·`"next-key"` 가 들어 있는 응답 그대로입니다.
+
+```python
+from kiwoom_client import KiwoomAPI, to_dataframe
+
+api = KiwoomAPI.from_env(is_mock=True)
+
+pages = []
+for page in api.paginate(api.chart.stock_daily_chart, stk_cd="005930", base_dt="20260326",
+                         upd_stkpc_tp="1", max_pages=10):
+    pages.append(page)
+    print(len(page.get("stk_dt_pole_chart_qry", [])), page["cont-yn"])
+
+df = to_dataframe(pages)  # 쪽들의 리스트를 이어 붙여 표 하나로
+```
+
 ## `request_all()` — 끝까지 한 번에
 
 멈출 조건이 "끝까지" 면 `api.request_all()` 이 같은 일을 합니다. 리스트 키(`data_key`)를 주면
@@ -61,7 +109,8 @@ df = to_dataframe(rows)
 
 ## asyncio
 
-`AsyncKiwoomAPI` 에서도 같습니다 — 메서드 호출 앞에 `await` 만 붙입니다.
+`AsyncKiwoomAPI` 에서도 같습니다 — `request_all()` 은 앞에 `await` 를 붙이고, `paginate()`·`paginate_rows()` 는
+`async for` 로 돕니다(그 자체는 `await` 하지 않습니다).
 
 ```python
 import asyncio
@@ -77,6 +126,12 @@ async def main():
             data_key="stk_dt_pole_chart_qry",
         )
         print(len(rows))
+
+        async for row in api.paginate_rows(
+            api.chart.stock_daily_chart,
+            stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1", max_pages=5,
+        ):
+            print(row["dt"], row["cur_prc"])
 
 
 asyncio.run(main())

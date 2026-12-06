@@ -35,6 +35,59 @@ rows = [r for r in rows if r["dt"] >= "20200101"]
 print(len(rows), "days")
 ```
 
+## `api.paginate_rows()` — by method, one row at a time
+
+No URL, api_id or list key needed. Pass the endpoint method **without calling it**, and it follows the continuation page
+by page and hands the rows over one at a time. The list key (`stk_dt_pole_chart_qry` for `ka10081`) comes from the TR
+catalog. Take only what you need and `break`: the next page is never requested. The "stop at the date you want" loop
+above shrinks to this:
+
+```python
+from kiwoom_client import KiwoomAPI, to_ohlcv
+
+api = KiwoomAPI.from_env(is_mock=True)
+
+rows = []
+for row in api.paginate_rows(
+    api.chart.stock_daily_chart,
+    stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1",
+    max_pages=50,
+):
+    if row["dt"] < "20200101":
+        break  # reached the date we wanted; the next page is not fetched
+    rows.append(row)
+
+df = to_ohlcv(rows)  # to_dataframe(rows) works the same
+```
+
+- Pass the request fields as keywords, as you would to the method. The iterator sets `cont_yn` and `next_key` for every
+  page itself; passing them is a `TypeError`.
+- Each page calls the method as is, so the rate limiter, retries, token refresh and `validate_params` behave exactly as
+  in a direct call.
+- If pages are left at `max_pages` (default 100), it logs a warning on the `kiwoom_client` logger like `request_all()`;
+  with `strict=True` it raises `KiwoomError`.
+- US-stock methods (`api.us.chart.daily_chart` → `result_list`) and `TypedKiwoomAPI` work the same way.
+- For a TR with no list field, or several, the call raises `ValueError` right away (naming the fields when there are
+  several); pick one with `data_key="..."`. `data_key=` also overrides the catalog when you want another key.
+- `to_ohlcv()` and `to_dataframe()` take the iterator as is — `to_ohlcv(api.paginate_rows(...))`.
+
+For whole pages (response dicts) use `api.paginate()`. Each page is the response as returned, with `"cont-yn"` and
+`"next-key"` in it.
+
+```python
+from kiwoom_client import KiwoomAPI, to_dataframe
+
+api = KiwoomAPI.from_env(is_mock=True)
+
+pages = []
+for page in api.paginate(api.chart.stock_daily_chart, stk_cd="005930", base_dt="20260326",
+                         upd_stkpc_tp="1", max_pages=10):
+    pages.append(page)
+    print(len(page.get("stk_dt_pole_chart_qry", [])), page["cont-yn"])
+
+df = to_dataframe(pages)  # joins the pages' lists into one table
+```
+
 ## `request_all()` — all pages in one call
 
 If the stopping condition is "until the end", `api.request_all()` does the same job. Give it the list key (`data_key`)
@@ -64,7 +117,8 @@ with `type == "list"` in `kiwoom_client.spec.get("ka10081").response`, or fetch 
 
 ## asyncio
 
-The same works with `AsyncKiwoomAPI` — just put `await` in front of the method call.
+The same works with `AsyncKiwoomAPI` — put `await` in front of `request_all()`, and iterate `paginate()` /
+`paginate_rows()` with `async for` (they are not awaited themselves).
 
 ```python
 import asyncio
@@ -80,6 +134,12 @@ async def main():
             data_key="stk_dt_pole_chart_qry",
         )
         print(len(rows))
+
+        async for row in api.paginate_rows(
+            api.chart.stock_daily_chart,
+            stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1", max_pages=5,
+        ):
+            print(row["dt"], row["cur_prc"])
 
 
 asyncio.run(main())

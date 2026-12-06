@@ -6,7 +6,7 @@ import asyncio
 import inspect
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Protocol, TypeVar
 
 import httpx
@@ -412,7 +412,19 @@ class _ClientCore:
                 all_items.extend(items)
         else:
             all_items.append(resp)
+        return _ClientCore._next_page(resp)
 
+    @staticmethod
+    def _next_page(resp: Mapping[str, Any]) -> tuple[str, str] | None:
+        """The ``(cont_yn, next_key)`` to send for the page after ``resp``, or None.
+
+        Args:
+            resp: One page's response (continuation keys already folded in).
+
+        Returns:
+            ``("Y", next_key)`` when the server says there is another page,
+            otherwise None.
+        """
         resp_cont = resp.get("cont_yn") or resp.get("cont-yn", "N")
         resp_next = resp.get("next_key") or resp.get("next-key", "")
         if resp_cont != "Y" or not resp_next:
@@ -420,7 +432,9 @@ class _ClientCore:
         return "Y", resp_next
 
     @staticmethod
-    def _pages_left(api_id: str, max_pages: int, rows: int, strict: bool) -> None:
+    def _pages_left(
+        api_id: str, max_pages: int, rows: int, strict: bool, *, caller: str = "request_all"
+    ) -> None:
         """``request_all`` stopped at ``max_pages`` with pages left: warn, or raise.
 
         Args:
@@ -428,12 +442,13 @@ class _ClientCore:
             max_pages: The limit that was reached.
             rows: Rows collected so far.
             strict: Raise instead of logging a warning.
+            caller: Name shown in the message (``request_all``, ``paginate``, ...).
 
         Raises:
             KiwoomError: When ``strict`` is true.
         """
         message = (
-            f"request_all({api_id}): stopped at max_pages={max_pages} with more pages "
+            f"{caller}({api_id}): stopped at max_pages={max_pages} with more pages "
             f"left ({rows} rows so far); raise max_pages to fetch the rest"
         )
         if strict:
