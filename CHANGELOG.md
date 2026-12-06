@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- MCP: 주문 금액 한도(`KIWOOM_MCP_MAX_ORDER_AMOUNT`)가 시장가·최유리·최우선 같은 거래소 가격 주문에서도 `ord_uv` 를 믿어, `ord_uv:"0"`(또는 하한가)을 넣으면 금액이 작게 계산돼 한도를 통과하던 것. 이 주문들은 `ord_uv` 를 무시하고 상한가로 금액을 묶으며, 0 이하 단가도 읽을 수 없는 값으로 본다. 원시 TR 미리보기는 이 경우 예상금액을 비우고 경고한다
 - Windows: 출력이 파이프·파일로 가면 쓰이는 레거시 코드 페이지(cp949·cp1252)에서 `kiwoom --help`·
   `kiwoom-client-mcp --help` 등이 `UnicodeEncodeError` 로 죽던 것. 인코딩할 수 없는 글자(cp949 의 `—` 등)는 `?` 로 찍는다
 - 개발용 Claude Code 훅 `live_order_guard.py` 가 cp1252·cp949 콘솔에서 차단 메시지를 못 찍어 명령을 그대로

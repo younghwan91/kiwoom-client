@@ -79,6 +79,17 @@ class TestFacts:
         assert (modify.kind, modify.qty, modify.price) == ("modify", 3, 1000)
         assert order_facts(OrderCall("order_cancel_order", CANCEL_PARAMS)).kind == "cancel"
 
+    @pytest.mark.parametrize("trde_tp", ["3", "6", "7", "13", "16", "23", "26", "61", "81"])
+    def test_exchange_priced_types_ignore_ord_uv(self, trde_tp):
+        """The exchange ignores ord_uv on these types, so the cap must not trust it."""
+        call = OrderCall("order_buy_order", {**BUY_PARAMS, "trde_tp": trde_tp, "ord_uv": "49000"})
+        assert order_facts(call).price is None
+
+    @pytest.mark.parametrize("price", ["0", "-1"])
+    def test_a_price_that_is_not_positive_is_unreadable(self, price):
+        call = OrderCall("order_buy_order", {**BUY_PARAMS, "ord_uv": price})
+        assert order_facts(call).price is None
+
 
 @pytest.fixture
 async def api(httpx_mock):
@@ -130,6 +141,14 @@ class TestEnforcedBeforeSending:
         assert order_requests(httpx_mock) == []
         app = _app(api, max_order_amount=10 * 91_000)
         await ok(app, "order_buy_order", {"params": market})
+
+    @pytest.mark.parametrize("ord_uv", ["0", "49000"])
+    async def test_market_order_price_cannot_shrink_the_amount(self, httpx_mock, api, ord_uv):
+        """ord_uv:"0" (or the lower limit) on a market order used to make the amount tiny."""
+        market = {**BUY_PARAMS, "trde_tp": "3", "ord_uv": ord_uv}
+        app = _app(api, max_order_amount=10 * 91_000 - 1)
+        assert "상한가" in await refused(app, "order_buy_order", {"params": market})
+        assert order_requests(httpx_mock) == []
 
     async def test_market_order_without_a_quote_is_refused_when_amount_is_limited(self):
         gate = OrderGate(OrderPolicy(max_order_amount=1))
@@ -188,6 +207,17 @@ class TestPreview:
         result = await ok(app, "order_preview", BUY)
         assert any("KIWOOM_MCP_MAX_ORDER_QTY" in e for e in result["errors"])
         assert "confirm_token" not in result
+
+    async def test_raw_market_preview_is_bounded_at_the_upper_limit(self, httpx_mock, api):
+        """A raw-tool preview of a market order priced at the lower limit got a token
+        and showed 10 x 49,000 although the buy can fill up to 10 x 91,000."""
+        app = _app(api, max_order_amount=10 * 91_000 - 1)
+        market = {**BUY_PARAMS, "trde_tp": "3", "ord_uv": "49000"}
+        result = await ok(app, "order_preview", {"tool": "order_buy_order", "params": market})
+        assert any("KIWOOM_MCP_MAX_ORDER_AMOUNT" in e for e in result["errors"])
+        assert "confirm_token" not in result
+        assert result["estimated_amount"] is None
+        assert any("단가" in w for w in result["warnings"])
 
     async def test_place_order_cannot_get_past_the_allowlist(self, httpx_mock, api):
         policy = OrderPolicy(allowed_stocks=frozenset({"000660"}))
