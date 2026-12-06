@@ -19,12 +19,14 @@ The subclasses only *narrow* what was already raised: every one of them is a
 ``KiwoomAPIError`` with the same ``code``/``message``/``response`` as before,
 so existing ``except KiwoomAPIError`` blocks catch them unchanged. The extra
 ``error_code`` attribute holds the 4-digit code Kiwoom embeds in
-``return_msg`` (``"...[8005:Token이 유효하지 않습니다]"``).
+``return_msg`` (``"...[8005:Token이 유효하지 않습니다]"``), ``official_message`` the
+official table's text for it, and ``hint`` a one-line next step.
 
 HTTP failures that survive the built-in retries (429, 401 after a refresh)
 still surface as ``httpx.HTTPStatusError``, as before.
 
 Error codes: 키움 REST API 가이드 "오류코드" (https://openapi.kiwoom.com/guide/apiguide).
+The whole official table is :func:`kiwoom_client.spec.error_codes` (``spec.error_code(8005)``).
 """
 
 from __future__ import annotations

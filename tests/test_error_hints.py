@@ -53,7 +53,7 @@ class TestErrorHint:
     def test_known_codes(self, error_code, return_code, needle):
         assert needle in error_hint(error_code, return_code)
 
-    @pytest.mark.parametrize(("error_code", "return_code"), [(None, None), (1999, 1), (None, 20)])
+    @pytest.mark.parametrize(("error_code", "return_code"), [(None, None), (9999, 1), (None, 20)])
     def test_unknown_codes_have_no_hint(self, error_code, return_code):
         assert error_hint(error_code, return_code) is None
 

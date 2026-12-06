@@ -21,7 +21,7 @@ uvx --quiet twine check --strict "$work"/dist/*
 echo "== wheel 내용"
 python3 -m zipfile -l "$whl" > "$work/files.txt"
 # spec/LICENSE·NOTICE 는 카탈로그 원천(키움 공식 명세, Apache-2.0)의 재배포 조건이다(§4, spec/SOURCE.md).
-for f in kiwoom_client/py.typed kiwoom_client/mcp/server.py kiwoom_client/spec/catalog.json \
+for f in kiwoom_client/py.typed kiwoom_client/mcp/server.py kiwoom_client/spec/catalog.json kiwoom_client/spec/error_codes.json \
          kiwoom_client/spec/LICENSE kiwoom_client/spec/NOTICE kiwoom_client/spec/SOURCE.md; do
   grep -q "^$f " "$work/files.txt" || { echo "::error::wheel 에 $f 가 없다"; exit 1; }
 done

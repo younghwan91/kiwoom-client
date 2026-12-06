@@ -93,6 +93,7 @@ plugins:
             홈: Home
             키 발급 따라하기: Getting an API key
             엔드포인트 전체 목록: Endpoint reference
+            오류코드 전체 표: Error codes
 
 markdown_extensions:
   - admonition

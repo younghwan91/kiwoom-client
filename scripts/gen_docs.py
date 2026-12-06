@@ -10,6 +10,7 @@
   ``"한글명 (English Name)"`` 에서 나눈다.
 - 조건검색: ``ConditionSearch`` 메서드가 만드는 페이로드의 ``trnm``
 - 실시간: ``kiwoom_client.websocket.REALTIME_TYPES``
+- 오류코드: ``kiwoom_client.spec.error_codes()`` (공식 명세) + 예외 클래스·``error_hint``
 
 ``tests/test_generated_docs.py`` 가 생성 결과와 커밋된 파일이 같은지 본다 — 엔드포인트를 더하거나
 이름을 바꾸면 이 스크립트를 다시 돌려 같이 커밋한다.
@@ -32,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 sys.path.insert(0, str(ROOT / "src"))
 
+from kiwoom_client import spec  # noqa: E402
 from kiwoom_client._registry import (  # noqa: E402
     MODULE_NAMES,
     REST_MODULE_PATHS,
@@ -395,6 +397,183 @@ def render_endpoints() -> str:
 
 
 # --------------------------------------------------------------------------- llms.txt
+
+ERROR_CODES_PATH = "docs/error-codes.md"
+ERROR_CODES_EN_PATH = "docs/error-codes.en.md"
+
+#: 영어판 표의 짧은 뜻. 키움 공식 메시지(한국어 원문)는 표에 그대로 싣고, 이건 영어 독자용 요약이다.
+#: 공식 표에 코드가 생기거나 빠지면 ``render_error_codes_en`` 이 멈춘다 — 여기도 맞춘다.
+ERROR_CODE_EN: dict[int, str] = {
+    1501: "API ID is null or empty",
+    1504: "API ID not supported on this URI",
+    1505: "API ID does not exist",
+    1511: "A required input value is missing",
+    1512: "HTTP header missing or unreadable",
+    1513: "HTTP header must have an `authorization` field",
+    1514: "`authorization` header has the wrong format",
+    1515: "Grant type in `authorization` is not a predefined one",
+    1516: "No token in the `authorization` header",
+    1517: "Input value has the wrong format",
+    1687: "Call blocked as recursive",
+    1700: "Per-API request limit exceeded",
+    1701: "Total request limit exceeded",
+    1702: "Group request limit exceeded",
+    1901: "Market code does not exist for the stock code",
+    1902: "No such stock — check the stock code",
+    1903: "No such stock — check the stock code and exchange",
+    1999: "Unexpected server error",
+    8001: "App key / secret key verification failed",
+    8002: "App key / secret key verification failed (with reason)",
+    8003: "Failed to look up the access token",
+    8005: "Token is not valid",
+    8006: "Failed to create the access token",
+    8009: "Failed to issue the access token",
+    8010: "Token was issued to a different IP than the request's",
+    8011: "Token issue failed: no `grant_type`",
+    8012: "Token issue failed: wrong `grant_type`",
+    8015: "Failed to revoke the access token",
+    8016: "Token revoke failed: no token given",
+    8020: "`appkey` or `secretkey` missing",
+    8030: "App key is for the other server (live vs paper)",
+    8031: "Token is for the other server (live vs paper)",
+    8040: "Device authentication failed",
+    8050: "Designated-device authentication failed",
+    8103: "Token or device authentication failed",
+    8104: "API not available on the paper-trading server",
+    8200: "API not available to corporate customers",
+}
+
+
+def _error_code_rows() -> list[tuple[spec.ErrorCode, str, str]]:
+    """공식 오류코드마다 (항목, 예외 클래스 이름, 힌트 — 없으면 빈 칸)."""
+    return [
+        (e, e.exception.__name__, e.hint or "") for e in spec.error_codes()
+    ]
+
+
+def _error_source_line(ko: bool) -> str:
+    src = spec.catalog_source()
+    url = f"{src['repository']}/blob/{src['commit'][:7]}/{src['path']}"
+    if ko:
+        return (
+            f"출처: 키움증권 공식 명세 [`{src['path']}`]({url}) 의 `error_codes` "
+            f"(커밋 `{src['commit'][:7]}`, {src['license']} — 고지문은 패키지의 "
+            "`kiwoom_client/spec/LICENSE`·`NOTICE`). 메시지는 원문 그대로이고 `{?}` 는 "
+            "키움이 실제 응답에서 채우는 자리입니다."
+        )
+    return (
+        "Source: the `error_codes` table of Kiwoom Securities' official spec "
+        f"[`{src['path']}`]({url}) "
+        f"(commit `{src['commit'][:7]}`, {src['license']} — notices ship as "
+        "`kiwoom_client/spec/LICENSE` and `NOTICE`). Messages are verbatim Korean; `{?}` is "
+        "filled in by Kiwoom in real responses."
+    )
+
+
+def render_error_codes() -> str:
+    rows = _error_code_rows()
+    lines = [
+        *gen_reference.front_matter(
+            f"키움 REST API 오류코드 전체 표 — {len(rows)}개와 해결 힌트",
+            f"키움증권 REST API 공식 오류코드 {len(rows)}개(8005 토큰, 8030 모의/실전 불일치, "
+            "1700 호출 제한 등)의 원문 메시지와 kiwoom-client 가 내는 예외 클래스·다음 할 일 힌트.",
+        ),
+        "# 오류코드 전체 표 (Error codes)",
+        "",
+        GENERATED_NOTE,
+        "",
+        "키움은 실패 응답의 `return_msg` 안에 4자리 오류코드를 `[8005:…]` 꼴로 넣습니다. "
+        f"키움 공식 명세의 오류코드 **{len(rows)}개** 전부와, kiwoom-client 가 그 코드에 내는 "
+        "예외 클래스·힌트를 코드에서 그대로 뽑은 표입니다. 증상별 설명은 "
+        "[문제 해결](troubleshooting.md)에 있습니다.",
+        "",
+        "```python",
+        "from kiwoom_client import KiwoomAPI, KiwoomAPIError, spec",
+        "",
+        "api = KiwoomAPI.from_env(is_mock=True)",
+        "try:",
+        '    api.stock_info.basic_stock_info(stk_cd="005930")',
+        "except KiwoomAPIError as e:",
+        "    print(e.error_code)        # 8005 — return_msg 안의 코드, 없으면 None",
+        "    print(e.official_message)  # 이 표의 공식 메시지, 표에 없으면 None",
+        "    print(e.hint)              # 이 표의 힌트(서버 이름이 들어가기도 함), 없으면 None",
+        "",
+        "spec.error_code(8030).message    # 코드로 직접 찾기 — 표에 없으면 KeyError",
+        "spec.error_code(8030).exception  # KiwoomServerMismatchError",
+        "```",
+        "",
+        "- **예외 클래스**는 모두 `KiwoomAPIError` 의 하위 클래스입니다(`kiwoom_client.errors`). "
+        "`KiwoomAPIError` 로 적힌 코드는 전용 하위 클래스가 없다는 뜻입니다. "
+        "토큰 발급·폐기(`/oauth2/*`) 중에 난 오류는 `KiwoomAuthError` 로 올라옵니다.",
+        "- **힌트**는 예외의 `hint` 와 `str(e)` 둘째 줄에 붙습니다. 8001·8002·8030·8031 은 "
+        "실제로는 연결한 서버 이름이 들어갑니다.",
+        "",
+        _error_source_line(ko=True),
+        "",
+        "| 코드 | 키움 공식 메시지 | 예외 클래스 | 힌트 |",
+        "|---|---|---|---|",
+    ]
+    for e, exc_name, hint in rows:
+        lines.append(
+            f"| {e.code} | {_md_escape(e.message)} | `{exc_name}` | {_md_escape(hint) or ' '} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def render_error_codes_en() -> str:
+    rows = _error_code_rows()
+    missing = sorted({e.code for e, _, _ in rows} ^ set(ERROR_CODE_EN))
+    if missing:
+        raise SystemExit(f"ERROR_CODE_EN 을 공식 오류코드 표에 맞추세요: {missing}")
+    lines = [
+        *gen_reference.front_matter(
+            f"Kiwoom REST API error codes — all {len(rows)} with fixes",
+            f"All {len(rows)} official Kiwoom Securities REST API error codes (8005 token, 8030 "
+            "live/paper mismatch, 1700 rate limit and more) with the exception class and hint "
+            "kiwoom-client raises.",
+        ),
+        "# Error codes",
+        "",
+        GENERATED_NOTE,
+        "",
+        "Kiwoom puts a 4-digit error code inside a failed response's `return_msg`, as `[8005:…]`. "
+        f"This table lists all **{len(rows)}** codes in Kiwoom's official spec, with the exception "
+        "class kiwoom-client raises and the hint it attaches, generated from the code. For "
+        "symptom-by-symptom advice see [Troubleshooting](troubleshooting.md).",
+        "",
+        "```python",
+        "from kiwoom_client import KiwoomAPI, KiwoomAPIError, spec",
+        "",
+        "api = KiwoomAPI.from_env(is_mock=True)",
+        "try:",
+        '    api.stock_info.basic_stock_info(stk_cd="005930")',
+        "except KiwoomAPIError as e:",
+        "    print(e.error_code)        # 8005 — the code inside return_msg, or None",
+        "    print(e.official_message)  # the official message from this table, or None",
+        "    print(e.hint)              # the hint from this table (may name the server), or None",
+        "",
+        "spec.error_code(8030).message    # look a code up directly — KeyError if unknown",
+        "spec.error_code(8030).exception  # KiwoomServerMismatchError",
+        "```",
+        "",
+        "- Every **exception** is a subclass of `KiwoomAPIError` (`kiwoom_client.errors`); "
+        "`KiwoomAPIError` in the table means there is no dedicated subclass. Errors during "
+        "token issue/revoke (`/oauth2/*`) surface as `KiwoomAuthError`.",
+        "- The library's **hints** are in Korean (on `e.hint` and the second line of `str(e)`). "
+        "For 8001, 8002, 8030 and 8031 the real hint also names the server you connected to.",
+        "",
+        _error_source_line(ko=False),
+        "",
+        "| Code | Meaning | Kiwoom's message (Korean) | Exception | Hint (Korean) |",
+        "|---|---|---|---|---|",
+    ]
+    for e, exc_name, hint in rows:
+        lines.append(
+            f"| {e.code} | {ERROR_CODE_EN[e.code]} | {_md_escape(e.message)} | `{exc_name}` "
+            f"| {_md_escape(hint) or ' '} |"
+        )
+    return "\n".join(lines) + "\n"
+
 
 LLMS_PATH = "llms.txt"
 LLMS_FULL_PATH = "llms-full.txt"
@@ -808,6 +987,8 @@ TARGETS: dict[str, Callable[[], str]] = {
     COPILOT_PATH: render_copilot,
     SKILL_PATH: render_skill,
     SKILL_ENDPOINTS_PATH: render_skill_endpoints,
+    ERROR_CODES_PATH: render_error_codes,
+    ERROR_CODES_EN_PATH: render_error_codes_en,
     **gen_reference.targets(),
 }
 

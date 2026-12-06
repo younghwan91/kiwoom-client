@@ -16,6 +16,7 @@ from kiwoom_client._redact import mask_secret, server_label, token_state
 from kiwoom_client.auth import AsyncTokenProvider, TokenProvider
 from kiwoom_client.config import HTTP, SERVERS
 from kiwoom_client.rate_limiter import AsyncPerKeyRateLimiter, PerKeyRateLimiter
+from kiwoom_client.spec import _official_message
 
 #: DEBUG-level request tracing: api-id, path, HTTP status, return_code, retries.
 #: Never headers or bodies — the token travels in a header, account numbers
@@ -41,6 +42,11 @@ class KiwoomAPIError(KiwoomError):
         response: The whole payload.
         error_code: Kiwoom's 4-digit error code embedded in ``return_msg``
             (``"...[8005:Token이 유효하지 않습니다]"`` -> ``8005``), or None.
+        official_message: Kiwoom's message for ``error_code`` from the
+            official error-code table (``kiwoom_client.spec.error_code``),
+            with ``{?}`` placeholders, or None when there is no code or the
+            table does not list it.
+        hint: One-line next step from the library, or None.
     """
 
     def __init__(
@@ -58,6 +64,9 @@ class KiwoomAPIError(KiwoomError):
         self.message = message
         self.response = response
         self.error_code: int | None = parse_error_code(message)
+        #: The official table's text for ``error_code`` (``{?}`` = filled in by
+        #: Kiwoom), or None. ``message`` keeps what the server actually sent.
+        self.official_message: str | None = _official_message(self.error_code)
         #: One-line next step (e.g. "is_mock=True 로 바꾸세요"), or None. Also
         #: appended to ``str(exc)``; ``message`` keeps the raw return_msg.
         self.hint: str | None = None
