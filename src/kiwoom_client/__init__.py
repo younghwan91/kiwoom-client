@@ -125,7 +125,19 @@ _R = TypeVar("_R")
 
 
 def _with_validation(client: ClientProtocol[_R], validate_params: bool | str) -> ClientProtocol[_R]:
-    """``validate_params`` 가 켜져 있으면 모듈과 클라이언트 사이에 검증 층을 끼운다."""
+    """``validate_params`` 가 켜져 있으면 모듈과 클라이언트 사이에 검증 층을 끼운다.
+
+    Args:
+        client: 실제 요청을 보내는 클라이언트.
+        validate_params: ``False``·``True``·``"warn"``·``"error"`` 중 하나.
+
+    Returns:
+        검증을 끄면 ``client`` 그대로, 켜면 그것을 감싼
+        :class:`~kiwoom_client.spec.validation.ValidatingClient`.
+
+    Raises:
+        ValueError: ``validate_params`` 가 위 값 중 하나가 아닐 때.
+    """
     mode = resolve_mode(validate_params)
     return client if mode is None else ValidatingClient(client, mode)
 
@@ -274,6 +286,12 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         return self._demo_backend
 
     def __repr__(self) -> str:
+        """Server, base URL, masked app key and token state — never a secret.
+
+        Returns:
+            E.g. ``"KiwoomAPI(server='mock', base_url='...', app_key='****AbCd',
+            token='none')"``.
+        """
         # Never the secret or the token: see kiwoom_client._redact.
         client = self._base_client
         return (
@@ -310,9 +328,20 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         self._auth.close()
 
     def __enter__(self) -> KiwoomAPI:
+        """Use the client as a context manager; nothing is sent on entry.
+
+        Returns:
+            This client.
+        """
         return self
 
     def __exit__(self, *args: Any) -> None:
+        """Close the client on leaving the ``with`` block (the token is not revoked).
+
+        Args:
+            *args: Exception type, value and traceback; ignored, so exceptions
+                propagate.
+        """
         self.close()
 
     def create_websocket(self) -> KiwoomWebSocket:
@@ -497,6 +526,12 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         return self._demo_backend
 
     def __repr__(self) -> str:
+        """Server, base URL, masked app key and token state — never a secret.
+
+        Returns:
+            E.g. ``"AsyncKiwoomAPI(server='mock', base_url='...',
+            app_key='****AbCd', token='none')"``.
+        """
         # Never the secret or the token: see kiwoom_client._redact.
         client = self._base_client
         return (
@@ -526,9 +561,20 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         await self._auth.aclose()
 
     async def __aenter__(self) -> AsyncKiwoomAPI:
+        """Use the client as an async context manager; nothing is sent on entry.
+
+        Returns:
+            This client.
+        """
         return self
 
     async def __aexit__(self, *args: Any) -> None:
+        """Close the client on leaving the ``async with`` block (the token is not revoked).
+
+        Args:
+            *args: Exception type, value and traceback; ignored, so exceptions
+                propagate.
+        """
         await self.close()
 
     async def create_websocket(self) -> KiwoomWebSocket:

@@ -41,7 +41,17 @@ class KiwoomAPIError(KiwoomError):
             (``"...[8005:Token이 유효하지 않습니다]"`` -> ``8005``), or None.
     """
 
-    def __init__(self, code: int, message: str, response: dict[str, Any] | None = None):
+    def __init__(
+        self, code: int, message: str, response: dict[str, Any] | None = None
+    ) -> None:
+        """Build the error; ``str(exc)`` is ``"[<code>] <message>"``.
+
+        Args:
+            code: ``return_code`` from the payload.
+            message: ``return_msg`` from the payload; ``error_code`` is parsed
+                from it.
+            response: The whole payload, if available.
+        """
         self.code = code
         self.message = message
         self.response = response
@@ -52,6 +62,12 @@ class KiwoomAPIError(KiwoomError):
         super().__init__(f"[{code}] {message}")
 
     def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle support that survives the formatted ``args``.
+
+        Returns:
+            ``(cls, (code, message, response), state)`` where ``state`` holds
+            the instance ``__dict__`` plus ``args``.
+        """
         # Exception's default pickling calls cls(*self.args) — args is the
         # formatted string, not (code, message, response). Rebuild from the
         # constructor arguments, then restore hint/error_code and ``args``
@@ -60,7 +76,14 @@ class KiwoomAPIError(KiwoomError):
         return (type(self), (self.code, self.message, self.response), state)
 
     def _with_hint(self, hint: str | None) -> KiwoomAPIError:
-        """Attach a hint and fold it into ``str(exc)``. Returns self."""
+        """Attach a hint and fold it into ``str(exc)``. Returns self.
+
+        Args:
+            hint: One-line next step, or None/empty to leave the error as is.
+
+        Returns:
+            This error, so the call can sit in a ``raise`` statement.
+        """
         if hint:
             self.hint = hint
             self.args = (f"{self.args[0]}\n  힌트: {hint}",)
@@ -147,7 +170,19 @@ class ClientProtocol(Protocol[ResponseT]):
         next_key: str = "",
         extra_headers: dict[str, str] | None = None,
     ) -> ResponseT:
-        """Send a request to a Kiwoom REST API endpoint."""
+        """Send a request to a Kiwoom REST API endpoint.
+
+        Args:
+            resource_url: API resource path (e.g. ``/api/dostk/acnt``).
+            api_id: API endpoint identifier (e.g. ``ka10001``).
+            body: Request body parameters.
+            cont_yn: Continuation flag (``"N"`` or ``"Y"``).
+            next_key: Pagination key for continuation queries.
+            extra_headers: Additional headers to include.
+
+        Returns:
+            The response — a dict, or an awaitable of one for async clients.
+        """
 
 
 class _ClientCore:
@@ -188,6 +223,17 @@ class _ClientCore:
         max_retries: int,
         retry_backoff: float,
     ) -> None:
+        """Resolve the base URL and store the retry settings.
+
+        Args:
+            app_key: API app key.
+            app_secret: API app secret.
+            base_url: Explicit base URL (a trailing ``/`` is dropped), or None
+                to pick :attr:`MOCK_URL`/:attr:`PROD_URL` from ``is_mock``.
+            is_mock: Use the mock trading server when ``base_url`` is not given.
+            max_retries: Automatic retries on HTTP 429 / return_code 5.
+            retry_backoff: Base seconds to wait before a retry.
+        """
         self.app_key = app_key
         self.app_secret = app_secret
         if base_url:
@@ -199,6 +245,11 @@ class _ClientCore:
         self._retry_backoff = retry_backoff
 
     def __repr__(self) -> str:
+        """Server, base URL, masked app key and secret, and token state.
+
+        Returns:
+            A repr that never shows the secret or the token.
+        """
         # Never the secret or the token: see kiwoom_client._redact.
         return (
             f"{type(self).__name__}(server={server_label(self.base_url)!r}, "
@@ -209,10 +260,16 @@ class _ClientCore:
 
     @property
     def access_token(self) -> str | None:
+        """The manually assigned access token, or None.
+
+        Used only when no ``token_provider`` is attached; the facades also
+        mirror the token here after ``login()``/``logout()``.
+        """
         return self._access_token
 
     @access_token.setter
     def access_token(self, token: str | None) -> None:
+        """Set (or clear with None) the manually assigned access token."""
         self._access_token = token
 
     def _build_headers(
@@ -223,6 +280,18 @@ class _ClientCore:
         next_key: str = "",
         extra_headers: dict[str, str] | None = None,
     ) -> dict[str, str]:
+        """Headers for one request.
+
+        Args:
+            api_id: TR code sent as ``api-id``.
+            token: Access token for ``authorization: Bearer``; omitted if falsy.
+            cont_yn: Continuation flag sent as ``cont-yn``.
+            next_key: Pagination key sent as ``next-key``.
+            extra_headers: Merged last, so they override the defaults.
+
+        Returns:
+            The header dict.
+        """
         headers = {
             "Content-Type": "application/json;charset=UTF-8",
             "api-id": api_id,
@@ -240,6 +309,15 @@ class _ClientCore:
         """Raise if the payload carries a non-zero return_code.
 
         ``base_url`` only feeds the error's hint (which server we talked to).
+
+        Args:
+            data: The parsed response body; a missing ``return_code`` counts
+                as 0.
+            base_url: The server's base URL, for the hint.
+
+        Raises:
+            KiwoomAPIError: The subclass picked by :func:`api_error_class`,
+                with a hint from :func:`kiwoom_client._errors.error_hint`.
         """
         return_code = data.get("return_code", 0)
         if return_code != 0:
@@ -257,7 +335,18 @@ class _ClientCore:
         all_items: list[dict[str, Any]],
         data_key: str | None,
     ) -> tuple[str, str] | None:
-        """Collect one page and return the next (cont_yn, next_key), or None."""
+        """Collect one page and return the next (cont_yn, next_key), or None.
+
+        Args:
+            resp: One page's response (continuation keys already folded in).
+            all_items: Accumulator, extended in place: with the ``data_key``
+                list if the page has one, otherwise with the whole page.
+            data_key: Response key holding the list items, or None.
+
+        Returns:
+            ``("Y", next_key)`` when the server says there is another page,
+            otherwise None.
+        """
         if data_key and data_key in resp:
             items = resp[data_key]
             if isinstance(items, list):
@@ -309,7 +398,7 @@ class BaseClient(_ClientCore):
         token_provider: TokenProvider | None = None,
         *,
         timeout: float | httpx.Timeout = _ClientCore.DEFAULT_TIMEOUT,
-    ):
+    ) -> None:
         super().__init__(app_key, app_secret, base_url, is_mock, max_retries, retry_backoff)
         self._client = httpx.Client(base_url=self.base_url, timeout=timeout)
         self._rate_limiter: PerKeyRateLimiter | None = (
@@ -318,16 +407,32 @@ class BaseClient(_ClientCore):
         self.token_provider = token_provider
 
     def close(self) -> None:
+        """Close the HTTP connection pool."""
         self._client.close()
 
     def __enter__(self) -> BaseClient:
+        """Use the client as a context manager.
+
+        Returns:
+            This client.
+        """
         return self
 
     def __exit__(self, *args: Any) -> None:
+        """Close the client on leaving the ``with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         self.close()
 
     def _current_token(self) -> str | None:
-        """The token to authorize with: provider first, manual token otherwise."""
+        """The token to authorize with: provider first, manual token otherwise.
+
+        Returns:
+            The provider's valid token (issued if needed), else the manually
+            assigned ``access_token`` (may be None).
+        """
         if self.token_provider is not None:
             return self.token_provider.get_valid_token()
         return self._access_token
@@ -505,7 +610,7 @@ class AsyncBaseClient(_ClientCore):
         token_provider: AsyncTokenProvider | None = None,
         *,
         timeout: float | httpx.Timeout = _ClientCore.DEFAULT_TIMEOUT,
-    ):
+    ) -> None:
         super().__init__(app_key, app_secret, base_url, is_mock, max_retries, retry_backoff)
         self._client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout)
         self._rate_limiter: AsyncPerKeyRateLimiter | None = (
@@ -516,16 +621,32 @@ class AsyncBaseClient(_ClientCore):
         self.token_provider = token_provider
 
     async def aclose(self) -> None:
+        """Close the HTTP connection pool."""
         await self._client.aclose()
 
     async def __aenter__(self) -> AsyncBaseClient:
+        """Use the client as an async context manager.
+
+        Returns:
+            This client.
+        """
         return self
 
     async def __aexit__(self, *args: Any) -> None:
+        """Close the client on leaving the ``async with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         await self.aclose()
 
     async def _current_token(self) -> str | None:
-        """The token to authorize with: provider first, manual token otherwise."""
+        """The token to authorize with: provider first, manual token otherwise.
+
+        Returns:
+            The provider's valid token (issued if needed), else the manually
+            assigned ``access_token`` (may be None).
+        """
         if self.token_provider is not None:
             return await self.token_provider.get_valid_token()
         return self._access_token
@@ -540,6 +661,14 @@ class AsyncBaseClient(_ClientCore):
         extra_headers: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """Send a POST request to a Kiwoom REST API endpoint.
+
+        Args:
+            resource_url: API resource path (e.g., /api/dostk/acnt).
+            api_id: API endpoint identifier (e.g., ka10001).
+            body: Request body parameters.
+            cont_yn: Continuation flag ("N" or "Y").
+            next_key: Pagination key for continuation queries.
+            extra_headers: Additional headers to include.
 
         Returns:
             Parsed JSON response as a dictionary.
@@ -631,6 +760,13 @@ class AsyncBaseClient(_ClientCore):
         max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
     ) -> list[dict[str, Any]]:
         """Auto-paginate through all pages of a Kiwoom API endpoint.
+
+        Args:
+            resource_url: API resource path.
+            api_id: API endpoint identifier.
+            body: Request body parameters.
+            data_key: Key in response containing the list data to accumulate.
+            max_pages: Safety limit on number of pages to fetch.
 
         Returns:
             Accumulated list of all data items across pages.

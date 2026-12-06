@@ -53,6 +53,11 @@ class DemoConnection:
     """Stands in for ``websockets.ClientConnection``: ``send``/``recv``/``close``."""
 
     def __init__(self, backend: DemoBackend) -> None:
+        """Open an empty in-process connection.
+
+        Args:
+            backend: Supplies the synthetic market (and its seed for ticks).
+        """
         self._backend = backend
         self._inbox: asyncio.Queue[str | None] = asyncio.Queue()
         #: (grp_no, type, item) currently registered.
@@ -67,6 +72,18 @@ class DemoConnection:
     # --- the ClientConnection surface KiwoomWebSocket uses ------------------
 
     async def send(self, raw: str) -> None:
+        """Handle one client frame and queue the server's answer.
+
+        LOGIN always succeeds; REG/REMOVE update the registrations (and start
+        the ticker); CNSRLST/CNSRREQ/CNSRCLR answer condition search. Other
+        frames (e.g. the PING echo) are only recorded in :attr:`sent`.
+
+        Args:
+            raw: The JSON frame as sent by ``KiwoomWebSocket``.
+
+        Raises:
+            websockets.ConnectionClosedOK: If the connection was closed.
+        """
         if self.closed:
             raise websockets.ConnectionClosedOK(None, None)
         message = json.loads(raw)
@@ -87,12 +104,21 @@ class DemoConnection:
             self._reply({"trnm": "CNSRCLR", "seq": message.get("seq"), "return_code": 0})
 
     async def recv(self) -> str:
+        """Wait for the next queued server frame.
+
+        Returns:
+            The frame as a JSON string.
+
+        Raises:
+            websockets.ConnectionClosedOK: Once :meth:`close` has run.
+        """
         item = await self._inbox.get()
         if item is None:
             raise websockets.ConnectionClosedOK(None, None)
         return item
 
     async def close(self) -> None:
+        """Stop the ticker and wake a waiting :meth:`recv` with a close; idempotent."""
         if self.closed:
             return
         self.closed = True
@@ -105,9 +131,21 @@ class DemoConnection:
     # --- protocol -----------------------------------------------------------
 
     def _reply(self, frame: dict[str, Any]) -> None:
+        """Queue a server frame for :meth:`recv`, with the ``"_demo"`` notice added.
+
+        Args:
+            frame: The frame to send.
+        """
         self._inbox.put_nowait(json.dumps({**frame, DEMO_KEY: DEMO_NOTICE}, ensure_ascii=False))
 
     def _registration(self, message: dict[str, Any]) -> None:
+        """Apply a REG/REMOVE frame, acknowledge it, and start ticking if needed.
+
+        ``refresh="0"`` on REG drops the group's earlier registrations first.
+
+        Args:
+            message: The decoded REG or REMOVE frame.
+        """
         trnm, grp = message["trnm"], str(message.get("grp_no", "1"))
         if trnm == "REG" and str(message.get("refresh", "1")) == "0":
             self._registered = {r for r in self._registered if r[0] != grp}
@@ -124,6 +162,10 @@ class DemoConnection:
             self._ticker = asyncio.get_running_loop().create_task(self._tick_forever())
 
     async def _tick_forever(self) -> None:
+        """Push one REAL frame for every registered (type, item) each :data:`TICK_INTERVAL`.
+
+        Runs until the connection is closed (or the task is cancelled).
+        """
         while not self.closed:
             await asyncio.sleep(TICK_INTERVAL)
             pairs = sorted({(t, i) for _g, t, i in self._registered})
@@ -132,6 +174,18 @@ class DemoConnection:
                 self._reply({"trnm": "REAL", "data": data})
 
     def _real_item(self, data_type: str, item: str) -> dict[str, Any] | None:
+        """One entry of a REAL frame's ``data`` list.
+
+        Args:
+            data_type: Real-time type code (``"0B"``, ...). 0B/0A get a
+                synthetic trade; other catalog fields are filled with
+                plausible values from the backend.
+            item: Stock code (a leading ``A`` and suffixes are ignored).
+
+        Returns:
+            ``{"type", "name", "item", "values"}`` with FID keys, or None for
+            a code outside the demo universe.
+        """
         stock = BY_CODE.get(item.strip().upper().lstrip("A")[:6])
         if stock is None:
             return None
@@ -149,7 +203,18 @@ class DemoConnection:
         return {"type": data_type, "name": name, "item": stock.code, "values": values}
 
     def _trade(self, stock: DemoStock) -> dict[str, Any]:
-        """One synthetic trade: the price moves at most a tick at a time."""
+        """One synthetic trade: the price moves at most a tick at a time.
+
+        The price stays within ±2% of today's close; cumulative volume grows
+        with each trade.
+
+        Args:
+            stock: The traded stock.
+
+        Returns:
+            0B values keyed by FID (``"10"`` 현재가, ``"15"`` 거래량, ...),
+            Kiwoom-formatted with direction signs.
+        """
         bar = self._backend.market.today_bar(stock.code)
         price = self._prices.get(stock.code, bar.close)
         step = self._rng.choice((-1, 0, 0, 1))
@@ -181,6 +246,13 @@ class DemoConnection:
         }
 
     def _condition_search(self, message: dict[str, Any]) -> None:
+        """Answer a CNSRREQ with the stocks of the requested condition.
+
+        An unknown ``seq`` is answered with ``return_code`` 1.
+
+        Args:
+            message: The decoded CNSRREQ frame.
+        """
         seq = str(message.get("seq", ""))
         if seq not in {s for s, _ in CONDITIONS}:
             self._reply({
@@ -209,6 +281,16 @@ class DemoConnection:
         })  # fmt: skip
 
     def _matches(self, seq: str) -> list[DemoStock]:
+        """Stocks (ETFs excluded) a demo condition picks today.
+
+        Args:
+            seq: ``"0"`` top change rate, ``"1"`` top volume jump against the
+                previous day, ``"2"`` closest to the 250-day high; anything
+                else: largest market value.
+
+        Returns:
+            Five stocks (six for the market-value condition), best first.
+        """
         market = self._backend.market
         stats = [(s, market.daily(s.code)) for s in UNIVERSE if s.market != "8"]
         if seq == "0":
@@ -232,12 +314,25 @@ class DemoWebSocket(KiwoomWebSocket):
         backend: DemoBackend,
         reconnect_delay: float = KiwoomWebSocket.DEFAULT_RECONNECT_DELAY,
     ) -> None:
+        """Create the socket with a dummy token and the demo URL.
+
+        Args:
+            backend: The demo backend whose market the frames come from.
+            reconnect_delay: Kept for the parent's signature; the demo never
+                reconnects.
+        """
         super().__init__("demo-token", ws_url=DEMO_WS_URL, reconnect_delay=reconnect_delay)
         self._backend = backend
 
     async def connect(self) -> None:
+        """Open a :class:`DemoConnection` and log in; no network is used."""
         self._ws = DemoConnection(self._backend)  # type: ignore[assignment]
         await self._login()
 
     async def _reconnect(self) -> bool:
+        """Never reconnect, so ``listen()`` ends when the connection closes.
+
+        Returns:
+            Always False.
+        """
         return False  # the in-process connection only closes when asked to

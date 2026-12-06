@@ -113,6 +113,18 @@ DESCRIPTION = (
 
 
 def _positive_int(value: Any, field: str) -> int:
+    """Parse a positive whole number, allowing ``,`` separators.
+
+    Args:
+        value: The raw value.
+        field: Field name for the error message.
+
+    Returns:
+        The number.
+
+    Raises:
+        ValueError: if it is not a number, not whole, or not positive.
+    """
     try:
         number = Decimal(str(value).strip().replace(",", ""))
     except InvalidOperation as exc:
@@ -123,6 +135,18 @@ def _positive_int(value: Any, field: str) -> int:
 
 
 def _price(value: Any, field: str = "ord_uv") -> Decimal:
+    """Parse a positive price, allowing ``,`` separators.
+
+    Args:
+        value: The raw value.
+        field: Field name for the error message.
+
+    Returns:
+        The price as a ``Decimal``.
+
+    Raises:
+        ValueError: if it is not a number or not positive.
+    """
     try:
         price = Decimal(str(value).strip().replace(",", ""))
     except InvalidOperation as exc:
@@ -134,7 +158,15 @@ def _price(value: Any, field: str = "ord_uv") -> Decimal:
 
 def _snap(price: Decimal, side: str) -> Decimal:
     """Nearest valid tick that is never worse for the caller than ``price``:
-    down for a buy (don't pay more), up for a sell (don't sell for less)."""
+    down for a buy (don't pay more), up for a sell (don't sell for less).
+
+    Args:
+        price: Requested price.
+        side: ``buy`` or ``sell`` (anything but ``buy`` rounds up).
+
+    Returns:
+        ``price`` when already on a tick, else the tick below (buy) or above (sell).
+    """
     down = round_to_tick(price)
     if side == "buy" or down == price:
         return down
@@ -142,6 +174,15 @@ def _snap(price: Decimal, side: str) -> Decimal:
 
 
 def _first(arguments: dict[str, Any], *names: str) -> Any:
+    """The first of ``names`` that has a non-empty value.
+
+    Args:
+        arguments: Tool arguments.
+        *names: Argument names, in order of preference.
+
+    Returns:
+        That value, or ``None`` when all are missing, ``None`` or ``""``.
+    """
     for name in names:
         value = arguments.get(name)
         if value not in (None, ""):
@@ -150,10 +191,30 @@ def _first(arguments: dict[str, Any], *names: str) -> Any:
 
 
 def _is_market(value: Any) -> bool:
+    """Whether a price argument means a market order.
+
+    Args:
+        value: The price argument.
+
+    Returns:
+        ``True`` for the string ``"market"`` (case and spaces ignored).
+    """
     return isinstance(value, str) and value.strip().lower() == MARKET
 
 
 def _stock_code(arguments: dict[str, Any], warnings: list[str]) -> str:
+    """The stock code from ``stk_cd`` or ``stock``, upper-cased.
+
+    Args:
+        arguments: Tool arguments.
+        warnings: List a warning is added to when the code isn't 6 characters.
+
+    Returns:
+        The code.
+
+    Raises:
+        ValueError: if neither argument is given.
+    """
     stk_cd = str(_first(arguments, "stk_cd", "stock") or "").strip().upper()
     if not stk_cd:
         raise ValueError("stk_cd(종목코드) 또는 stock(종목명·코드)이 필요합니다")
@@ -163,6 +224,15 @@ def _stock_code(arguments: dict[str, Any], warnings: list[str]) -> str:
 
 
 def _exchange(arguments: dict[str, Any], warnings: list[str]) -> str:
+    """The exchange from ``dmst_stex_tp`` or ``exchange`` (default ``KRX``).
+
+    Args:
+        arguments: Tool arguments.
+        warnings: List a warning is added to for an unknown exchange.
+
+    Returns:
+        The upper-cased exchange code, kept even when unknown.
+    """
     exchange = str(_first(arguments, "dmst_stex_tp", "exchange") or "KRX").strip().upper()
     if exchange not in EXCHANGES:
         warnings.append(f"알 수 없는 거래소구분 dmst_stex_tp={exchange!r} (KRX/NXT/SOR)")
@@ -170,6 +240,12 @@ def _exchange(arguments: dict[str, Any], warnings: list[str]) -> str:
 
 
 def _disabled_warning(order_tools_enabled: bool, warnings: list[str]) -> None:
+    """Warn that this server has no order tools, when that is the case.
+
+    Args:
+        order_tools_enabled: Whether order tools are registered.
+        warnings: List the warning is added to.
+    """
     if not order_tools_enabled:
         warnings.append(
             "이 서버에는 주문 도구가 등록돼 있지 않습니다 (읽기 전용 모드 "
@@ -183,6 +259,16 @@ def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> di
     Accepts the TR field names (``stk_cd``/``ord_qty``/``ord_uv``) or the
     friendlier ``stock``/``qty``/``price`` (``price="market"`` = 시장가).
     ``stock`` must already be a code here — see :func:`resolve_stock`.
+
+    Args:
+        arguments: Tool arguments (``side``, stock, quantity, price, ``trde_tp``,
+            exchange).
+        order_tools_enabled: Whether order tools are registered (reported, and
+            a warning when not).
+
+    Returns:
+        ``{"sent": False, "summary", "would_call", "params", "price",
+        "estimated_amount", "order_tools_enabled", "warnings"}``.
 
     Raises:
         ValueError: for input that can't form an order at all (bad side,
@@ -273,6 +359,17 @@ def preview_order(arguments: dict[str, Any], *, order_tools_enabled: bool) -> di
 
 
 def _order_no(arguments: dict[str, Any]) -> str:
+    """The original order number from ``order_no`` or ``orig_ord_no``.
+
+    Args:
+        arguments: Tool arguments.
+
+    Returns:
+        The stripped order number.
+
+    Raises:
+        ValueError: if neither argument is given.
+    """
     order_no = str(_first(arguments, "order_no", "orig_ord_no") or "").strip()
     if not order_no:
         raise ValueError("order_no(원주문번호)가 필요합니다")
@@ -285,6 +382,19 @@ def preview_modify(arguments: dict[str, Any], *, order_tools_enabled: bool) -> d
     The price must be on a tick. With ``side`` it is snapped like a new order
     (buy down, sell up); without it an off-tick price is an error, since the
     safe direction depends on the original order's side.
+
+    Args:
+        arguments: Tool arguments (``order_no``, stock, quantity, price,
+            optional ``side``, exchange).
+        order_tools_enabled: Whether order tools are registered.
+
+    Returns:
+        The preview dict for ``order_modify_order`` (same keys as
+        :func:`preview_order`).
+
+    Raises:
+        ValueError: missing order number or stock, a bad quantity, a missing,
+            market or bad price, or an off-tick price without ``side``.
     """
     warnings: list[str] = []
     order_no = _order_no(arguments)
@@ -334,7 +444,20 @@ def preview_modify(arguments: dict[str, Any], *, order_tools_enabled: bool) -> d
 
 def preview_cancel(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[str, Any]:
     """Validate and normalise a cancel of an open order. Pure.
-    ``qty="all"`` (default) cancels the whole remaining quantity (cncl_qty 0)."""
+    ``qty="all"`` (default) cancels the whole remaining quantity (cncl_qty 0).
+
+    Args:
+        arguments: Tool arguments (``order_no``, stock, optional quantity,
+            exchange).
+        order_tools_enabled: Whether order tools are registered.
+
+    Returns:
+        The preview dict for ``order_cancel_order`` (same keys as
+        :func:`preview_order`; no price or amount).
+
+    Raises:
+        ValueError: missing order number or stock, or a bad quantity.
+    """
     warnings: list[str] = []
     order_no = _order_no(arguments)
     stk_cd = _stock_code(arguments, warnings)
@@ -366,13 +489,33 @@ def preview_cancel(arguments: dict[str, Any], *, order_tools_enabled: bool) -> d
 
 @lru_cache(maxsize=1)
 def _guarded_tools() -> dict[str, tuple[str, str]]:
-    """Raw TR order tool name -> (module, method)."""
+    """Raw TR order tool name -> (module, method).
+
+    Computed once and cached.
+
+    Returns:
+        Every guarded REST tool's name mapped to its module and method.
+    """
     return {s.tool_name: (s.module_name, s.method_name) for s in discover_rest_tools() if s.guarded}
 
 
 def preview_tr(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[str, Any]:
     """Any raw TR order tool (신용·금현물 포함) with its ``params`` as given —
-    checked for the catalog's required fields, not rewritten. Pure."""
+    checked for the catalog's required fields, not rewritten. Pure.
+
+    Args:
+        arguments: ``tool`` (a raw TR order tool name) and ``params``.
+        order_tools_enabled: Whether order tools are registered.
+
+    Returns:
+        The preview dict (same keys as :func:`preview_order`), with the
+        normalised ``params`` and an estimated amount when quantity and a
+        limit price are given.
+
+    Raises:
+        ValueError: an unknown tool, non-object ``params``, or a required
+            catalog field missing.
+    """
     tool = str(arguments.get("tool") or "").strip()
     methods = _guarded_tools()
     if tool not in methods:
@@ -422,7 +565,18 @@ def preview_tr(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[
 
 
 def preview_any(arguments: dict[str, Any], *, order_tools_enabled: bool) -> dict[str, Any]:
-    """Dispatch on ``tool`` (raw TR mode) or ``action`` (new/modify/cancel). Pure."""
+    """Dispatch on ``tool`` (raw TR mode) or ``action`` (new/modify/cancel). Pure.
+
+    Args:
+        arguments: Tool arguments; ``tool`` wins over ``action`` (default ``new``).
+        order_tools_enabled: Whether order tools are registered.
+
+    Returns:
+        The preview dict from the matching ``preview_*`` function.
+
+    Raises:
+        ValueError: for an unknown ``action`` or any error of that function.
+    """
     if arguments.get("tool") not in (None, ""):
         return preview_tr(arguments, order_tools_enabled=order_tools_enabled)
     action = str(arguments.get("action") or "new").strip().lower()
@@ -440,6 +594,18 @@ async def resolve_stock(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
 
     A 6-character code is used as is (no request). A name needs an exact,
     unique match (:meth:`AsyncKiwoomAPI.stock_code`, ka10099 — cached).
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``, or ``None`` without a connection.
+        arguments: Tool arguments; not modified.
+
+    Returns:
+        ``arguments`` itself when ``stk_cd`` is set, ``stock`` is blank or
+        already a code; otherwise a copy with ``stk_cd`` added.
+
+    Raises:
+        ValueError: if a name must be looked up without a connection, or the
+            lookup finds no unique match.
     """
     if arguments.get("stk_cd") not in (None, ""):
         return arguments
@@ -462,7 +628,23 @@ async def build_preview(
 ) -> dict[str, Any]:
     """Resolve the stock, preview, run the live-data checks when there is a
     connection (:mod:`.orders.checks`), and attach a token when orders are
-    possible and no check found an error."""
+    possible and no check found an error.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``, or ``None`` (no live checks).
+        arguments: Tool arguments.
+        order_tools_enabled: Whether order tools are registered; no token
+            is issued when they aren't.
+        gate: The order gate (limit checks, duplicate warning, token, audit),
+            or ``None``.
+
+    Returns:
+        The preview dict plus ``errors``, ``checks`` (when facts were found)
+        and, when issued, ``confirm_token``/``confirm_expires_in``.
+
+    Raises:
+        ValueError: if the stock can't be resolved or the order can't be formed.
+    """
     resolved = await resolve_stock(api, arguments)
     result = preview_any(resolved, order_tools_enabled=order_tools_enabled)
     result["errors"] = []
@@ -492,9 +674,18 @@ async def build_preview(
 
 
 def order_preview_tool(*, order_tools_enabled: bool, gate: OrderGate | None = None) -> LocalTool:
-    """The ``order_preview`` MCP tool, bound to this server's guard state."""
+    """The ``order_preview`` MCP tool, bound to this server's guard state.
+
+    Args:
+        order_tools_enabled: Whether order tools are registered.
+        gate: The order gate, or ``None``.
+
+    Returns:
+        The tool, annotated read-only (it never sends an order).
+    """
 
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`build_preview` with this tool's guard state and gate."""
         return await build_preview(
             api, arguments, order_tools_enabled=order_tools_enabled, gate=gate
         )

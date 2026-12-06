@@ -64,7 +64,11 @@ class PerKeyRateLimiter:
         self._lock = threading.Lock()
 
     def acquire(self, key: str) -> None:
-        """Acquire a token for ``key``, blocking until one is available."""
+        """Acquire a token for ``key``, blocking until one is available.
+
+        Args:
+            key: Bucket key (the api_id); a bucket is created on first use.
+        """
         with self._lock:
             bucket = self._buckets.get(key)
             if bucket is None:
@@ -124,7 +128,11 @@ class AsyncPerKeyRateLimiter:
         self._lock = asyncio.Lock()
 
     async def acquire(self, key: str) -> None:
-        """Acquire a token for ``key``, awaiting until one is available."""
+        """Acquire a token for ``key``, awaiting until one is available.
+
+        Args:
+            key: Bucket key (the api_id); a bucket is created on first use.
+        """
         async with self._lock:
             bucket = self._buckets.get(key)
             if bucket is None:

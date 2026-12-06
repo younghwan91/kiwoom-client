@@ -29,6 +29,12 @@ def parse_toolsets(value: str | None) -> frozenset[str] | None:
 
     Returns ``None`` (= all toolsets) for ``None``, ``""`` or ``"all"``.
 
+    Args:
+        value: Comma-separated toolset names (case and spaces ignored).
+
+    Returns:
+        The named toolsets, or ``None`` for every toolset.
+
     Raises:
         ValueError: if a name is not one of :data:`TOOLSET_NAMES`.
     """
@@ -46,6 +52,16 @@ def parse_toolsets(value: str | None) -> frozenset[str] | None:
 
 
 def toolsets_from_env(env: Mapping[str, str] | None = None) -> frozenset[str] | None:
-    """Read :data:`ENV_VAR` from ``env`` (default ``os.environ``)."""
+    """Read :data:`ENV_VAR` from ``env`` (default ``os.environ``).
+
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        The parsed toolsets, or ``None`` for every toolset.
+
+    Raises:
+        ValueError: if the variable names an unknown toolset.
+    """
     source = os.environ if env is None else env
     return parse_toolsets(source.get(ENV_VAR))
