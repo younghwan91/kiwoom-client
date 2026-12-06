@@ -227,7 +227,11 @@ class DemoConnection:
 class DemoWebSocket(KiwoomWebSocket):
     """A :class:`KiwoomWebSocket` wired to the demo backend instead of a server."""
 
-    def __init__(self, backend: DemoBackend, reconnect_delay: float = 1.0) -> None:
+    def __init__(
+        self,
+        backend: DemoBackend,
+        reconnect_delay: float = KiwoomWebSocket.DEFAULT_RECONNECT_DELAY,
+    ) -> None:
         super().__init__("demo-token", ws_url=DEMO_WS_URL, reconnect_delay=reconnect_delay)
         self._backend = backend
 

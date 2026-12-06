@@ -2,6 +2,9 @@
 
 No ``mcp`` import here: the CLI validates these before the server starts.
 Every setting can only add checks on top of the live-order opt-in guard.
+
+The variable names and default values are defined in :mod:`kiwoom_client.config`
+(``ENV_MCP_*``, ``ORDER_SAFETY``); the names below are kept as aliases.
 """
 
 from __future__ import annotations
@@ -11,30 +14,40 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from kiwoom_client._env import parse_bool
+from kiwoom_client.config import (
+    ENV_MCP_ALLOWED_STOCKS,
+    ENV_MCP_AUDIT_LOG,
+    ENV_MCP_DAILY_ORDER_LIMIT,
+    ENV_MCP_DUPLICATE_WINDOW,
+    ENV_MCP_MAX_ORDER_AMOUNT,
+    ENV_MCP_MAX_ORDER_QTY,
+    ENV_MCP_REQUIRE_CONFIRM,
+    ORDER_SAFETY,
+)
 
 #: Require a ``confirm_token`` from ``order_preview`` on the raw TR order
 #: tools (``order_*``, ``credit_order_*``). Default: true on live, false on mock.
 #: The high-level tools (``place_order`` ...) always require one.
-REQUIRE_CONFIRM_ENV = "KIWOOM_MCP_REQUIRE_CONFIRM"
+REQUIRE_CONFIRM_ENV = ENV_MCP_REQUIRE_CONFIRM  # "KIWOOM_MCP_REQUIRE_CONFIRM"
 
-#: Seconds a confirmation token stays valid.
-DEFAULT_CONFIRM_TTL = 120
+#: Seconds a confirmation token stays valid (120).
+DEFAULT_CONFIRM_TTL = ORDER_SAFETY.confirm_ttl
 
 #: Largest amount (원, price * quantity) of one new order or change.
-MAX_ORDER_AMOUNT_ENV = "KIWOOM_MCP_MAX_ORDER_AMOUNT"
+MAX_ORDER_AMOUNT_ENV = ENV_MCP_MAX_ORDER_AMOUNT  # "KIWOOM_MCP_MAX_ORDER_AMOUNT"
 #: Largest quantity (주) of one new order or change.
-MAX_ORDER_QTY_ENV = "KIWOOM_MCP_MAX_ORDER_QTY"
+MAX_ORDER_QTY_ENV = ENV_MCP_MAX_ORDER_QTY  # "KIWOOM_MCP_MAX_ORDER_QTY"
 #: Comma-separated stock codes orders may name; anything else is refused.
-ALLOWED_STOCKS_ENV = "KIWOOM_MCP_ALLOWED_STOCKS"
+ALLOWED_STOCKS_ENV = ENV_MCP_ALLOWED_STOCKS  # "KIWOOM_MCP_ALLOWED_STOCKS"
 #: Orders (new, change and cancel) this server process may send per day (KST).
-DAILY_ORDER_LIMIT_ENV = "KIWOOM_MCP_DAILY_ORDER_LIMIT"
+DAILY_ORDER_LIMIT_ENV = ENV_MCP_DAILY_ORDER_LIMIT  # "KIWOOM_MCP_DAILY_ORDER_LIMIT"
 #: Seconds within which the exact same order is refused as a duplicate. 0 = off.
-DUPLICATE_WINDOW_ENV = "KIWOOM_MCP_DUPLICATE_WINDOW"
-DEFAULT_DUPLICATE_WINDOW = 10
+DUPLICATE_WINDOW_ENV = ENV_MCP_DUPLICATE_WINDOW  # "KIWOOM_MCP_DUPLICATE_WINDOW"
+DEFAULT_DUPLICATE_WINDOW = ORDER_SAFETY.duplicate_window  # 10
 #: JSONL file every order attempt is appended to. ``off`` (or false/0/no/none)
 #: turns it off.
-AUDIT_LOG_ENV = "KIWOOM_MCP_AUDIT_LOG"
-DEFAULT_AUDIT_LOG = "~/.kiwoom-client/mcp-audit.jsonl"
+AUDIT_LOG_ENV = ENV_MCP_AUDIT_LOG  # "KIWOOM_MCP_AUDIT_LOG"
+DEFAULT_AUDIT_LOG = ORDER_SAFETY.audit_log  # "~/.kiwoom-client/mcp-audit.jsonl"
 _OFF = frozenset({"off", "false", "0", "no", "none"})
 
 

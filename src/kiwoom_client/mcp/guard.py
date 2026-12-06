@@ -10,14 +10,15 @@ import os
 from collections.abc import Mapping
 
 from kiwoom_client._env import parse_bool
+from kiwoom_client.config import ENV_MCP_ALLOW_LIVE_ORDERS, ENV_MCP_READ_ONLY
 
 #: Set to "true" (case-insensitive) to register order/credit_order tools
 #: when the server is running against a live (non-mock) account.
-ENV_VAR = "KIWOOM_MCP_ALLOW_LIVE_ORDERS"
+ENV_VAR = ENV_MCP_ALLOW_LIVE_ORDERS  # "KIWOOM_MCP_ALLOW_LIVE_ORDERS"
 
 #: Set to "true" to register no order tool at all — mock trading included.
 #: It can only remove tools; it never brings back what the opt-in withholds.
-READ_ONLY_ENV = "KIWOOM_MCP_READ_ONLY"
+READ_ONLY_ENV = ENV_MCP_READ_ONLY  # "KIWOOM_MCP_READ_ONLY"
 
 
 def live_orders_allowed(*, is_mock: bool, env: dict[str, str] | None = None) -> bool:

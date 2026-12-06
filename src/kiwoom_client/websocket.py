@@ -29,6 +29,7 @@ import websockets
 from websockets.asyncio.client import ClientConnection
 
 from kiwoom_client._errors import KiwoomError
+from kiwoom_client.config import SERVERS, WEBSOCKET
 
 logger = logging.getLogger(__name__)
 
@@ -89,15 +90,18 @@ class KiwoomWebSocket:
         reconnect_delay: Seconds to wait before retrying a lost connection.
     """
 
-    PROD_WS_URL = "wss://api.kiwoom.com:10000/api/dostk/websocket"
-    MOCK_WS_URL = "wss://mockapi.kiwoom.com:10000/api/dostk/websocket"
+    # Values come from kiwoom_client.config; these names stay as aliases.
+    PROD_WS_URL = SERVERS.ws_prod_url
+    MOCK_WS_URL = SERVERS.ws_mock_url
+    #: Seconds to wait before retrying a lost connection.
+    DEFAULT_RECONNECT_DELAY = WEBSOCKET.reconnect_delay
 
     def __init__(
         self,
         access_token: str,
         is_mock: bool = False,
         ws_url: str | None = None,
-        reconnect_delay: float = 1.0,
+        reconnect_delay: float = DEFAULT_RECONNECT_DELAY,
     ):
         self.access_token = access_token
         if ws_url:

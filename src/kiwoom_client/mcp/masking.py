@@ -15,9 +15,10 @@ from typing import Any
 
 from kiwoom_client import spec
 from kiwoom_client._env import parse_bool
+from kiwoom_client.config import ENV_MCP_MASK_ACCOUNTS
 
 #: ``false`` returns account numbers in MCP responses unmasked (default: masked).
-ENV_VAR = "KIWOOM_MCP_MASK_ACCOUNTS"
+ENV_VAR = ENV_MCP_MASK_ACCOUNTS  # "KIWOOM_MCP_MASK_ACCOUNTS"
 
 
 def mask_from_env(env: Mapping[str, str] | None = None) -> bool:

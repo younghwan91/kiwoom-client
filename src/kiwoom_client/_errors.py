@@ -1,4 +1,5 @@
-"""Root of the library's exception hierarchy (no imports, so anyone can use it).
+"""Root of the library's exception hierarchy (no imports beyond the stdlib-only
+:mod:`kiwoom_client.config`, so anyone can use it).
 
 The public view of the whole hierarchy is :mod:`kiwoom_client.errors`.
 """
@@ -6,6 +7,8 @@ The public view of the whole hierarchy is :mod:`kiwoom_client.errors`.
 from __future__ import annotations
 
 import re
+
+from kiwoom_client.config import SERVERS
 
 __all__ = ["KiwoomError", "describe_server", "error_hint", "parse_error_code"]
 
@@ -32,8 +35,8 @@ def parse_error_code(message: object) -> int | None:
     return int(match.group(1)) if match else None
 
 
-_PROD_HOST = "api.kiwoom.com"
-_MOCK_HOST = "mockapi.kiwoom.com"
+_PROD_HOST = SERVERS.prod_host
+_MOCK_HOST = SERVERS.mock_host
 
 
 def describe_server(base_url: str | None) -> str | None:

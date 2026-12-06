@@ -16,8 +16,10 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+from kiwoom_client.config import ENV_MCP_MAX_ROWS
+
 #: Server-wide default for ``max_rows`` (positive integer). Unset = no limit.
-ENV_VAR = "KIWOOM_MCP_MAX_ROWS"
+ENV_VAR = ENV_MCP_MAX_ROWS  # "KIWOOM_MCP_MAX_ROWS"
 
 #: Name of the per-call argument. Removed before the request is sent.
 ARGUMENT = "max_rows"

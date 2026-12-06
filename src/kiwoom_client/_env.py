@@ -17,12 +17,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-logger = logging.getLogger("kiwoom_client")
+# The variable names are defined (and documented) in kiwoom_client.config;
+# importing them here keeps ``kiwoom_client._env.ENV_APP_KEY`` & co. working.
+from kiwoom_client.config import ENV_APP_KEY, ENV_APP_SECRET, ENV_IS_MOCK, ENV_TOKEN_CACHE
 
-ENV_APP_KEY = "KIWOOM_APP_KEY"
-ENV_APP_SECRET = "KIWOOM_APP_SECRET"
-ENV_IS_MOCK = "KIWOOM_IS_MOCK"
-ENV_TOKEN_CACHE = "KIWOOM_TOKEN_CACHE"
+logger = logging.getLogger("kiwoom_client")
 
 _TRUE = frozenset({"1", "true", "yes", "y", "on"})
 _FALSE = frozenset({"0", "false", "no", "n", "off"})
