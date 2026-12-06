@@ -7,6 +7,7 @@
 
 ### Added
 
+- `KiwoomAPI.request_all()` / `AsyncKiwoomAPI.request_all()` — 연속조회를 끝까지 따라가 한 리스트로 돌려주는 공개 메서드입니다. 비공개 `api._client.request_all()` 대신 쓰며, 모듈 메서드처럼 `validate_params` 검사를 거칩니다. `request_all()` 에 키워드 인자 `strict=True` 를 주면 `max_pages` 에서 잘릴 때 경고 대신 `KiwoomError` 를 냅니다(기본은 경고). 쿡북·가이드·AI 규칙 파일이 공개 메서드를 안내합니다 (#180)
 - 문서: `ROADMAP.md` — 정적 감사에서 남은 Medium·Low 항목과 구조 개선 방향을 우선순위별로 정리하고 GitHub 이슈(#172–#181)와 연결했습니다
 - 문서: `ARCHITECTURE.md`(데이터 흐름·모듈 의존 관계·외부 API·파일·환경변수 표)와 `AUDIT_MASTER.md`(정적 감사 결과와 패치 로드맵)를 더했고, README(한·영)에 설치 → 키 준비 → 실행 순서, 주요 설정 값, 프로젝트 구조를 넣었습니다
 - 문서: 쿡북 [외국인·기관 일자별 순매수](docs/cookbook/investor-flow.md)(·영문) — `ka10059` 를 DataFrame 으로 만들고 연속 순매수 일수·최근 5일 합계를 구하는 예제. 금액(백만원)·수량(천주·단주) 단위를 밝힙니다
@@ -38,6 +39,9 @@
 
 ### Fixed
 
+- `request_all()`: `data_key` 를 줬는데 그 키가 없거나 리스트가 아닌 쪽(빈 마지막 쪽 등)에서 응답 dict 전체가 행으로 섞이던 것(`[행, 행, {"return_code": 0, ...}]`). 이제 그 쪽은 아무것도 더하지 않습니다. `data_key` 없이 부르면 전처럼 쪽마다 응답 dict 를 돌려줍니다 (#180)
+- `request_all()` 이 `max_pages`(기본 100)에 닿아 남은 쪽을 버릴 때 아무 신호가 없던 것. 이제 `kiwoom_client` 로거에 경고를 남깁니다 (#180)
+- `validate_params` 를 켜도 `api._client.request_all()` 은 검사를 건너뛰던 것. 검증 층이 `request_all()` 도 검사한 뒤 넘깁니다 (#180)
 - 저장소: `.gitignore` 와 pre-commit 이 `.env.local`·`.env.prod` 같은 `.env.*` 사본도 막습니다(`.env.example` 만 예외). PyPI 게시 액션을 커밋 SHA(v1.14.3)로 고정했고, `server.json` 의 `KIWOOM_IS_MOCK`·`KIWOOM_MCP_MODE` 설명을 실제 기본값에 맞췄습니다
 
 - MCP 주문 중복 방지: 중복 판단 시간(`KIWOOM_MCP_DUPLICATE_WINDOW`, 기본 10초)을 보낸 순간이 아니라 응답(또는 오류)을 받은 순간부터 잽니다. 전에는 응답이 HTTP 타임아웃(30초) 뒤에 실패하면 곧바로 다시 보낸 같은 주문을 중복으로 보지 못해 두 번 나갈 수 있었습니다. 키움 응답 없이 끝난 전송(타임아웃·연결 끊김)은 "주문 결과 불명" 도구 오류로 돌려주고 `get_orders` 로 먼저 확인하라고 안내하며, 감사 로그 `failed` 에 `outcome: "unknown"` 을 남깁니다. 키움이 오류로 답한 경우는 전처럼 그대로 전달합니다

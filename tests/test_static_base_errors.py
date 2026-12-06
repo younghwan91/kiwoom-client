@@ -201,12 +201,11 @@ class TestRequestAllLimits:
         with _client() as client:
             assert client.request_all(PATH, "ka10099", data_key="list") == [{"n": 1}]
 
-    def test_missing_data_key_appends_whole_page(self, httpx_mock):
+    def test_missing_data_key_adds_nothing(self, httpx_mock):
+        # Before #180 the whole page dict was appended as if it were a row.
         httpx_mock.add_response(url=URL, json={"return_code": 0, "other": [1]})
         with _client() as client:
-            items = client.request_all(PATH, "ka10099", data_key="list")
-        assert len(items) == 1
-        assert items[0]["other"] == [1]
+            assert client.request_all(PATH, "ka10099", data_key="list") == []
 
     def test_non_list_data_key_value_adds_nothing(self, httpx_mock):
         httpx_mock.add_response(url=URL, json={"return_code": 0, "list": {"n": 1}})

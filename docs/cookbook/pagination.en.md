@@ -37,16 +37,18 @@ print(len(rows), "days")
 
 ## `request_all()` — all pages in one call
 
-If the stopping condition is "until the end", the low-level client's `request_all()` does the same job. Give it the
-list key (`data_key`) and it returns a single list, the lists from every page joined together. As a safeguard it stops
-at `max_pages` (default 100).
+If the stopping condition is "until the end", `api.request_all()` does the same job. Give it the list key (`data_key`)
+and it returns a single list, the lists from every page joined together. A page without the list key (an empty last
+page, say) adds nothing. As a safeguard it stops at `max_pages` (default 100); if pages were left, it logs a warning on
+the `kiwoom_client` logger, and with `strict=True` it raises `KiwoomError` instead. Like the endpoint methods, it goes
+through the `validate_params` check.
 
 ```python
 from kiwoom_client import KiwoomAPI, to_dataframe
 
 api = KiwoomAPI.from_env(is_mock=True)
 
-rows = api._client.request_all(
+rows = api.request_all(
     "/api/dostk/chart",           # URL — the module URL in the endpoint reference
     "ka10081",                    # api_id
     {"stk_cd": "005930", "base_dt": "20260326", "upd_stkpc_tp": "1"},
@@ -72,7 +74,7 @@ from kiwoom_client import AsyncKiwoomAPI
 
 async def main():
     async with AsyncKiwoomAPI.from_env(is_mock=True) as api:
-        rows = await api._client.request_all(
+        rows = await api.request_all(
             "/api/dostk/chart", "ka10081",
             {"stk_cd": "005930", "base_dt": "20260326", "upd_stkpc_tp": "1"},
             data_key="stk_dt_pole_chart_qry",

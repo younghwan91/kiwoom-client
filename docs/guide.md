@@ -164,7 +164,7 @@ await ws.listen()
 응답 헤더의 `cont-yn` 이 `"Y"` 이면 다음 페이지가 있다는 뜻입니다. `request_all()` 이 끝까지 따라갑니다.
 
 ```python
-all_data = api._client.request_all(
+all_data = api.request_all(
     "/api/dostk/acnt", "ka10076",
     data_key="filled_list",  # 응답에서 리스트 데이터의 키 이름
 )

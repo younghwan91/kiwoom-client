@@ -15,6 +15,7 @@ from typing import Any, Generic, Literal
 
 from kiwoom_client._errors import KiwoomError
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.config import HTTP
 
 ValidateMode = Literal["warn", "error"]
 
@@ -138,7 +139,7 @@ def resolve_mode(validate_params: bool | str) -> ValidateMode | None:
 
 
 class ValidatingClient(Generic[ResponseT]):
-    """엔드포인트 모듈과 실제 클라이언트 사이에서 ``request()`` 바디만 검사하고 그대로 넘긴다.
+    """엔드포인트 모듈과 실제 클라이언트 사이에서 ``request()``·``request_all()`` 바디만 검사하고 그대로 넘긴다.
 
     응답·재시도·토큰 처리는 감싼 클라이언트가 전부 한다. 검사를 통과하거나 경고만 낸 요청은
     검증이 없을 때와 똑같이 나간다.
@@ -182,16 +183,65 @@ class ValidatingClient(Generic[ResponseT]):
         Warns:
             KiwoomParamWarning: ``"warn"`` 모드에서 문제가 있을 때.
         """
+        self._check(api_id, body)
+        return self._inner.request(resource_url, api_id, body, cont_yn, next_key, extra_headers)
+
+    def request_all(
+        self,
+        resource_url: str,
+        api_id: str,
+        body: dict[str, Any] | None = None,
+        data_key: str | None = None,
+        max_pages: int = HTTP.max_pages,
+        *,
+        strict: bool = False,
+    ) -> Any:
+        """바디를 검사한 뒤 감싼 클라이언트의 ``request_all()`` 로 그대로 넘긴다.
+
+        ``request_all`` 은 모든 쪽에 같은 바디를 보내므로 한 번 검사하면 모든 쪽에 걸린다.
+        (예전엔 ``__getattr__`` 이 감싼 클라이언트의 ``request_all`` 을 바로 내줘 검사를 건너뛰었다.)
+
+        Args:
+            resource_url: 엔드포인트 경로.
+            api_id: TR 코드.
+            body: 요청 바디.
+            data_key: 쪽마다 이어 붙일 응답 리스트 키.
+            max_pages: 가져올 쪽 수 상한.
+            strict: ``max_pages`` 에서 잘리면 경고 대신 예외를 낸다.
+
+        Returns:
+            감싼 클라이언트의 ``request_all()`` 결과 그대로 (비동기 클라이언트면 awaitable).
+
+        Raises:
+            KiwoomParamError: ``"error"`` 모드에서 문제가 있을 때 (요청은 하나도 나가지 않는다).
+
+        Warns:
+            KiwoomParamWarning: ``"warn"`` 모드에서 문제가 있을 때.
+        """
+        self._check(api_id, body)
+        inner: Any = self._inner  # ClientProtocol 은 request() 만 약속한다.
+        return inner.request_all(resource_url, api_id, body, data_key, max_pages, strict=strict)
+
+    def _check(self, api_id: str, body: dict[str, Any] | None) -> None:
+        """:func:`check_params` 결과대로 예외를 내거나 경고한다.
+
+        Args:
+            api_id: TR 코드.
+            body: 요청 바디.
+
+        Raises:
+            KiwoomParamError: ``"error"`` 모드에서 문제가 있을 때.
+        """
         problems = check_params(api_id, body)
         if problems:
             if self._mode == "error":
                 raise KiwoomParamError(api_id, problems)
             joined = "; ".join(str(p) for p in problems)
-            warnings.warn(f"{api_id}: {joined}", KiwoomParamWarning, stacklevel=3)
-        return self._inner.request(resource_url, api_id, body, cont_yn, next_key, extra_headers)
+            # _check → request/request_all → 모듈 메서드/퍼사드 → 사용자 코드.
+            warnings.warn(f"{api_id}: {joined}", KiwoomParamWarning, stacklevel=4)
 
     def __getattr__(self, name: str) -> Any:
-        """``request`` 밖의 속성은 감싼 클라이언트의 것을 그대로 돌려준다.
+        """``request``·``request_all`` 밖의 속성은 감싼 클라이언트의 것을 그대로 돌려준다.
 
         Args:
             name: 속성 이름.

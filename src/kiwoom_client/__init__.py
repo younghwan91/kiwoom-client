@@ -354,6 +354,51 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
             return self._demo_backend.websocket()
         return KiwoomWebSocket(self._auth.get_valid_token(), self._is_mock)
 
+    # --- 연속조회 (cont-yn/next-key, every page) ---
+
+    def request_all(
+        self,
+        resource_url: str,
+        api_id: str,
+        body: dict[str, Any] | None = None,
+        data_key: str | None = None,
+        max_pages: int = BaseClient.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Every page of a continuation query (연속조회), joined into one list.
+
+        Follows ``cont-yn``/``next-key`` like the low-level client's
+        ``request_all()``, but goes through ``validate_params`` the way the
+        endpoint methods do. Stopping at ``max_pages`` with pages left logs a
+        warning on the ``kiwoom_client`` logger (``strict=True`` raises).
+
+        Args:
+            resource_url: Endpoint path — the module URL in the endpoint
+                reference (e.g. ``/api/dostk/chart``).
+            api_id: TR code (e.g. ``ka10081``).
+            body: Request fields, sent unchanged on every page.
+            data_key: Response key of the list to join (e.g.
+                ``stk_dt_pole_chart_qry``). A page without it adds nothing;
+                without ``data_key`` each whole page dict is one item.
+            max_pages: Safety limit on the pages fetched.
+            strict: Raise instead of warning when ``max_pages`` cuts the
+                result short.
+
+        Returns:
+            The rows of every page, in order.
+
+        Raises:
+            KiwoomParamError: ``validate_params="error"`` and the body does not
+                match the TR catalog; nothing is sent.
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+        """
+        client: Any = self._client  # BaseClient, or the ValidatingClient around it
+        rows: list[dict[str, Any]] = client.request_all(
+            resource_url, api_id, body, data_key, max_pages, strict=strict
+        )
+        return rows
+
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) ---
 
     def stock_list(
@@ -586,6 +631,29 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         if self._demo_backend is not None:
             return self._demo_backend.websocket()
         return KiwoomWebSocket(await self._auth.get_valid_token(), self._is_mock)
+
+    # --- 연속조회 — see KiwoomAPI ---
+
+    async def request_all(
+        self,
+        resource_url: str,
+        api_id: str,
+        body: dict[str, Any] | None = None,
+        data_key: str | None = None,
+        max_pages: int = AsyncBaseClient.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Every page of a continuation query, joined — see :meth:`KiwoomAPI.request_all`.
+
+        Goes through ``validate_params``; stopping at ``max_pages`` with pages
+        left logs a warning (``strict=True`` raises).
+        """
+        client: Any = self._client  # AsyncBaseClient, or the ValidatingClient around it
+        rows: list[dict[str, Any]] = await client.request_all(
+            resource_url, api_id, body, data_key, max_pages, strict=strict
+        )
+        return rows
 
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) — see KiwoomAPI ---
 

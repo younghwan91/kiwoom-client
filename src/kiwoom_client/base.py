@@ -339,16 +339,20 @@ class _ClientCore:
 
         Args:
             resp: One page's response (continuation keys already folded in).
-            all_items: Accumulator, extended in place: with the ``data_key``
-                list if the page has one, otherwise with the whole page.
+            all_items: Accumulator, extended in place. With ``data_key``, by
+                that key's list; a page where the key is missing or not a
+                list (an empty last page, say) adds nothing. Without
+                ``data_key``, by the whole page.
             data_key: Response key holding the list items, or None.
 
         Returns:
             ``("Y", next_key)`` when the server says there is another page,
             otherwise None.
         """
-        if data_key and data_key in resp:
-            items = resp[data_key]
+        if data_key:
+            # Never the page itself: that would mix a {"return_code": 0, ...}
+            # dict into the rows.
+            items = resp.get(data_key)
             if isinstance(items, list):
                 all_items.extend(items)
         else:
@@ -359,6 +363,27 @@ class _ClientCore:
         if resp_cont != "Y" or not resp_next:
             return None
         return "Y", resp_next
+
+    @staticmethod
+    def _pages_left(api_id: str, max_pages: int, rows: int, strict: bool) -> None:
+        """``request_all`` stopped at ``max_pages`` with pages left: warn, or raise.
+
+        Args:
+            api_id: TR code, for the message.
+            max_pages: The limit that was reached.
+            rows: Rows collected so far.
+            strict: Raise instead of logging a warning.
+
+        Raises:
+            KiwoomError: When ``strict`` is true.
+        """
+        message = (
+            f"request_all({api_id}): stopped at max_pages={max_pages} with more pages "
+            f"left ({rows} rows so far); raise max_pages to fetch the rest"
+        )
+        if strict:
+            raise KiwoomError(message)
+        logger.warning(message)
 
 
 class BaseClient(_ClientCore):
@@ -550,22 +575,37 @@ class BaseClient(_ClientCore):
         body: dict[str, Any] | None = None,
         data_key: str | None = None,
         max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
     ) -> list[dict[str, Any]]:
         """Auto-paginate through all pages of a Kiwoom API endpoint.
+
+        Follows ``cont-yn``/``next-key`` until the server reports no next page
+        or ``max_pages`` pages have been fetched. Stopping at ``max_pages``
+        with pages left logs a warning on the ``kiwoom_client`` logger
+        (``strict=True`` raises instead), so a cut-off list is never silent.
 
         Args:
             resource_url: API resource path.
             api_id: API endpoint identifier.
             body: Request body parameters.
             data_key: Key in response containing the list data to accumulate.
+                A page without it (or where it is not a list) adds nothing.
+                Without ``data_key`` each whole page dict is one item.
             max_pages: Safety limit on number of pages to fetch.
+            strict: Raise instead of warning when ``max_pages`` cuts the
+                result short.
 
         Returns:
             Accumulated list of all data items across pages.
+
+        Raises:
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
         """
         all_items: list[dict[str, Any]] = []
         cont_yn = "N"
         next_key = ""
+        nxt: tuple[str, str] | None = None
 
         for _ in range(max_pages):
             resp = self.request(resource_url, api_id, body, cont_yn, next_key)
@@ -574,6 +614,8 @@ class BaseClient(_ClientCore):
                 break
             cont_yn, next_key = nxt
 
+        if nxt is not None:
+            self._pages_left(api_id, max_pages, len(all_items), strict)
         return all_items
 
 
@@ -758,22 +800,32 @@ class AsyncBaseClient(_ClientCore):
         body: dict[str, Any] | None = None,
         data_key: str | None = None,
         max_pages: int = _ClientCore.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
     ) -> list[dict[str, Any]]:
-        """Auto-paginate through all pages of a Kiwoom API endpoint.
+        """Auto-paginate through all pages — see :meth:`BaseClient.request_all`.
 
         Args:
             resource_url: API resource path.
             api_id: API endpoint identifier.
             body: Request body parameters.
             data_key: Key in response containing the list data to accumulate.
+                A page without it (or where it is not a list) adds nothing.
+                Without ``data_key`` each whole page dict is one item.
             max_pages: Safety limit on number of pages to fetch.
+            strict: Raise instead of warning when ``max_pages`` cuts the
+                result short.
 
         Returns:
             Accumulated list of all data items across pages.
+
+        Raises:
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
         """
         all_items: list[dict[str, Any]] = []
         cont_yn = "N"
         next_key = ""
+        nxt: tuple[str, str] | None = None
 
         for _ in range(max_pages):
             resp = await self.request(resource_url, api_id, body, cont_yn, next_key)
@@ -782,4 +834,6 @@ class AsyncBaseClient(_ClientCore):
                 break
             cont_yn, next_key = nxt
 
+        if nxt is not None:
+            self._pages_left(api_id, max_pages, len(all_items), strict)
         return all_items

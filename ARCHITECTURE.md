@@ -98,8 +98,9 @@ kiwoom-client/
 ### 연속조회(페이지)
 
 - 요청 헤더 `cont-yn: Y` + `next-key` 로 다음 페이지를 받는다. 모든 모듈 메서드가 `cont_yn`, `next_key` 를 받는다.
-- `request_all` 은 저수준 `BaseClient`/`AsyncBaseClient` 에만 있다(최대 100쪽, `data_key` 리스트를 이어 붙임,
-  `src/kiwoom_client/base.py:433-464`). 퍼사드에서는 `stock_list()`(ka10099)가 쓴다.
+- `request_all` 은 `BaseClient`/`AsyncBaseClient` 에 있다(최대 100쪽, `data_key` 리스트를 이어 붙이고 리스트가 없는 쪽은
+  건너뜀, 남은 쪽이 있는데 `max_pages` 에 닿으면 경고 — `strict=True` 면 예외). 퍼사드의 공개 `api.request_all()` 은
+  `api._client` 를 거쳐 `validate_params` 가 걸린다(`ValidatingClient.request_all`). `stock_list()`(ka10099)는 저수준 쪽을 쓴다.
 - MCP 에서는 `cont_yn`/`next_key` 가 예약 인자라 `split_arguments` 가 떼어 모듈 메서드로 넘긴다.
 
 ### WebSocket
