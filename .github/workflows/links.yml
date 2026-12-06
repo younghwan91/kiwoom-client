@@ -29,6 +29,7 @@ env:
 jobs:
   internal:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -44,6 +45,7 @@ jobs:
 
   external:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # 바깥 사이트가 잠깐 죽어도 PR 을 막지 않는다.
     continue-on-error: true
     steps:

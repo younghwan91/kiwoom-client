@@ -16,8 +16,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # 모든 잡에 timeout-minutes 를 건다 — 멈춘 잡이 기본값(6시간) 동안 러너를 잡고 있지 않게.
+  # 값은 평소 실행 시간의 몇 배로 넉넉히 잡았다.
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -30,8 +33,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
 
+      # --output-format=github: 위반을 PR diff 에 줄 단위 주석으로 단다. 검사 규칙·종료 코드는 그대로.
       - name: Ruff
-        run: uv run --extra dev --extra mcp ruff check src tests examples
+        run: uv run --extra dev --extra mcp ruff check --output-format=github src tests examples
 
       - name: Ruff format check
         run: uv run --extra dev --extra mcp ruff format --check src tests examples
@@ -43,13 +47,17 @@ jobs:
   docs:
     # 문서 사이트(mkdocs.yml)가 경고 없이 빌드되는지만 본다. 배포는 docs-deploy.yml (main 푸시).
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
+      # pip 다운로드 캐시. 키는 pyproject.toml 해시 — 의존성 선언이 바뀌면 새 캐시.
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
       - name: Install dependencies
         run: pip install -e ".[docs]"
@@ -64,6 +72,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +89,7 @@ jobs:
           cache-dependency-glob: pyproject.toml
 
       - name: Run tests
-        run: uv run --extra dev --extra mcp pytest tests/ -v --cov --cov-report=term
+        run: uv run --extra dev --extra mcp pytest tests/ -v --cov --cov-report=term --cov-report=xml
 
       # 커버리지 표를 실행 요약 페이지에 붙인다(외부 서비스·토큰 없음). 한 버전에서만.
       - name: Coverage summary
@@ -92,10 +101,22 @@ jobs:
             uv run --extra dev --extra mcp coverage report --format=markdown
           } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 
+      # coverage.xml 을 실행 아티팩트로 남긴다(외부 서비스·토큰 없음). 하한은 걸지 않는다 — 막지 않는 정보용.
+      # 테스트가 실패해도 그때까지의 커버리지를 받을 수 있게 !cancelled(), 파일이 없으면 경고만.
+      - name: Upload coverage.xml
+        if: ${{ !cancelled() && matrix.python-version == '3.12' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: warn
+          retention-days: 14
+
   # 키움 REST 로 옮겨 오는 사용자 대부분이 Windows(OCX 시절의 PC)다. 단위 테스트를 Windows·macOS 에서도 돌려
   # 경로·인코딩(cp949 콘솔)·이벤트 루프 차이를 CI 에서 먼저 잡는다. 키·키움 서버 없이 끝난다.
   test-os:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -118,6 +139,7 @@ jobs:
   # 하한을 올리면 이 핀도 같이 올린다 — tests/test_ci_mcp_floor.py 가 둘이 맞는지 본다.
   test-mcp-min:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       MCP_MIN: "2.0.0"
     steps:
@@ -143,6 +165,7 @@ jobs:
   # 키·네트워크(키움 서버) 없이 끝난다. 무엇을 보는지는 scripts/check_dist.sh 주석에.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -150,6 +173,8 @@ jobs:
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
 
       - name: sdist·wheel 빌드 + 설치 스모크
         run: bash scripts/check_dist.sh
@@ -158,6 +183,7 @@ jobs:
   # 릴리스 태그 때는 mcpb-release.yml 이 같은 스크립트로 만들어 GitHub Release 에 붙인다.
   mcpb:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 

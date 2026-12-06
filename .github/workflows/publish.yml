@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
 
+# 워크플로 기본값은 읽기만. 실제 권한은 아래 publish 잡이 따로 적는다(잡 수준이 이 값을 대체한다) —
+# 나중에 잡을 더해도 레포 기본 토큰 권한을 그대로 물려받지 않게.
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
