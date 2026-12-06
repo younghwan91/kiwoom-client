@@ -10,7 +10,7 @@
 | 원천 | 키움증권 공식 저장소 [`Kiwoom-Securities/Kiwoom-REST-API`](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) 의 `kiwoom/_data/kiwoom_api_spec.json` |
 | 고정 커밋 | `catalog.json` 의 `source.commit` (스크립트의 `SOURCE_COMMIT`) |
 | 같은 내용의 다른 경로 | [키움 REST API 포털](https://openapi.kiwoom.com) 첫 화면의 "API 명세서 다운로드"(`kiwoom-rest-api-spec.json`), 공식 `kwcli`·`kiwoom-spec-mcp` 번들 |
-| 범위 | 메뉴가 `국내주식`·`OAuth 인증` 인 TR. 미국주식은 이 라이브러리가 감싸지 않아 뺀다 |
+| 범위 | 메뉴가 `국내주식`·`OAuth 인증`·`미국주식` 인 TR. 미국주식(`/api/us/...`)은 `kiwoom_client.overseas` (`api.us`)가 감싼다 |
 
 포털의 문서 화면은 JS 로 그리고, 그 화면이 부르는 `POST /guide/getApiInfoListAjax` 는 봇 차단(eversafe)이 걸려
 있다. 그래서 공식 저장소에 공개된 같은 명세 파일을 원천으로 쓴다. 문서 파일만 받으며 키움 API 서버
