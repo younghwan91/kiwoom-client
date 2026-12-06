@@ -1,8 +1,36 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    AfterHoursInvestorTradingResponse,
+    AfterHoursSinglePriceResponse,
+    BrokerStockTradingTrendResponse,
+    CumulativeProgramTradingResponse,
+    DailyExecutionStrengthResponse,
+    DailyInstitutionalTradingResponse,
+    DailyStockPriceResponse,
+    GoldSpotDailyTrendResponse,
+    GoldSpotExecutionTrendResponse,
+    GoldSpotExpectedExecutionResponse,
+    GoldSpotOrderBookResponse,
+    GoldSpotPriceInfoResponse,
+    HourlyExecutionStrengthResponse,
+    InstitutionalTradingTrendResponse,
+    IntradayInvestorTradingResponse,
+    OrderBookInfoResponse,
+    ProgramArbitrageBalanceResponse,
+    ProgramTradingByDateResponse,
+    ProgramTradingByStockDayResponse,
+    ProgramTradingByStockTimeResponse,
+    ProgramTradingByTimeResponse,
+    RightsIssuePriceResponse,
+    StockDailyWeeklyMonthlyResponse,
+    StockMinutePriceResponse,
+    StockQuoteResponse,
+)
 
 class Market(Generic[ResponseT]):
     """Wraps all Market (시세) endpoints under /api/dostk/mrkcond.
@@ -522,3 +550,537 @@ class Market(Generic[ResponseT]):
             stk_cd: 종목코드 (필수) — 거래소별 종목코드 (KRX:039490,NXT:039490_NX,SOR:039490_AL)
         """
         ...
+
+class _TypedMarket(Market[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def after_hours_investor_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> AfterHoursInvestorTradingResponse: ...
+
+    def after_hours_single_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> AfterHoursSinglePriceResponse: ...
+
+    def broker_stock_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mmcm_cd: str = ...,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> BrokerStockTradingTrendResponse: ...
+
+    def cumulative_program_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> CumulativeProgramTradingResponse: ...
+
+    def daily_execution_strength(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> DailyExecutionStrengthResponse: ...
+
+    def daily_institutional_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        trde_tp: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> DailyInstitutionalTradingResponse: ...
+
+    def daily_stock_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        qry_dt: str = ...,
+        indc_tp: str = ...,
+        **kwargs: Any,
+    ) -> DailyStockPriceResponse: ...
+
+    def gold_spot_daily_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotDailyTrendResponse: ...
+
+    def gold_spot_execution_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotExecutionTrendResponse: ...
+
+    def gold_spot_expected_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotExpectedExecutionResponse: ...
+
+    def gold_spot_order_book(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotOrderBookResponse: ...
+
+    def gold_spot_price_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotPriceInfoResponse: ...
+
+    def hourly_execution_strength(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> HourlyExecutionStrengthResponse: ...
+
+    def institutional_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        orgn_prsm_unp_tp: str = ...,
+        for_prsm_unp_tp: str = ...,
+        **kwargs: Any,
+    ) -> InstitutionalTradingTrendResponse: ...
+
+    def intraday_investor_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        invsr: str = ...,
+        frgn_all: str = ...,
+        smtm_netprps_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> IntradayInvestorTradingResponse: ...
+
+    def order_book_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> OrderBookInfoResponse: ...
+
+    def program_arbitrage_balance(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ProgramArbitrageBalanceResponse: ...
+
+    def program_trading_by_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        min_tic_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ProgramTradingByDateResponse: ...
+
+    def program_trading_by_stock_day(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        amt_qty_tp: str = ...,
+        stk_cd: str = ...,
+        date: str = ...,
+        **kwargs: Any,
+    ) -> ProgramTradingByStockDayResponse: ...
+
+    def program_trading_by_stock_time(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        amt_qty_tp: str = ...,
+        stk_cd: str = ...,
+        date: str = ...,
+        **kwargs: Any,
+    ) -> ProgramTradingByStockTimeResponse: ...
+
+    def program_trading_by_time(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        min_tic_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ProgramTradingByTimeResponse: ...
+
+    def rights_issue_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        newstk_recvrht_tp: str = ...,
+        **kwargs: Any,
+    ) -> RightsIssuePriceResponse: ...
+
+    def stock_daily_weekly_monthly(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> StockDailyWeeklyMonthlyResponse: ...
+
+    def stock_minute_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> StockMinutePriceResponse: ...
+
+    def stock_quote(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> StockQuoteResponse: ...
+
+class _AsyncTypedMarket(Market[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def after_hours_investor_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[AfterHoursInvestorTradingResponse]: ...
+
+    def after_hours_single_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[AfterHoursSinglePriceResponse]: ...
+
+    def broker_stock_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mmcm_cd: str = ...,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[BrokerStockTradingTrendResponse]: ...
+
+    def cumulative_program_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[CumulativeProgramTradingResponse]: ...
+
+    def daily_execution_strength(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyExecutionStrengthResponse]: ...
+
+    def daily_institutional_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        trde_tp: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyInstitutionalTradingResponse]: ...
+
+    def daily_stock_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        qry_dt: str = ...,
+        indc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyStockPriceResponse]: ...
+
+    def gold_spot_daily_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotDailyTrendResponse]: ...
+
+    def gold_spot_execution_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotExecutionTrendResponse]: ...
+
+    def gold_spot_expected_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotExpectedExecutionResponse]: ...
+
+    def gold_spot_order_book(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotOrderBookResponse]: ...
+
+    def gold_spot_price_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotPriceInfoResponse]: ...
+
+    def hourly_execution_strength(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[HourlyExecutionStrengthResponse]: ...
+
+    def institutional_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        orgn_prsm_unp_tp: str = ...,
+        for_prsm_unp_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[InstitutionalTradingTrendResponse]: ...
+
+    def intraday_investor_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        invsr: str = ...,
+        frgn_all: str = ...,
+        smtm_netprps_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IntradayInvestorTradingResponse]: ...
+
+    def order_book_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OrderBookInfoResponse]: ...
+
+    def program_arbitrage_balance(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramArbitrageBalanceResponse]: ...
+
+    def program_trading_by_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        min_tic_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramTradingByDateResponse]: ...
+
+    def program_trading_by_stock_day(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        amt_qty_tp: str = ...,
+        stk_cd: str = ...,
+        date: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramTradingByStockDayResponse]: ...
+
+    def program_trading_by_stock_time(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        amt_qty_tp: str = ...,
+        stk_cd: str = ...,
+        date: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramTradingByStockTimeResponse]: ...
+
+    def program_trading_by_time(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        min_tic_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramTradingByTimeResponse]: ...
+
+    def rights_issue_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        newstk_recvrht_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[RightsIssuePriceResponse]: ...
+
+    def stock_daily_weekly_monthly(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockDailyWeeklyMonthlyResponse]: ...
+
+    def stock_minute_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockMinutePriceResponse]: ...
+
+    def stock_quote(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockQuoteResponse]: ...

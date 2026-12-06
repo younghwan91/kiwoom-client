@@ -1,8 +1,34 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    AfterHoursChangeRateRankResponse,
+    BrokerRankingByStockResponse,
+    DepartedBrokersTodayResponse,
+    MainBrokersTodayResponse,
+    SameDayNetBuyingRankResponse,
+    SuddenOrderBookIncreaseResponse,
+    SuddenOrderRatioIncreaseResponse,
+    SuddenVolumeIncreaseResponse,
+    TopBrokerByStockResponse,
+    TopChangeRateResponse,
+    TopCreditRatioResponse,
+    TopExpectedChangeRateResponse,
+    TopForeignBrokerTradingResponse,
+    TopForeignConsecutiveBuyResponse,
+    TopForeignInstitutionTradesResponse,
+    TopForeignLimitIncreaseResponse,
+    TopForeignTradesByPeriodResponse,
+    TopIntradayInvestorTradingResponse,
+    TopNetBuyingBrokersResponse,
+    TopOrderBookVolumeResponse,
+    TopTradingValueResponse,
+    TopVolumeTodayResponse,
+    TopVolumeYesterdayResponse,
+)
 
 class Ranking(Generic[ResponseT]):
     """Wraps all Ranking (순위) endpoints under /api/dostk/rkinfo.
@@ -653,3 +679,623 @@ class Ranking(Generic[ResponseT]):
             stex_tp: 거래소구분 (필수) — 1:KRX, 2:NXT 3.통합
         """
         ...
+
+class _TypedRanking(Ranking[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def after_hours_change_rate_rank(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_base: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_cnd: str = ...,
+        crd_cnd: str = ...,
+        trde_prica: str = ...,
+        **kwargs: Any,
+    ) -> AfterHoursChangeRateRankResponse: ...
+
+    def broker_ranking_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        qry_tp: str = ...,
+        dt: str = ...,
+        **kwargs: Any,
+    ) -> BrokerRankingByStockResponse: ...
+
+    def departed_brokers_today(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> DepartedBrokersTodayResponse: ...
+
+    def main_brokers_today(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> MainBrokersTodayResponse: ...
+
+    def same_day_net_buying_rank(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        sort_cnd: str = ...,
+        unit_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> SameDayNetBuyingRankResponse: ...
+
+    def sudden_order_book_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        sort_tp: str = ...,
+        tm_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> SuddenOrderBookIncreaseResponse: ...
+
+    def sudden_order_ratio_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        rt_tp: str = ...,
+        tm_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> SuddenOrderRatioIncreaseResponse: ...
+
+    def sudden_volume_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        tm_tp: str = ...,
+        trde_qty_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        pric_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> SuddenVolumeIncreaseResponse: ...
+
+    def top_broker_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mmcm_cd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_tp: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopBrokerByStockResponse: ...
+
+    def top_change_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        trde_qty_cnd: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        updown_incls: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopChangeRateResponse: ...
+
+    def top_credit_ratio(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        updown_incls: str = ...,
+        crd_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopCreditRatioResponse: ...
+
+    def top_expected_change_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        trde_qty_cnd: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        pric_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopExpectedChangeRateResponse: ...
+
+    def top_foreign_broker_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        dt: str = ...,
+        trde_tp: str = ...,
+        sort_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopForeignBrokerTradingResponse: ...
+
+    def top_foreign_consecutive_buy(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        base_dt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopForeignConsecutiveBuyResponse: ...
+
+    def top_foreign_institution_trades(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        qry_dt_tp: str = ...,
+        date: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopForeignInstitutionTradesResponse: ...
+
+    def top_foreign_limit_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopForeignLimitIncreaseResponse: ...
+
+    def top_foreign_trades_by_period(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopForeignTradesByPeriodResponse: ...
+
+    def top_intraday_investor_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        trde_tp: str = ...,
+        mrkt_tp: str = ...,
+        orgn_tp: str = ...,
+        amt_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopIntradayInvestorTradingResponse: ...
+
+    def top_net_buying_brokers(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        qry_dt_tp: str = ...,
+        pot_tp: str = ...,
+        dt: str = ...,
+        sort_base: str = ...,
+        **kwargs: Any,
+    ) -> TopNetBuyingBrokersResponse: ...
+
+    def top_order_book_volume(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopOrderBookVolumeResponse: ...
+
+    def top_trading_value(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        mang_stk_incls: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopTradingValueResponse: ...
+
+    def top_volume_today(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        mang_stk_incls: str = ...,
+        crd_tp: str = ...,
+        trde_qty_tp: str = ...,
+        pric_tp: str = ...,
+        trde_prica_tp: str = ...,
+        mrkt_open_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopVolumeTodayResponse: ...
+
+    def top_volume_yesterday(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        qry_tp: str = ...,
+        rank_strt: str = ...,
+        rank_end: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TopVolumeYesterdayResponse: ...
+
+class _AsyncTypedRanking(Ranking[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def after_hours_change_rate_rank(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_base: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_cnd: str = ...,
+        crd_cnd: str = ...,
+        trde_prica: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[AfterHoursChangeRateRankResponse]: ...
+
+    def broker_ranking_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        qry_tp: str = ...,
+        dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[BrokerRankingByStockResponse]: ...
+
+    def departed_brokers_today(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DepartedBrokersTodayResponse]: ...
+
+    def main_brokers_today(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MainBrokersTodayResponse]: ...
+
+    def same_day_net_buying_rank(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        sort_cnd: str = ...,
+        unit_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[SameDayNetBuyingRankResponse]: ...
+
+    def sudden_order_book_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        sort_tp: str = ...,
+        tm_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[SuddenOrderBookIncreaseResponse]: ...
+
+    def sudden_order_ratio_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        rt_tp: str = ...,
+        tm_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[SuddenOrderRatioIncreaseResponse]: ...
+
+    def sudden_volume_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        tm_tp: str = ...,
+        trde_qty_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        pric_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[SuddenVolumeIncreaseResponse]: ...
+
+    def top_broker_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mmcm_cd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_tp: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopBrokerByStockResponse]: ...
+
+    def top_change_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        trde_qty_cnd: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        updown_incls: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopChangeRateResponse]: ...
+
+    def top_credit_ratio(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        updown_incls: str = ...,
+        crd_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopCreditRatioResponse]: ...
+
+    def top_expected_change_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        trde_qty_cnd: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        pric_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopExpectedChangeRateResponse]: ...
+
+    def top_foreign_broker_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        dt: str = ...,
+        trde_tp: str = ...,
+        sort_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopForeignBrokerTradingResponse]: ...
+
+    def top_foreign_consecutive_buy(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        base_dt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopForeignConsecutiveBuyResponse]: ...
+
+    def top_foreign_institution_trades(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        qry_dt_tp: str = ...,
+        date: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopForeignInstitutionTradesResponse]: ...
+
+    def top_foreign_limit_increase(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopForeignLimitIncreaseResponse]: ...
+
+    def top_foreign_trades_by_period(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        trde_tp: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopForeignTradesByPeriodResponse]: ...
+
+    def top_intraday_investor_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        trde_tp: str = ...,
+        mrkt_tp: str = ...,
+        orgn_tp: str = ...,
+        amt_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopIntradayInvestorTradingResponse]: ...
+
+    def top_net_buying_brokers(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        qry_dt_tp: str = ...,
+        pot_tp: str = ...,
+        dt: str = ...,
+        sort_base: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopNetBuyingBrokersResponse]: ...
+
+    def top_order_book_volume(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopOrderBookVolumeResponse]: ...
+
+    def top_trading_value(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        mang_stk_incls: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopTradingValueResponse]: ...
+
+    def top_volume_today(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        sort_tp: str = ...,
+        mang_stk_incls: str = ...,
+        crd_tp: str = ...,
+        trde_qty_tp: str = ...,
+        pric_tp: str = ...,
+        trde_prica_tp: str = ...,
+        mrkt_open_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopVolumeTodayResponse]: ...
+
+    def top_volume_yesterday(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        qry_tp: str = ...,
+        rank_strt: str = ...,
+        rank_end: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopVolumeYesterdayResponse]: ...

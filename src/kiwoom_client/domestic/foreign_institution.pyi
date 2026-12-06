@@ -1,8 +1,15 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    ConsecutiveTradingStatusResponse,
+    ForeignTradingTrendResponse,
+    GoldSpotInvestorStatusResponse,
+    InstitutionalStockResponse,
+)
 
 class ForeignInstitution(Generic[ResponseT]):
     """Wraps all Foreign Institution (외국인/기관) endpoints under /api/dostk/frgnistt.
@@ -94,3 +101,91 @@ class ForeignInstitution(Generic[ResponseT]):
             stk_cd: 종목코드 (필수)
         """
         ...
+
+class _TypedForeignInstitution(ForeignInstitution[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def consecutive_trading_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        mrkt_tp: str = ...,
+        netslmt_tp: str = ...,
+        stk_inds_tp: str = ...,
+        amt_qty_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ConsecutiveTradingStatusResponse: ...
+
+    def foreign_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> ForeignTradingTrendResponse: ...
+
+    def gold_spot_investor_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> GoldSpotInvestorStatusResponse: ...
+
+    def institutional_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> InstitutionalStockResponse: ...
+
+class _AsyncTypedForeignInstitution(ForeignInstitution[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def consecutive_trading_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        mrkt_tp: str = ...,
+        netslmt_tp: str = ...,
+        stk_inds_tp: str = ...,
+        amt_qty_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ConsecutiveTradingStatusResponse]: ...
+
+    def foreign_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ForeignTradingTrendResponse]: ...
+
+    def gold_spot_investor_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotInvestorStatusResponse]: ...
+
+    def institutional_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[InstitutionalStockResponse]: ...

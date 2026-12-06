@@ -1,8 +1,15 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    MarginBuyOrderResponse,
+    MarginCancelOrderResponse,
+    MarginModifyOrderResponse,
+    MarginSellOrderResponse,
+)
 
 class CreditOrder(Generic[ResponseT]):
     """Wraps all Credit Order (신용주문) endpoints under /api/dostk/crdordr.
@@ -128,3 +135,121 @@ class CreditOrder(Generic[ResponseT]):
             cond_uv: 조건단가 — 단위: 원
         """
         ...
+
+class _TypedCreditOrder(CreditOrder[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def margin_buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> MarginBuyOrderResponse: ...
+
+    def margin_cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        cncl_qty: str = ...,
+        **kwargs: Any,
+    ) -> MarginCancelOrderResponse: ...
+
+    def margin_modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        mdfy_qty: str = ...,
+        mdfy_uv: str = ...,
+        mdfy_cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> MarginModifyOrderResponse: ...
+
+    def margin_sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        crd_deal_tp: str = ...,
+        crd_loan_dt: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> MarginSellOrderResponse: ...
+
+class _AsyncTypedCreditOrder(CreditOrder[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def margin_buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MarginBuyOrderResponse]: ...
+
+    def margin_cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        cncl_qty: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MarginCancelOrderResponse]: ...
+
+    def margin_modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        mdfy_qty: str = ...,
+        mdfy_uv: str = ...,
+        mdfy_cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MarginModifyOrderResponse]: ...
+
+    def margin_sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        crd_deal_tp: str = ...,
+        crd_loan_dt: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MarginSellOrderResponse]: ...

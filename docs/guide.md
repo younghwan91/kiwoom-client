@@ -108,6 +108,27 @@ price = to_number("+70000")   # 70000
 
 <sub>샘플 응답을 `to_dataframe()` 에 넣은 실제 출력입니다. 시세 값 자체는 예시입니다 — `stk_cd` 는 문자열로 남고 가격·거래량만 숫자가 되는 것을 보세요.</sub>
 
+### 응답 키 자동완성 (`TypedKiwoomAPI`)
+
+`kiwoom_client.typed.TypedKiwoomAPI`(비동기는 `AsyncTypedKiwoomAPI`)로 만들면 IDE 가 응답 키를 자동완성하고 mypy 가
+오타 키를 잡습니다. 런타임 동작은 `KiwoomAPI` 와 똑같고(빈 하위 클래스, 응답은 평범한 dict) 추가 의존성도 없습니다.
+타입은 TR 카탈로그로 만든 `kiwoom_client.spec.responses` 의 TypedDict 이고, 필드 설명이 독스트링으로 붙어 있습니다.
+
+```python
+from kiwoom_client.typed import TypedKiwoomAPI
+
+api = TypedKiwoomAPI.from_env(is_mock=True)
+resp = api.chart.stock_daily_chart(stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1")
+for bar in resp.get("stk_dt_pole_chart_qry", []):   # list[StockDailyChartItem]
+    print(bar.get("dt"), bar.get("cur_prc"))          # str
+```
+
+`KiwoomAPI` 의 반환 타입은 그대로 `dict[str, Any]` 입니다. TypedDict 는 `dict[str, Any]` 를 받는 함수에 넘길 수 없고
+카탈로그에 없는 키를 읽으면 mypy 오류라서, 기존 코드가 깨지지 않도록 따로 고르게 했습니다. 모든 키는 선택(`total=False`)입니다 —
+키움이 값이 없는 필드를 빼기도 하므로 `.get()` 이나 `in` 으로 읽습니다(pyright 는 `resp["키"]` 를
+`reportTypedDictNotRequiredAccess` 로 알립니다). 한 번만 타입을 붙이려면
+`cast(StockDailyChartResponse, api.chart.stock_daily_chart(...))` 도 됩니다.
+
 ### 실시간 WebSocket
 
 ```python

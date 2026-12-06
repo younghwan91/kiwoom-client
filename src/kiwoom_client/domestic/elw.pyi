@@ -1,8 +1,22 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    ChangeRateRankingResponse,
+    ConditionSearchResponse,
+    DailySensitivityIndicatorResponse,
+    DetailedStockInfoResponse,
+    LpDailyHoldingTrendResponse,
+    OrderVolumeRankingResponse,
+    PremiumRateResponse,
+    PriceSpikeResponse,
+    ProximityRateResponse,
+    SensitivityIndicatorResponse,
+    TopNetBuyingByBrokerResponse,
+)
 
 class ELW(Generic[ResponseT]):
     """Wraps all ELW endpoints under /api/dostk/elw.
@@ -269,3 +283,257 @@ class ELW(Generic[ResponseT]):
             trde_end_elwskip: 거래종료ELW제외 (필수) — 0:포함, 1:제외
         """
         ...
+
+class _TypedELW(ELW[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def change_rate_ranking(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        sort_tp: str = ...,
+        rght_tp: str = ...,
+        trde_end_skip: str = ...,
+        **kwargs: Any,
+    ) -> ChangeRateRankingResponse: ...
+
+    def condition_search(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        isscomp_cd: str = ...,
+        bsis_aset_cd: str = ...,
+        rght_tp: str = ...,
+        lpcd: str = ...,
+        sort_tp: str = ...,
+        **kwargs: Any,
+    ) -> ConditionSearchResponse: ...
+
+    def daily_sensitivity_indicator(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> DailySensitivityIndicatorResponse: ...
+
+    def detailed_stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> DetailedStockInfoResponse: ...
+
+    def lp_daily_holding_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        bsis_aset_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> LpDailyHoldingTrendResponse: ...
+
+    def order_volume_ranking(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        sort_tp: str = ...,
+        rght_tp: str = ...,
+        trde_end_skip: str = ...,
+        **kwargs: Any,
+    ) -> OrderVolumeRankingResponse: ...
+
+    def premium_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        isscomp_cd: str = ...,
+        bsis_aset_cd: str = ...,
+        rght_tp: str = ...,
+        lpcd: str = ...,
+        trde_end_elwskip: str = ...,
+        **kwargs: Any,
+    ) -> PremiumRateResponse: ...
+
+    def price_spike(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        trde_qty_tp: str = ...,
+        isscomp_cd: str = ...,
+        bsis_aset_cd: str = ...,
+        rght_tp: str = ...,
+        lpcd: str = ...,
+        trde_end_elwskip: str = ...,
+        **kwargs: Any,
+    ) -> PriceSpikeResponse: ...
+
+    def proximity_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> ProximityRateResponse: ...
+
+    def sensitivity_indicator(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> SensitivityIndicatorResponse: ...
+
+    def top_net_buying_by_broker(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        isscomp_cd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_tp: str = ...,
+        dt: str = ...,
+        trde_end_elwskip: str = ...,
+        **kwargs: Any,
+    ) -> TopNetBuyingByBrokerResponse: ...
+
+class _AsyncTypedELW(ELW[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def change_rate_ranking(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        sort_tp: str = ...,
+        rght_tp: str = ...,
+        trde_end_skip: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ChangeRateRankingResponse]: ...
+
+    def condition_search(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        isscomp_cd: str = ...,
+        bsis_aset_cd: str = ...,
+        rght_tp: str = ...,
+        lpcd: str = ...,
+        sort_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ConditionSearchResponse]: ...
+
+    def daily_sensitivity_indicator(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailySensitivityIndicatorResponse]: ...
+
+    def detailed_stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DetailedStockInfoResponse]: ...
+
+    def lp_daily_holding_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        bsis_aset_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[LpDailyHoldingTrendResponse]: ...
+
+    def order_volume_ranking(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        sort_tp: str = ...,
+        rght_tp: str = ...,
+        trde_end_skip: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OrderVolumeRankingResponse]: ...
+
+    def premium_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        isscomp_cd: str = ...,
+        bsis_aset_cd: str = ...,
+        rght_tp: str = ...,
+        lpcd: str = ...,
+        trde_end_elwskip: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[PremiumRateResponse]: ...
+
+    def price_spike(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        trde_qty_tp: str = ...,
+        isscomp_cd: str = ...,
+        bsis_aset_cd: str = ...,
+        rght_tp: str = ...,
+        lpcd: str = ...,
+        trde_end_elwskip: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[PriceSpikeResponse]: ...
+
+    def proximity_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProximityRateResponse]: ...
+
+    def sensitivity_indicator(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[SensitivityIndicatorResponse]: ...
+
+    def top_net_buying_by_broker(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        isscomp_cd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_tp: str = ...,
+        dt: str = ...,
+        trde_end_elwskip: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TopNetBuyingByBrokerResponse]: ...

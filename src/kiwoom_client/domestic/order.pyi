@@ -1,8 +1,19 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    BuyOrderResponse,
+    CancelOrderResponse,
+    GoldSpotBuyOrderResponse,
+    GoldSpotCancelOrderResponse,
+    GoldSpotModifyOrderResponse,
+    GoldSpotSellOrderResponse,
+    ModifyOrderResponse,
+    SellOrderResponse,
+)
 
 class Order(Generic[ResponseT]):
     """Wraps all Order (주문) endpoints under /api/dostk/ordr.
@@ -214,3 +225,211 @@ class Order(Generic[ResponseT]):
             cond_uv: 조건단가 — 단위: 원
         """
         ...
+
+class _TypedOrder(Order[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> BuyOrderResponse: ...
+
+    def cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        cncl_qty: str = ...,
+        **kwargs: Any,
+    ) -> CancelOrderResponse: ...
+
+    def gold_spot_buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotBuyOrderResponse: ...
+
+    def gold_spot_cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        cncl_qty: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotCancelOrderResponse: ...
+
+    def gold_spot_modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        orig_ord_no: str = ...,
+        mdfy_qty: str = ...,
+        mdfy_uv: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotModifyOrderResponse: ...
+
+    def gold_spot_sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotSellOrderResponse: ...
+
+    def modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        mdfy_qty: str = ...,
+        mdfy_uv: str = ...,
+        mdfy_cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> ModifyOrderResponse: ...
+
+    def sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> SellOrderResponse: ...
+
+class _AsyncTypedOrder(Order[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[BuyOrderResponse]: ...
+
+    def cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        cncl_qty: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[CancelOrderResponse]: ...
+
+    def gold_spot_buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotBuyOrderResponse]: ...
+
+    def gold_spot_cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        cncl_qty: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotCancelOrderResponse]: ...
+
+    def gold_spot_modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        orig_ord_no: str = ...,
+        mdfy_qty: str = ...,
+        mdfy_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotModifyOrderResponse]: ...
+
+    def gold_spot_sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotSellOrderResponse]: ...
+
+    def modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        orig_ord_no: str = ...,
+        stk_cd: str = ...,
+        mdfy_qty: str = ...,
+        mdfy_uv: str = ...,
+        mdfy_cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ModifyOrderResponse]: ...
+
+    def sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        cond_uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[SellOrderResponse]: ...

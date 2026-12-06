@@ -1,8 +1,32 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    GoldSpotDailyChartResponse,
+    GoldSpotIntradayMinuteChartResponse,
+    GoldSpotIntradayTickChartResponse,
+    GoldSpotMinuteChartResponse,
+    GoldSpotMonthlyChartResponse,
+    GoldSpotTickChartResponse,
+    GoldSpotWeeklyChartResponse,
+    IndustryDailyChartResponse,
+    IndustryMinuteChartResponse,
+    IndustryMonthlyChartResponse,
+    IndustryTickChartResponse,
+    IndustryWeeklyChartResponse,
+    IndustryYearlyChartResponse,
+    IntradayInvestorChartResponse,
+    InvestorInstitutionChartResponse,
+    StockDailyChartResponse,
+    StockMinuteChartResponse,
+    StockMonthlyChartResponse,
+    StockTickChartResponse,
+    StockWeeklyChartResponse,
+    StockYearlyChartResponse,
+)
 
 class Chart(Generic[ResponseT]):
     """Wraps all Chart (차트) endpoints under /api/dostk/chart.
@@ -466,3 +490,465 @@ class Chart(Generic[ResponseT]):
             upd_stkpc_tp: 수정주가구분 (필수) — 0 or 1
         """
         ...
+
+class _TypedChart(Chart[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def gold_spot_daily_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotDailyChartResponse: ...
+
+    def gold_spot_intraday_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotIntradayMinuteChartResponse: ...
+
+    def gold_spot_intraday_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotIntradayTickChartResponse: ...
+
+    def gold_spot_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotMinuteChartResponse: ...
+
+    def gold_spot_monthly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotMonthlyChartResponse: ...
+
+    def gold_spot_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotTickChartResponse: ...
+
+    def gold_spot_weekly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotWeeklyChartResponse: ...
+
+    def industry_daily_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> IndustryDailyChartResponse: ...
+
+    def industry_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        tic_scope: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> IndustryMinuteChartResponse: ...
+
+    def industry_monthly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> IndustryMonthlyChartResponse: ...
+
+    def industry_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> IndustryTickChartResponse: ...
+
+    def industry_weekly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> IndustryWeeklyChartResponse: ...
+
+    def industry_yearly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> IndustryYearlyChartResponse: ...
+
+    def intraday_investor_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> IntradayInvestorChartResponse: ...
+
+    def investor_institution_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        stk_cd: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        unit_tp: str = ...,
+        **kwargs: Any,
+    ) -> InvestorInstitutionChartResponse: ...
+
+    def stock_daily_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> StockDailyChartResponse: ...
+
+    def stock_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> StockMinuteChartResponse: ...
+
+    def stock_monthly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> StockMonthlyChartResponse: ...
+
+    def stock_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> StockTickChartResponse: ...
+
+    def stock_weekly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> StockWeeklyChartResponse: ...
+
+    def stock_yearly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> StockYearlyChartResponse: ...
+
+class _AsyncTypedChart(Chart[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def gold_spot_daily_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotDailyChartResponse]: ...
+
+    def gold_spot_intraday_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotIntradayMinuteChartResponse]: ...
+
+    def gold_spot_intraday_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotIntradayTickChartResponse]: ...
+
+    def gold_spot_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotMinuteChartResponse]: ...
+
+    def gold_spot_monthly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotMonthlyChartResponse]: ...
+
+    def gold_spot_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotTickChartResponse]: ...
+
+    def gold_spot_weekly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotWeeklyChartResponse]: ...
+
+    def industry_daily_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryDailyChartResponse]: ...
+
+    def industry_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        tic_scope: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryMinuteChartResponse]: ...
+
+    def industry_monthly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryMonthlyChartResponse]: ...
+
+    def industry_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        tic_scope: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryTickChartResponse]: ...
+
+    def industry_weekly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryWeeklyChartResponse]: ...
+
+    def industry_yearly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryYearlyChartResponse]: ...
+
+    def intraday_investor_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IntradayInvestorChartResponse]: ...
+
+    def investor_institution_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        stk_cd: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        unit_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[InvestorInstitutionChartResponse]: ...
+
+    def stock_daily_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockDailyChartResponse]: ...
+
+    def stock_minute_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockMinuteChartResponse]: ...
+
+    def stock_monthly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockMonthlyChartResponse]: ...
+
+    def stock_tick_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tic_scope: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockTickChartResponse]: ...
+
+    def stock_weekly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockWeeklyChartResponse]: ...
+
+    def stock_yearly_chart(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        upd_stkpc_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockYearlyChartResponse]: ...

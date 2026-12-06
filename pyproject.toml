@@ -147,3 +147,10 @@ check_untyped_defs = true
 strict_equality = true
 warn_redundant_casts = true
 extra_checks = true
+
+[[tool.mypy.overrides]]
+# 생성 스텁의 _Typed<모듈>(TypedKiwoomAPI 용)은 같은 메서드를 응답 TypedDict 반환으로 좁힌다.
+# TypedDict 는 dict[str, Any] 의 하위 타입이 아니라서 mypy 가 override 로 보지만, 런타임 값은 같은
+# dict 이고 이 좁힘이 목적이다. 설치된 패키지의 스텁 오류는 사용자 mypy 에 나오지 않는다.
+module = ["kiwoom_client.domestic.*", "kiwoom_client.overseas.*"]
+disable_error_code = ["override"]

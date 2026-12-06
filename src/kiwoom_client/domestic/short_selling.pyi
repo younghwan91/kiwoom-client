@@ -1,8 +1,10 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import ShortSellingTrendResponse
 
 class ShortSelling(Generic[ResponseT]):
     """Wraps all Short Selling (공매도) endpoints under /api/dostk/shsa.
@@ -37,3 +39,33 @@ class ShortSelling(Generic[ResponseT]):
             end_dt: 종료일자 (필수) — YYYYMMDD
         """
         ...
+
+class _TypedShortSelling(ShortSelling[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def short_selling_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tm_tp: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> ShortSellingTrendResponse: ...
+
+class _AsyncTypedShortSelling(ShortSelling[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def short_selling_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tm_tp: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ShortSellingTrendResponse]: ...

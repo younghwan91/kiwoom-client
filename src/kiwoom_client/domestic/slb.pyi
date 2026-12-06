@@ -1,8 +1,15 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    LendingDetailsResponse,
+    LendingTrendByStockResponse,
+    LendingTrendResponse,
+    Top10LendingResponse,
+)
 
 class SLB(Generic[ResponseT]):
     """Wraps all SLB (대차거래) endpoints under /api/dostk/slb.
@@ -98,3 +105,97 @@ class SLB(Generic[ResponseT]):
             mrkt_tp: 시장구분 (필수) — 001:코스피, 101:코스닥
         """
         ...
+
+class _TypedSLB(SLB[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def lending_details(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> LendingDetailsResponse: ...
+
+    def lending_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        all_tp: str = ...,
+        **kwargs: Any,
+    ) -> LendingTrendResponse: ...
+
+    def lending_trend_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        all_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> LendingTrendByStockResponse: ...
+
+    def top10_lending(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Top10LendingResponse: ...
+
+class _AsyncTypedSLB(SLB[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def lending_details(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[LendingDetailsResponse]: ...
+
+    def lending_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        all_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[LendingTrendResponse]: ...
+
+    def lending_trend_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        all_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[LendingTrendByStockResponse]: ...
+
+    def top10_lending(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[Top10LendingResponse]: ...

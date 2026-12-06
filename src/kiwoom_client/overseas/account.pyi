@@ -1,8 +1,39 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    USDailyAccountReturnResponse,
+    USDailyOrderExecutionsResponse,
+    USDailyRealizedPnlByStockResponse,
+    USDailyRealizedPnlResponse,
+    USDailyStockReturnResponse,
+    USDepositDetailResponse,
+    USDepositValuationByCurrencyOnDateResponse,
+    USDepositValuationByCurrencyResponse,
+    USKrwWithdrawableAmountResponse,
+    USLedgerBalanceResponse,
+    USLedgerValuationResponse,
+    USMonthlyAccountReturnResponse,
+    USMonthlyRealizedPnlResponse,
+    USMonthlyStockReturnResponse,
+    USOrdersByPeriodResponse,
+    USOverseasDepositResponse,
+    USPeriodReturnResponse,
+    USRealizedPnlResponse,
+    USTodayOrderExecutionsResponse,
+    USTodayRealizedPnlByStockResponse,
+    USTodayRealizedPnlResponse,
+    USTodayTradesResponse,
+    USTodayTradesSummaryResponse,
+    USTransactionHistoryResponse,
+    USUnfilledOrdersResponse,
+    USValuationOnDateResponse,
+    USYearlyAccountReturnResponse,
+    USYearlyStockReturnResponse,
+)
 
 class USAccount(Generic[ResponseT]):
     """Wraps all US stock Account (미국주식 계좌) endpoints under /api/us/acnt.
@@ -578,3 +609,601 @@ class USAccount(Generic[ResponseT]):
             stk_cd: 종목코드 (필수)
         """
         ...
+
+class _TypedUSAccount(USAccount[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def daily_account_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        **kwargs: Any,
+    ) -> USDailyAccountReturnResponse: ...
+
+    def daily_order_executions(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        query_tp: str = ...,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        oppo_trde_tp: str = ...,
+        fr_ord_no: str = ...,
+        **kwargs: Any,
+    ) -> USDailyOrderExecutionsResponse: ...
+
+    def daily_realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> USDailyRealizedPnlResponse: ...
+
+    def daily_realized_pnl_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        cntr_dt: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> USDailyRealizedPnlByStockResponse: ...
+
+    def daily_stock_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USDailyStockReturnResponse: ...
+
+    def deposit_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> USDepositDetailResponse: ...
+
+    def deposit_valuation_by_currency(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        cmsn_incl_tp: str = ...,
+        exrt_tp: str = ...,
+        **kwargs: Any,
+    ) -> USDepositValuationByCurrencyResponse: ...
+
+    def deposit_valuation_by_currency_on_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> USDepositValuationByCurrencyOnDateResponse: ...
+
+    def krw_withdrawable_amount(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> USKrwWithdrawableAmountResponse: ...
+
+    def ledger_balance(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USLedgerBalanceResponse: ...
+
+    def ledger_valuation(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        cmsn_incl_tp: str = ...,
+        exrt_tp: str = ...,
+        **kwargs: Any,
+    ) -> USLedgerValuationResponse: ...
+
+    def monthly_account_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        **kwargs: Any,
+    ) -> USMonthlyAccountReturnResponse: ...
+
+    def monthly_realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> USMonthlyRealizedPnlResponse: ...
+
+    def monthly_stock_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USMonthlyStockReturnResponse: ...
+
+    def orders_by_period(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        oppo_trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> USOrdersByPeriodResponse: ...
+
+    def overseas_deposit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> USOverseasDepositResponse: ...
+
+    def period_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        fr_dt: str = ...,
+        to_dt: str = ...,
+        **kwargs: Any,
+    ) -> USPeriodReturnResponse: ...
+
+    def realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> USRealizedPnlResponse: ...
+
+    def today_order_executions(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USTodayOrderExecutionsResponse: ...
+
+    def today_realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> USTodayRealizedPnlResponse: ...
+
+    def today_realized_pnl_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> USTodayRealizedPnlByStockResponse: ...
+
+    def today_trades(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        qry_tp: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> USTodayTradesResponse: ...
+
+    def today_trades_summary(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> USTodayTradesSummaryResponse: ...
+
+    def transaction_history(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        krw_repl_skip_yn: str = ...,
+        **kwargs: Any,
+    ) -> USTransactionHistoryResponse: ...
+
+    def unfilled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USUnfilledOrdersResponse: ...
+
+    def valuation_on_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> USValuationOnDateResponse: ...
+
+    def yearly_account_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyAccountReturnResponse: ...
+
+    def yearly_stock_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyStockReturnResponse: ...
+
+class _AsyncTypedUSAccount(USAccount[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def daily_account_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyAccountReturnResponse]: ...
+
+    def daily_order_executions(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        query_tp: str = ...,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        oppo_trde_tp: str = ...,
+        fr_ord_no: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyOrderExecutionsResponse]: ...
+
+    def daily_realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyRealizedPnlResponse]: ...
+
+    def daily_realized_pnl_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        cntr_dt: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyRealizedPnlByStockResponse]: ...
+
+    def daily_stock_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyStockReturnResponse]: ...
+
+    def deposit_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[USDepositDetailResponse]: ...
+
+    def deposit_valuation_by_currency(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        cmsn_incl_tp: str = ...,
+        exrt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDepositValuationByCurrencyResponse]: ...
+
+    def deposit_valuation_by_currency_on_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDepositValuationByCurrencyOnDateResponse]: ...
+
+    def krw_withdrawable_amount(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[USKrwWithdrawableAmountResponse]: ...
+
+    def ledger_balance(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USLedgerBalanceResponse]: ...
+
+    def ledger_valuation(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        cmsn_incl_tp: str = ...,
+        exrt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USLedgerValuationResponse]: ...
+
+    def monthly_account_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USMonthlyAccountReturnResponse]: ...
+
+    def monthly_realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USMonthlyRealizedPnlResponse]: ...
+
+    def monthly_stock_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USMonthlyStockReturnResponse]: ...
+
+    def orders_by_period(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        oppo_trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USOrdersByPeriodResponse]: ...
+
+    def overseas_deposit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[USOverseasDepositResponse]: ...
+
+    def period_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        fr_dt: str = ...,
+        to_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USPeriodReturnResponse]: ...
+
+    def realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USRealizedPnlResponse]: ...
+
+    def today_order_executions(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTodayOrderExecutionsResponse]: ...
+
+    def today_realized_pnl(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTodayRealizedPnlResponse]: ...
+
+    def today_realized_pnl_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTodayRealizedPnlByStockResponse]: ...
+
+    def today_trades(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        qry_tp: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTodayTradesResponse]: ...
+
+    def today_trades_summary(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        fc_krw_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTodayTradesSummaryResponse]: ...
+
+    def transaction_history(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        krw_repl_skip_yn: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTransactionHistoryResponse]: ...
+
+    def unfilled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        slby_tp: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USUnfilledOrdersResponse]: ...
+
+    def valuation_on_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USValuationOnDateResponse]: ...
+
+    def yearly_account_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyAccountReturnResponse]: ...
+
+    def yearly_stock_return(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        from_: str = ...,
+        to: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyStockReturnResponse]: ...

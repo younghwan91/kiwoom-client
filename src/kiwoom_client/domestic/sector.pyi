@@ -1,8 +1,17 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    AllIndustryIndexResponse,
+    IndustryCurrentPriceResponse,
+    IndustryDailyPriceResponse,
+    IndustryInvestorNetBuyResponse,
+    IndustryProgramTradingResponse,
+    IndustryStockPriceResponse,
+)
 
 class Sector(Generic[ResponseT]):
     """Wraps all Sector (업종) endpoints under /api/dostk/sect.
@@ -133,3 +142,131 @@ class Sector(Generic[ResponseT]):
             stex_tp: 거래소구분 (필수) — 1:KRX, 2:NXT, 3:통합
         """
         ...
+
+class _TypedSector(Sector[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def all_industry_index(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> AllIndustryIndexResponse: ...
+
+    def industry_current_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> IndustryCurrentPriceResponse: ...
+
+    def industry_daily_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> IndustryDailyPriceResponse: ...
+
+    def industry_investor_net_buy(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        base_dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> IndustryInvestorNetBuyResponse: ...
+
+    def industry_program_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> IndustryProgramTradingResponse: ...
+
+    def industry_stock_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        inds_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> IndustryStockPriceResponse: ...
+
+class _AsyncTypedSector(Sector[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def all_industry_index(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[AllIndustryIndexResponse]: ...
+
+    def industry_current_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryCurrentPriceResponse]: ...
+
+    def industry_daily_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryDailyPriceResponse]: ...
+
+    def industry_investor_net_buy(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        amt_qty_tp: str = ...,
+        base_dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryInvestorNetBuyResponse]: ...
+
+    def industry_program_trading(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryProgramTradingResponse]: ...
+
+    def industry_stock_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        inds_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryStockPriceResponse]: ...

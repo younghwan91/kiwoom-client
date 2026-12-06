@@ -1,8 +1,20 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    DailyExecutionResponse,
+    DailyTrendResponse,
+    OverallMarketPriceResponse,
+    ReturnRateResponse,
+    StockInfoResponse,
+    TimeNavResponse,
+    TimeSegmentExecutionResponse,
+    TimeSegmentTrendResponse,
+    TimeTrendResponse,
+)
 
 class ETF(Generic[ResponseT]):
     """Wraps all ETF endpoints under /api/dostk/etf.
@@ -184,3 +196,185 @@ class ETF(Generic[ResponseT]):
             stk_cd: 종목코드 (필수)
         """
         ...
+
+class _TypedETF(ETF[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def daily_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> DailyExecutionResponse: ...
+
+    def daily_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> DailyTrendResponse: ...
+
+    def overall_market_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        txon_type: str = ...,
+        navpre: str = ...,
+        mngmcomp: str = ...,
+        txon_yn: str = ...,
+        trace_idex: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> OverallMarketPriceResponse: ...
+
+    def return_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        etfobjt_idex_cd: str = ...,
+        dt: str = ...,
+        **kwargs: Any,
+    ) -> ReturnRateResponse: ...
+
+    def stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> StockInfoResponse: ...
+
+    def time_nav(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> TimeNavResponse: ...
+
+    def time_segment_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> TimeSegmentExecutionResponse: ...
+
+    def time_segment_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> TimeSegmentTrendResponse: ...
+
+    def time_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> TimeTrendResponse: ...
+
+class _AsyncTypedETF(ETF[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def daily_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyExecutionResponse]: ...
+
+    def daily_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyTrendResponse]: ...
+
+    def overall_market_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        txon_type: str = ...,
+        navpre: str = ...,
+        mngmcomp: str = ...,
+        txon_yn: str = ...,
+        trace_idex: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OverallMarketPriceResponse]: ...
+
+    def return_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        etfobjt_idex_cd: str = ...,
+        dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ReturnRateResponse]: ...
+
+    def stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockInfoResponse]: ...
+
+    def time_nav(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TimeNavResponse]: ...
+
+    def time_segment_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TimeSegmentExecutionResponse]: ...
+
+    def time_segment_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TimeSegmentTrendResponse]: ...
+
+    def time_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TimeTrendResponse]: ...

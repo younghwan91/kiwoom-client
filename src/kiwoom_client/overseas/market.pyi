@@ -1,8 +1,16 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    USCurrentPriceResponse,
+    USDailyPricesResponse,
+    USDailyTradesResponse,
+    USOrderBookResponse,
+    USTradeDetailsResponse,
+)
 
 class USMarket(Generic[ResponseT]):
     """Wraps all US stock Market (미국주식 시세) endpoints under /api/us/mrkcond.
@@ -113,3 +121,113 @@ class USMarket(Generic[ResponseT]):
             stk_cd: 종목코드 (필수)
         """
         ...
+
+class _TypedUSMarket(USMarket[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def current_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USCurrentPriceResponse: ...
+
+    def daily_prices(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> USDailyPricesResponse: ...
+
+    def daily_trades(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> USDailyTradesResponse: ...
+
+    def order_book(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USOrderBookResponse: ...
+
+    def trade_details(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USTradeDetailsResponse: ...
+
+class _AsyncTypedUSMarket(USMarket[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def current_price(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USCurrentPriceResponse]: ...
+
+    def daily_prices(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyPricesResponse]: ...
+
+    def daily_trades(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        base_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USDailyTradesResponse]: ...
+
+    def order_book(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USOrderBookResponse]: ...
+
+    def trade_details(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USTradeDetailsResponse]: ...
