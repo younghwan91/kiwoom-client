@@ -139,6 +139,10 @@ WEBSOCKET = DEFAULTS.websocket
 ORDER_SAFETY = DEFAULTS.order_safety
 
 
+#: Default path of the named auth profiles file (``kiwoom_client.profiles``).
+PROFILES_FILE = "~/.kiwoom-client/profiles.json"
+
+
 # --- environment variables ---------------------------------------------------
 
 # Client (KiwoomAPI.from_env, the ``kiwoom`` CLI and the MCP server).
@@ -146,6 +150,7 @@ ENV_APP_KEY = "KIWOOM_APP_KEY"
 ENV_APP_SECRET = "KIWOOM_APP_SECRET"
 ENV_IS_MOCK = "KIWOOM_IS_MOCK"
 ENV_TOKEN_CACHE = "KIWOOM_TOKEN_CACHE"
+ENV_PROFILES_FILE = "KIWOOM_PROFILES_FILE"
 
 # MCP server.
 ENV_MCP_ALLOW_LIVE_ORDERS = "KIWOOM_MCP_ALLOW_LIVE_ORDERS"
@@ -204,6 +209,13 @@ ENV_VARS: tuple[EnvVar, ...] = (
         "없음 = 토큰을 메모리에만",
         _CREDENTIALS_READER,
         "토큰 파일 캐시 경로 (0600 JSON)",
+        "client",
+    ),
+    EnvVar(
+        ENV_PROFILES_FILE,
+        PROFILES_FILE,
+        "kiwoom_client.profiles:default_profiles_path",
+        "이름 붙인 인증 프로필 파일 경로 (--profile, from_profile(); 비밀값 없음)",
         "client",
     ),
     EnvVar(

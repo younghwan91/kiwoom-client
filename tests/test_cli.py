@@ -203,8 +203,9 @@ class TestSafety:
         # generic one, and TestCallRefusal pins that it cannot reach an order or logout.
         parser = cli.build_parser()
         sub = next(a for a in parser._actions if a.dest == "command")
+        # ``profiles`` only edits the local profiles file (no client, no request).
         assert set(sub.choices) == {"quote", "chart", "balance", "find", "endpoints",
-                                    "call", "completion"}
+                                    "call", "completion", "profiles"}
 
     def test_missing_credentials_is_a_clean_error(self, monkeypatch, capsys):
         monkeypatch.delenv("KIWOOM_APP_KEY")

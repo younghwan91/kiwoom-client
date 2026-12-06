@@ -185,6 +185,37 @@ Raises:
     kiwoom_client.errors.KiwoomKeychainError: ``keyring`` missing, keychain
         unavailable, no entry, or a server mismatch.
 
+### `KiwoomAPI.from_profile`
+
+```
+def from_profile(name: str, *, is_mock: bool | None = None, profiles_file: str | os.PathLike[str] | None = None, **kwargs: Any) -> KiwoomAPI
+```
+
+Build a client from a named profile (several accounts, one picked by name).
+
+The profiles file (``~/.kiwoom-client/profiles.json`` or
+``KIWOOM_PROFILES_FILE``) maps a name to an env file or a kiwoomcli
+keychain alias plus its server — never the keys themselves. See
+:mod:`kiwoom_client.profiles`::
+
+    api = KiwoomAPI.from_profile("paper")              # its own .env, mock server
+    api = KiwoomAPI.from_profile("main", is_mock=False)  # a check, not a switch
+
+The server is the one the profile declares. ``is_mock`` only checks it:
+a mismatch raises instead of switching. Only the profile's own env file
+is read, not the process environment. There is no default profile.
+
+Args:
+    name: Profile name.
+    is_mock: Optional check on the profile's server.
+    profiles_file: Profiles file instead of the default.
+    **kwargs: Passed through to the constructor (``token_cache`` defaults
+        to the env file's ``KIWOOM_TOKEN_CACHE``).
+
+Raises:
+    kiwoom_client.errors.KiwoomProfileError: unknown profile, invalid file,
+        keys not found, or a server mismatch.
+
 ### `KiwoomAPI.login`
 
 ```
@@ -430,6 +461,16 @@ def from_keychain(profile: str | None = None, *, is_mock: bool | None = None, **
 Build a client from keys saved by kiwoomcli — see :meth:`KiwoomAPI.from_keychain`.
 
 Same entry selection and errors as the sync facade.
+
+### `AsyncKiwoomAPI.from_profile`
+
+```
+def from_profile(name: str, *, is_mock: bool | None = None, profiles_file: str | os.PathLike[str] | None = None, **kwargs: Any) -> AsyncKiwoomAPI
+```
+
+Build a client from a named profile — see :meth:`KiwoomAPI.from_profile`.
+
+Same file, server check and errors as the sync facade.
 
 ### `AsyncKiwoomAPI.login`
 
@@ -1125,6 +1166,7 @@ KiwoomError
 ├── KiwoomWebSocketError         WebSocket 로그인·프로토콜 실패
 ├── KiwoomParamError             요청 필드 불일치 (validate_params="error", 보내기 전)
 ├── KiwoomKeychainError          from_keychain() 이 OS 키체인에서 키를 못 읽음
+├── KiwoomProfileError           from_profile()·--profile 의 프로필을 못 씀 (ValueError 이기도)
 └── KiwoomAPIError               return_code != 0
     ├── KiwoomTokenError         토큰 거부 (return_code 3; 8003/8005/8010/8103)
     │   └── KiwoomServerMismatchError  모의/실전 키·토큰 불일치 (8030/8031)
@@ -1153,6 +1195,7 @@ The whole official table is :func:`kiwoom_client.spec.error_codes` (``spec.error
 - `KiwoomKeychainError(KiwoomError)`: The OS keychain could not give a Kiwoom app key and secret.
 - `KiwoomParamError(KiwoomError, ValueError)`: ``validate_params="error"`` 에서 요청 바디가 카탈로그와 다를 때. 요청은 나가지 않았다.
 - `KiwoomParamWarning(UserWarning)`: ``validate_params="warn"`` 에서 요청 바디가 카탈로그와 맞지 않을 때.
+- `KiwoomProfileError(KiwoomError, ValueError)`: A named profile could not be read or used.
 - `KiwoomRateLimitError(KiwoomAPIError)`: Request quota exceeded (``return_code`` 5; 1700/1701/1702), after the automatic backoff retries ran out.
 - `KiwoomRequestError(KiwoomAPIError)`: The request itself is malformed — missing or invalid parameters, unknown api-id, bad headers (15xx, 1687).
 - `KiwoomServerMismatchError(KiwoomTokenError)`: Mock/live mismatch: a mock key or token used on the live server, or the reverse (8030/8031). Check ``is_mock`` against the kind of key.

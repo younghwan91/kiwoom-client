@@ -164,7 +164,8 @@ def _bash_complete(script: str, words: list[str], tmp_path) -> list[str]:
     ("words", "expected"),
     [
         (["kiwoom", ""],
-         ["quote", "chart", "balance", "find", "endpoints", "call", "completion"]),
+         ["quote", "chart", "balance", "find", "endpoints", "call", "profiles",
+          "completion"]),
         (["kiwoom", "ch"], ["chart"]),
         # call offers read-only targets only: never the order module's methods.
         (["kiwoom", "call", "order.b"], []),

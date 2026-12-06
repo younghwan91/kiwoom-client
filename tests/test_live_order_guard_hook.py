@@ -75,6 +75,10 @@ def write(path: Path, text: str) -> Path:
         f"set -a; . ./{ENV}; set +a; python -c 'api.us.currency_exchange.request_exchange()'",
         f"uv run python -c '{SECRET}; c.request(\"/api/us/ordr\", \"ust20000\", {{}})'",
         f"python -c 'c.request(\"/api/us/exchange\", \"ust31302\", {{}})' {ENV_FILE} x",
+        # Named profiles (#201) and kiwoomcli keychain entries load real keys too.
+        "python -c 'api = KiwoomAPI.from_profile(\"main\"); api.order.buy_order()'",
+        "python -c 'KiwoomAPI.from_keychain(profile=\"x\").logout()'",
+        "python -c 'api.order.sell_order()' --profile main",
     ],
 )
 def test_inline_key_load_with_order_or_logout_is_denied(command, tree):

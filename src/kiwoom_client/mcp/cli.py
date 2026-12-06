@@ -6,6 +6,7 @@
     kiwoom-client-mcp --demo               # 키 없이 가상 데이터로 (연결 없음)
     kiwoom-client-mcp --spec-only          # 키 없이 TR 명세 검색·코드 스니펫만 (연결 없음)
     kiwoom-client-mcp --mock --toolsets market,chart
+    kiwoom-client-mcp --profile paper      # 이름 붙인 프로필의 키·서버로 (kiwoom profiles list)
     kiwoom-client-mcp config claude-code   # 클라이언트 설정 스니펫 출력
     kiwoom-client-mcp doctor               # 설정 점검 (키·네트워크 없이)
     kiwoom-client-mcp --version
@@ -24,6 +25,7 @@ import argparse
 import os
 import sys
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from kiwoom_client import __version__
 from kiwoom_client._completion import add_completion_command, complete_words
@@ -77,6 +79,10 @@ _EPILOG = f"""\
   {MASK_ENV_VAR}=false      응답의 계좌번호를 가리지 않음 (기본 true = 끝 4자리만)
 
 toolset 이름: {", ".join(TOOLSET_NAMES)}
+
+--profile NAME 은 프로필 파일(~/.kiwoom-client/profiles.json, KIWOOM_PROFILES_FILE)에서
+키 위치와 모의/실전을 읽습니다. 기본 프로필은 없습니다 — 안 주면 지금처럼 환경변수를 씁니다.
+실전 프로필이어도 주문 도구는 {LIVE_ORDERS_ENV_VAR}=true 없이는 등록되지 않습니다.
 
 실전 계좌(KIWOOM_IS_MOCK=false)에서는 {LIVE_ORDERS_ENV_VAR}=true 를 켜기 전까지
 주문 도구가 등록되지 않습니다. 이 CLI 에는 그 가드를 켜는 옵션이 없습니다.
@@ -171,6 +177,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--mock",
         action="store_true",
         help="모의투자 서버에 연결 (KIWOOM_IS_MOCK=true 와 같음)",
+    )
+    parser.add_argument(
+        "--profile",
+        metavar="NAME",
+        help=(
+            "이름 붙인 인증 프로필로 실행 (kiwoom profiles list). 키는 프로필의 .env·키체인에서, "
+            "모의/실전은 프로필에서 읽는다. 환경변수 키는 쓰지 않고, --mock·KIWOOM_IS_MOCK 이 "
+            "프로필과 다르면 시작하지 않는다. 실주문 opt-in 은 그대로 따로 필요"
+        ),
     )
     parser.add_argument(
         "--demo",
@@ -331,6 +346,7 @@ def _doctor(args: argparse.Namespace) -> None:
         max_rows=args.max_rows,
         demo=args.demo,
         spec_only=args.spec_only,
+        profile=args.profile,
     )
     sys.exit(run(env=os.environ, flags=flags, check_auth=args.check_auth))
 
@@ -428,6 +444,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
+    if args.profile is not None:
+        if spec_only:
+            print("Error: --profile 은 명세 전용 모드(--spec-only·"
+                  f"{SPEC_ONLY_ENV_VAR})와 함께 쓸 수 없습니다.", file=sys.stderr)  # fmt: skip
+            sys.exit(1)
+        _run_profile(args)
+        return
     if spec_only:
         _run_spec_only(args, keys_set=bool(app_key or app_secret))
         return
@@ -463,6 +486,77 @@ def main(argv: Sequence[str] | None = None) -> None:
         except ValueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             sys.exit(1)
+    _start(args, app_key=app_key, app_secret=app_secret, is_mock=is_mock, demo=demo)
+
+
+def _run_profile(args: argparse.Namespace) -> None:
+    """Start the server with the keys and server of ``--profile``.
+
+    The profile decides mock/live. ``--mock`` and ``KIWOOM_IS_MOCK`` may only
+    agree with it — a contradiction exits instead of picking one — and keys in
+    the environment are not used. Demo mode can't be combined with a profile.
+    The live-order opt-in is read by the server exactly as without a profile.
+
+    Args:
+        args: Parsed arguments (``args.profile`` is set).
+
+    Raises:
+        SystemExit: 1 for an unusable profile or a contradicting setting.
+    """
+    from kiwoom_client.profiles import KiwoomProfileError, resolve_profile
+
+    try:
+        demo_asked = args.demo or demo_from_env(have_keys=True)  # auto: a profile has keys
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if demo_asked:
+        print(f"Error: --profile 은 데모 모드(--demo·{DEMO_ENV_VAR})와 함께 쓸 수 없습니다.",
+              file=sys.stderr)  # fmt: skip
+        sys.exit(1)
+    try:
+        env_mock = os.environ.get(ENV_IS_MOCK, "")
+        declared = parse_bool(env_mock) if env_mock.strip() else None
+        creds = resolve_profile(args.profile, is_mock=True if args.mock else None)
+        if declared is not None and declared != creds.is_mock:
+            raise KiwoomProfileError(
+                f"프로필 {args.profile!r} 은 {'모의투자' if creds.is_mock else '실전투자'} 인데 "
+                f"{ENV_IS_MOCK}={env_mock.strip()} 가 설정돼 있습니다 — 둘 중 하나를 고치세요"
+            )
+    except ValueError as exc:  # KiwoomProfileError is a ValueError
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if os.environ.get("KIWOOM_APP_KEY") or os.environ.get("KIWOOM_APP_SECRET"):
+        print(f"kiwoom-client-mcp: 프로필 {args.profile!r} 의 키를 씁니다 "
+              "(환경변수 KIWOOM_APP_KEY·SECRET 은 쓰지 않음).", file=sys.stderr)  # fmt: skip
+    print(f"kiwoom-client-mcp: 활성 프로필 {args.profile} "
+          f"({'모의투자' if creds.is_mock else '실전투자'})", file=sys.stderr)  # fmt: skip
+    _start(args, app_key=creds.app_key, app_secret=creds.app_secret, is_mock=creds.is_mock,
+           demo=False, profile=args.profile)  # fmt: skip
+
+
+def _start(
+    args: argparse.Namespace,
+    *,
+    app_key: str,
+    app_secret: str,
+    is_mock: bool,
+    demo: bool,
+    profile: str | None = None,
+) -> None:
+    """Validate the remaining settings and run the server.
+
+    Args:
+        args: Parsed arguments.
+        app_key: App key ("" in demo mode).
+        app_secret: App secret ("" in demo mode).
+        is_mock: Whether to use the mock-trading server.
+        demo: Whether to run on the demo client.
+        profile: Active profile name, or ``None``.
+
+    Raises:
+        SystemExit: 1 for an invalid setting or a missing ``mcp`` package.
+    """
     toolsets: frozenset[str] | None
     if args.toolsets is not None:
         toolsets = None if args.toolsets == set(TOOLSET_NAMES) else args.toolsets
@@ -498,6 +592,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(f"Error: {MAX_ROWS_ENV_VAR}: {exc}", file=sys.stderr)
             sys.exit(1)
 
+    # Only the options that are on, so a plain run passes exactly what it used to.
+    extra: dict[str, Any] = {}
+    if demo:
+        extra["demo"] = True
+    if profile is not None:
+        extra["profile"] = profile
     try:
         from kiwoom_client.mcp.server import run_server
     except ImportError as exc:
@@ -516,5 +616,5 @@ def main(argv: Sequence[str] | None = None) -> None:
         toolsets=toolsets,
         max_rows=max_rows,
         mode=mode,
-        **({"demo": True} if demo else {}),
+        **extra,
     )

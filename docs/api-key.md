@@ -116,6 +116,40 @@ print(info["stk_nm"])
 
 접근 토큰은 라이브러리가 첫 호출에서 받고, 만료(24시간) 전에 알아서 다시 받습니다.
 
+### 계좌가 여럿이면: 프로필
+
+모의투자·실전, 또는 계좌 여러 개의 키를 같이 두고 이름으로 골라 쓸 수 있습니다. 계좌마다 `.env` 파일을 따로 두고(또는 `kiwoomcli setup` 으로 키체인에 저장하고) 프로필로 등록합니다. 모의/실전은 꼭 적어야 합니다.
+
+```bash
+kiwoom profiles add paper --env-file ~/kiwoom/paper.env --mock
+kiwoom profiles add main --keychain 실전계좌 --live      # pip install "kiwoom-client[keychain]"
+kiwoom profiles list                                     # 이름·모의/실전·키 위치만, 키는 출력하지 않음
+kiwoom --profile paper quote 005930
+```
+
+```python
+from kiwoom_client import KiwoomAPI
+
+api = KiwoomAPI.from_profile("paper", is_mock=True)  # is_mock 은 검사용: 프로필과 다르면 에러
+```
+
+프로필 파일은 `~/.kiwoom-client/profiles.json`(다른 곳이면 `KIWOOM_PROFILES_FILE`)이고 이렇게 생겼습니다.
+
+```json
+{
+  "version": 1,
+  "profiles": {
+    "paper": {"is_mock": true, "env_file": "/home/me/kiwoom/paper.env"},
+    "main": {"is_mock": false, "keychain": "실전계좌"}
+  }
+}
+```
+
+- 키는 이 파일에 넣지 않습니다. `app_key`·`secret` 처럼 보이는 필드가 있으면 읽기를 거부합니다. 파일은 `0600`(윈도우는 현재 사용자만 읽는 ACL)으로 쓰고, 다른 사용자가 고칠 수 있는 파일은 거부합니다.
+- 프로필의 `.env` 만 읽습니다. 셸에 내보낸 `KIWOOM_APP_KEY` 가 섞이지 않습니다. `.env` 안의 `KIWOOM_IS_MOCK` 이나 kiwoomcli 의 별칭 서버가 프로필과 다르면 에러입니다.
+- 기본 프로필은 없습니다. `--profile`·`from_profile()` 을 쓰지 않으면 지금처럼 환경변수를 씁니다.
+- MCP 서버에서는 `kiwoom-client-mcp --profile 이름` 으로 띄웁니다. 활성 프로필이 주문 미리보기·감사 로그에 표시되고 확인 토큰이 프로필에 묶입니다([MCP 서버 — 여러 계좌](mcp.md#여러-계좌-프로필)).
+
 ## 자주 나는 오류
 
 | 오류 코드 | 뜻 | 할 일 |

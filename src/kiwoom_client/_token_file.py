@@ -208,7 +208,7 @@ def _restrict_to_current_user(path: str, *, is_dir: bool) -> None:
         raise ctypes.WinError(err)
 
 
-def _protect(path: Path, *, is_dir: bool = False) -> None:
+def _protect(path: Path, *, is_dir: bool = False, what: str = "토큰 캐시") -> None:
     """On Windows, let only the current user open ``path``; elsewhere do nothing.
 
     ``os.chmod(0o600)`` only toggles the read-only bit on Windows, so the file
@@ -219,13 +219,14 @@ def _protect(path: Path, *, is_dir: bool = False) -> None:
     Args:
         path: File or directory path.
         is_dir: Whether ``path`` is a directory (its ACE is then inherited).
+        what: What the file is, for the warning (also used by the profiles file).
     """
     if not _IS_WINDOWS:
         return
     try:
         _restrict_to_current_user(str(path), is_dir=is_dir)
     except Exception as exc:  # ctypes/Win32 failure: never stop the cache write
-        logger.warning("토큰 캐시 권한을 현재 사용자로 제한하지 못했습니다 (%s): %s", path, exc)
+        logger.warning("%s 권한을 현재 사용자로 제한하지 못했습니다 (%s): %s", what, path, exc)
 
 
 def _write(path: Path, tokens: dict[str, dict[str, Any]]) -> None:

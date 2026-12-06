@@ -48,6 +48,7 @@ from kiwoom_client.errors import (
     KiwoomKeychainError,
     KiwoomParamError,
     KiwoomParamWarning,
+    KiwoomProfileError,
     KiwoomRateLimitError,
     KiwoomRequestError,
     KiwoomServerMismatchError,
@@ -100,6 +101,7 @@ __all__ = [
     "KiwoomKeychainError",
     "KiwoomParamError",
     "KiwoomParamWarning",
+    "KiwoomProfileError",
     "KiwoomRateLimitError",
     "KiwoomRequestError",
     "KiwoomServerMismatchError",
@@ -298,6 +300,47 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         from kiwoom_client._keychain import read_keychain
 
         creds = read_keychain(profile, is_mock=is_mock)
+        return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
+
+    @classmethod
+    def from_profile(
+        cls: type[_SyncT],
+        name: str,
+        *,
+        is_mock: bool | None = None,
+        profiles_file: str | os.PathLike[str] | None = None,
+        **kwargs: Any,
+    ) -> _SyncT:
+        """Build a client from a named profile (several accounts, one picked by name).
+
+        The profiles file (``~/.kiwoom-client/profiles.json`` or
+        ``KIWOOM_PROFILES_FILE``) maps a name to an env file or a kiwoomcli
+        keychain alias plus its server — never the keys themselves. See
+        :mod:`kiwoom_client.profiles`::
+
+            api = KiwoomAPI.from_profile("paper")              # its own .env, mock server
+            api = KiwoomAPI.from_profile("main", is_mock=False)  # a check, not a switch
+
+        The server is the one the profile declares. ``is_mock`` only checks it:
+        a mismatch raises instead of switching. Only the profile's own env file
+        is read, not the process environment. There is no default profile.
+
+        Args:
+            name: Profile name.
+            is_mock: Optional check on the profile's server.
+            profiles_file: Profiles file instead of the default.
+            **kwargs: Passed through to the constructor (``token_cache`` defaults
+                to the env file's ``KIWOOM_TOKEN_CACHE``).
+
+        Raises:
+            kiwoom_client.errors.KiwoomProfileError: unknown profile, invalid file,
+                keys not found, or a server mismatch.
+        """
+        from kiwoom_client.profiles import resolve_profile
+
+        creds = resolve_profile(name, is_mock=is_mock, path=profiles_file)
+        if creds.token_cache is not None:
+            kwargs.setdefault("token_cache", creds.token_cache)
         return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
 
     @classmethod
@@ -699,6 +742,26 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         from kiwoom_client._keychain import read_keychain
 
         creds = read_keychain(profile, is_mock=is_mock)
+        return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
+
+    @classmethod
+    def from_profile(
+        cls: type[_AsyncT],
+        name: str,
+        *,
+        is_mock: bool | None = None,
+        profiles_file: str | os.PathLike[str] | None = None,
+        **kwargs: Any,
+    ) -> _AsyncT:
+        """Build a client from a named profile — see :meth:`KiwoomAPI.from_profile`.
+
+        Same file, server check and errors as the sync facade.
+        """
+        from kiwoom_client.profiles import resolve_profile
+
+        creds = resolve_profile(name, is_mock=is_mock, path=profiles_file)
+        if creds.token_cache is not None:
+            kwargs.setdefault("token_cache", creds.token_cache)
         return cls(creds.app_key, creds.app_secret, is_mock=creds.is_mock, **kwargs)
 
     @classmethod

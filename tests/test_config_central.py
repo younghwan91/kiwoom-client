@@ -25,6 +25,7 @@ from kiwoom_client import (
     auth,
     base,
     config,
+    profiles,
     websocket,
 )
 from kiwoom_client.demo import DemoWebSocket
@@ -229,6 +230,7 @@ OLD_ENV_NAMES = [
     (_env.ENV_APP_SECRET, "KIWOOM_APP_SECRET"),
     (_env.ENV_IS_MOCK, "KIWOOM_IS_MOCK"),
     (_env.ENV_TOKEN_CACHE, "KIWOOM_TOKEN_CACHE"),
+    (profiles.ENV_PROFILES_FILE, "KIWOOM_PROFILES_FILE"),
     (guard.ENV_VAR, "KIWOOM_MCP_ALLOW_LIVE_ORDERS"),
     (guard.READ_ONLY_ENV, "KIWOOM_MCP_READ_ONLY"),
     (toolsets.ENV_VAR, "KIWOOM_MCP_TOOLSETS"),
@@ -268,6 +270,7 @@ def test_registry_scopes():
         "KIWOOM_APP_SECRET",
         "KIWOOM_IS_MOCK",
         "KIWOOM_TOKEN_CACHE",
+        "KIWOOM_PROFILES_FILE",
     }
     assert {var.scope for var in config.ENV_VARS} == {"client", "mcp"}
 

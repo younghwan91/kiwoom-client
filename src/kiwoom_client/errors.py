@@ -7,6 +7,7 @@
     ├── KiwoomWebSocketError         WebSocket 로그인·프로토콜 실패
     ├── KiwoomParamError             요청 필드 불일치 (validate_params="error", 보내기 전)
     ├── KiwoomKeychainError          from_keychain() 이 OS 키체인에서 키를 못 읽음
+    ├── KiwoomProfileError           from_profile()·--profile 의 프로필을 못 씀 (ValueError 이기도)
     └── KiwoomAPIError               return_code != 0
         ├── KiwoomTokenError         토큰 거부 (return_code 3; 8003/8005/8010/8103)
         │   └── KiwoomServerMismatchError  모의/실전 키·토큰 불일치 (8030/8031)
@@ -44,6 +45,7 @@ from kiwoom_client.base import (
     KiwoomUnsupportedError,
     api_error_class,
 )
+from kiwoom_client.profiles import KiwoomProfileError
 from kiwoom_client.spec.validation import KiwoomParamError, KiwoomParamWarning
 from kiwoom_client.websocket import KiwoomWebSocketError
 
@@ -54,6 +56,7 @@ __all__ = [
     "KiwoomKeychainError",
     "KiwoomParamError",
     "KiwoomParamWarning",
+    "KiwoomProfileError",
     "KiwoomRateLimitError",
     "KiwoomRequestError",
     "KiwoomServerMismatchError",

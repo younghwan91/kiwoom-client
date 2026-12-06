@@ -148,6 +148,7 @@ claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_A
 |---|---|---|---|
 | `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET` | — | 앱키·시크릿키 (서버 실행 시 필수) | — |
 | `KIWOOM_IS_MOCK` | `--mock` | 모의투자 서버. true/false·1/0·yes/no 만 받고 그 밖의 값은 에러 | `false` (실전) |
+| `KIWOOM_PROFILES_FILE` | `--profile NAME` | [프로필](#여러-계좌-프로필) 파일 경로 / 쓸 프로필 이름. 키·모의/실전을 프로필에서 읽음 | `~/.kiwoom-client/profiles.json` / 없음 |
 | `KIWOOM_MCP_SPEC_ONLY` | `--spec-only` | [명세 전용 모드](#명세-전용-모드-키-없이-tr-명세-검색): TR 검색·필드·코드 스니펫·오류코드 도구만, 키·연결·주문 도구 없음. 데모보다 우선 | `false` |
 | `KIWOOM_MCP_DEMO` | `--demo` | [데모 모드](#데모-모드-키-없이-체험): 키 불필요, 가상 데이터, 연결 없음. `auto` = 키가 없을 때만 | `false` |
 | `KIWOOM_MCP_TOOLSETS` | `--toolsets` | 노출할 모듈, 쉼표 구분. `all` = 전부 | 전부 |
@@ -167,6 +168,21 @@ claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_A
 CLI 옵션이 환경변수보다 우선합니다. 실주문 opt-in 에는 일부러 CLI 옵션을 두지 않았습니다.
 
 toolset 이름은 엔드포인트 모듈 이름과 같습니다: `account`, `stock_info`, `market`, `chart`, `order`, `credit_order`, `ranking`, `sector`, `foreign_institution`, `short_selling`, `slb`, `theme`, `condition_search`, `elw`, `etf`.
+
+## 여러 계좌: 프로필
+
+계좌(키)가 여럿이면 이름 붙인 프로필로 하나를 골라 띄웁니다. 프로필 파일은 이름마다 **키가 있는 곳**과 **모의/실전**만 적고, 키 자체는 넣지 않습니다. 사용법·파일 형식은 [API 키 발급 — 계좌가 여럿이면](api-key.md#계좌가-여럿이면-프로필)에 있습니다.
+
+```bash
+kiwoom profiles add paper --env-file ~/kiwoom/paper.env --mock
+kiwoom-client-mcp --profile paper
+```
+
+- `--profile` 을 주면 키는 그 프로필의 `.env`·키체인에서만 읽고, 환경변수 `KIWOOM_APP_KEY`·`SECRET` 은 쓰지 않습니다. 모의/실전은 프로필이 정합니다. `--mock`·`KIWOOM_IS_MOCK` 이 프로필과 다르면 서버가 시작하지 않습니다. `--demo`·`--spec-only` 와는 같이 쓸 수 없습니다.
+- 기본 프로필은 없습니다. `--profile` 을 안 주면 지금과 똑같이 환경변수를 씁니다. 실전 계좌로 슬쩍 바뀌는 일이 없게 하려는 것입니다.
+- 활성 프로필 이름과 모의/실전이 서버 `instructions` 맨 앞, `order_preview` 결과(`profile` 필드와 `summary` 앞 `[프로필 이름 · 실전투자]`), `doctor`, 감사 로그의 모든 줄(`profile`·`server`)에 나옵니다.
+- `confirm_token` 은 발급한 프로필에 묶입니다. 다른 프로필로 띄운 서버에서는 같은 주문이어도 거부합니다.
+- 실주문 opt-in 은 그대로입니다. 실전 프로필이어도 `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true` 없이는 주문 도구를 등록하지 않습니다.
 
 ## 실주문 가드
 
@@ -230,6 +246,7 @@ toolset 이름은 엔드포인트 모듈 이름과 같습니다: `account`, `sto
 - 120초가 지났을 때
 - 이미 쓴 토큰일 때
 - 서버를 다시 시작하기 전에 받은 토큰일 때
+- 다른 프로필(`--profile`)로 띄운 서버에서 받은 토큰일 때
 
 `place_order`·`modify_order`·`cancel_order` 는 늘 토큰을 요구합니다. TR 주문 도구(`order_*`·`credit_order_*`)는 `KIWOOM_MCP_REQUIRE_CONFIRM` 을 따르며, 실전은 기본 `true`, 모의투자는 기본 `false` 입니다. 요구하지 않는 설정에서도 토큰을 넣으면 검사합니다. 이 검사는 실주문 opt-in 가드 **다음에** 적용됩니다. opt-in 없이 주문 도구가 등록되지 않는 동작은 그대로입니다.
 
@@ -267,7 +284,7 @@ toolset 이름은 엔드포인트 모듈 이름과 같습니다: `account`, `sto
 | `sent` | 키움에 보냈을 때 | `via`, `tool`, `params`, `result`(`return_code`·`return_msg`·`ord_no`) |
 | `failed` | 보냈는데 호출이 예외로 끝났을 때 | `via`, `tool`, `params`, `error`, 응답이 없었으면 `outcome: "unknown"` |
 
-앱키·시크릿·접근 토큰·`confirm_token` 은 쓰지 않고, 계좌번호 필드는 끝 4자리만 남깁니다. 파일은 `0600`, 디렉터리는 `0700` 으로 만듭니다. 로그를 쓰지 못해도 주문은 막거나 바꾸지 않고 서버 로그에 경고만 남깁니다.
+`--profile` 로 띄운 서버는 모든 줄에 `profile`(이름)과 `server`(`mock`·`live`)를 붙입니다. 앱키·시크릿·접근 토큰·`confirm_token` 은 쓰지 않고, 계좌번호 필드는 끝 4자리만 남깁니다. 파일은 `0600`, 디렉터리는 `0700` 으로 만듭니다. 로그를 쓰지 못해도 주문은 막거나 바꾸지 않고 서버 로그에 경고만 남깁니다.
 
 ## 도구
 
