@@ -2,7 +2,7 @@
 
 ## 역할
 
-요청 바디를 TR 카탈로그와 대조해 "카탈로그에 없는 필드" 와 "빠진 필수 필드" 를 찾는다. 기본은 꺼져 있고, `KiwoomAPI(..., validate_params="warn")` 이면 경고만, `"error"`(또는 `True`)면 요청을 **보내기 전에** `KiwoomParamError` 를 낸다. 값의 타입·코드값은 보지 않는다 — 카탈로그가 코드값을 싣지 않고, 강제하면 유효한 값을 막을 수 있기 때문이다(`src/kiwoom_client/spec/validation.py:1-6`).
+요청 바디를 TR 카탈로그와 대조해 "카탈로그에 없는 필드" 와 "빠진 필수 필드" 를 찾는다. 기본은 꺼져 있고, `KiwoomAPI(..., validate_params="warn")` 이면 경고만, `"error"`(또는 `True`)면 요청을 **보내기 전에** `KiwoomParamError` 를 낸다. 값의 타입·코드값은 보지 않는다 — 카탈로그 코드값은 휴리스틱이라 강제하면 유효한 값을 막을 수 있기 때문이다(`src/kiwoom_client/spec/validation.py:1-6`).
 
 실주문 관점: `"error"` 모드는 오타 난 필드(`ord_qtyy`)나 빠진 필수 필드가 있는 주문 요청을 네트워크에 내보내지 않는다. 주문 금액·수량의 타당성은 보지 않으므로 주문 가드가 아니다.
 

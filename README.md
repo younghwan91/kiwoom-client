@@ -268,4 +268,6 @@ tests/  examples/  docs/  scripts/  mcpb/
 
 [MIT](https://github.com/younghwan91/kiwoom-client/blob/main/LICENSE) — 키움증권과 무관한 비공식 오픈소스 프로젝트입니다. "키움"·"Kiwoom"은 키움증권(주)의 상표이며, 이 프로젝트는 키움증권이 공개한 REST API를 호출하는 클라이언트일 뿐입니다.
 
+함께 배포하는 TR 카탈로그(`kiwoom_client/spec/catalog.json`)는 키움증권 공식 명세(Apache License 2.0)를 변환한 것이라 원본 [`LICENSE`](https://github.com/younghwan91/kiwoom-client/blob/main/src/kiwoom_client/spec/LICENSE)·[`NOTICE`](https://github.com/younghwan91/kiwoom-client/blob/main/src/kiwoom_client/spec/NOTICE)를 같이 싣습니다([출처](https://github.com/younghwan91/kiwoom-client/blob/main/src/kiwoom_client/spec/SOURCE.md)).
+
 <sub>만든 사람: [채영환 (@younghwan91)](https://github.com/younghwan91) · [quant-airflow](https://github.com/younghwan91/quant-airflow)에서 매일 사용 중</sub>

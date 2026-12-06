@@ -66,8 +66,9 @@ def _docstring(summary: str, tr: spec.TRSpec, indent: str) -> str:
             if keyword.iskeyword(f.id):
                 # 예약어 필드(usa21670 등의 ``from``)는 키워드 인자가 될 수 없다.
                 mark += f' — 예약어라 **{{"{f.id}": ...}} 로 넘긴다'
+            desc = f" — {' '.join(f.desc.split())}" if f.desc else ""
             # 폭은 독스트링 들여쓰기까지 넣고 재고, 줄에는 Args 아래 들여쓰기만 남긴다.
-            wrapped = _wrap(f"{f.id}: {f.name}{mark}", indent + "    ", indent + "        ")
+            wrapped = _wrap(f"{f.id}: {f.name}{mark}{desc}", indent + "    ", indent + "        ")
             lines += [ln[len(indent):] for ln in wrapped]
     body = "\n".join(lines).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
     return textwrap.indent(f'"""{body}\n"""', indent)

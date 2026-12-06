@@ -28,7 +28,7 @@ class USWatchlist(Generic[ResponseT]):
         api_id ``usa20201`` · 미국주식 관심종목 그룹 상세 조회 · ``POST /api/us/watchlist``
 
         Args:
-            arn_grp_id: 그룹SEQ
+            arn_grp_id: 그룹SEQ — usa20200 응답 결과의 gcod값을 입력
         """
         ...
 

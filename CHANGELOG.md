@@ -8,10 +8,16 @@
 ### Added
 
 - 미국주식 REST 엔드포인트 121개 — `api.us.<모듈>`(`kiwoom_client.overseas`)로 계좌(28)·종목정보(33)·시세(5)·차트(7)·주문(5)·순위정보(35)·업종(2)·투자정보(1)·관심종목(2)·환전(3)을 sync·async 둘 다 부릅니다. 시그니처·전송·토큰·연속조회·호출 제한은 국내와 같고, `.pyi` 스텁·필드 레퍼런스(`docs/reference/us_*.md`)·`spec.for_method("us.chart", "daily_chart")` 를 갖습니다. **실서버 미검증**입니다(not yet verified against the live server). `api.us.order`(ust20000~ust20003)와 `api.us.currency_exchange.request_exchange`(ust31302 환전 신청)는 실계좌에서 실제로 주문·환전합니다. MCP 서버는 미국주식을 도구로 내놓지 않고, 데모 백엔드는 미국주식 주문·환전 신청을 거부합니다. 미국주식 실시간(`/api/us/websocket`)은 아직 감싸지 않았습니다
-- TR 카탈로그에 키움 공식 명세의 `미국주식` 메뉴 129개(REST 121·WebSocket 8)를 더했습니다. 같은 고정 커밋에서 사실 정보만 옮기며, 국내 TR 항목은 그대로입니다
+- TR 카탈로그에 키움 공식 명세의 `미국주식` 메뉴 129개(REST 121·WebSocket 8)를 더했습니다. 국내 TR 과 같은 규칙으로 옮깁니다
 - `KiwoomAPI.from_keychain()` / `AsyncKiwoomAPI.from_keychain()` — 키움 공식 CLI 가 `kiwoomcli setup` 으로 OS 키체인(macOS 키체인·Windows 자격 증명 관리자·Linux Secret Service)에 저장한 앱키·시크릿을 읽어 클라이언트를 만듭니다. 새 선택 설치 `pip install "kiwoom-client[keychain]"`(keyring·platformdirs)가 필요하고, 기본 설치와 `from_env()` 동작은 그대로입니다. `profile=`(setup 때의 계좌 별칭)·`is_mock=`·공식 `settings.json` 의 현재 별칭 순으로 항목을 고르며, 정할 수 없거나 별칭의 서버와 `is_mock` 이 다르면 실전 서버로 짐작하지 않고 `KiwoomKeychainError` 를 냅니다. 키체인에 쓰거나 지우지 않고, 키·시크릿을 로그나 예외 메시지에 넣지 않습니다
 - 문서: [공식 SDK와 무엇이 다른가](docs/vs-official.md)(·영문)와 README(한·영) 요약 절 — 키움 공식 저장소(`kwcli`·`kiwoomcli`)와 설치·파이썬 버전·호출 방식·비동기·키 저장·다루는 API 를 비교하고, 공식 쪽이 나은 경우와 `fetch_page` 코드·`kiwoomcli setup` 키를 옮기는 방법을 적었습니다. 미국주식은 "지원 예정(진행 중)"으로 표기합니다
 - 문서: [왜 kiwoom-client 인가](docs/why.md)(·영문)의 키움 공식 저장소 라이선스를 현재 `LICENSE.md`·`NOTICE` 에 맞춰 Apache-2.0 으로 고쳤습니다
+
+### Changed
+
+- TR 카탈로그를 키움 공식 명세의 Apache-2.0 커밋 `9234fda`(2026-12-03)에 다시 고정하고, 독점 라이선스 시절에 뺐던 필드 설명(`Field.desc`)과 거기서 뽑은 코드값(`Field.codes`)을 국내·미국주식 TR 전부에 되살렸습니다(설명 4,861개·코드값 목록 1,066개). 명세 파일 내용은 옛 고정본 `c7a3d25` 와 같고 라이선스만 바뀌었습니다. `spec.describe()`·필드 레퍼런스(`docs/reference/*.md`)·`.pyi` 독스트링·MCP 입력 스키마와 `kiwoom://tr/*` 리소스가 설명·코드값을 다시 보여 줍니다. 코드값은 휴리스틱이라 검증에서 강제하지 않는 것은 그대로입니다. 요청/응답 예제와 오류 코드 표는 싣지 않습니다(`src/kiwoom_client/spec/SOURCE.md`)
+- 키움 공식 명세의 `LICENSE`(Apache License 2.0)와 `NOTICE` 를 `src/kiwoom_client/spec/` 에 같이 싣고 wheel·sdist 에 넣습니다(Apache-2.0 §4). 카탈로그 `source` 에 `license` 를 적습니다. kiwoom-client 자체 코드의 라이선스는 MIT 그대로이고, "키움"·"Kiwoom" 상표 사용 범위도 바뀌지 않습니다
+- MCP `--full` 의 `tools/list` 는 필드 설명이 들어가 약 228 K → 248 K 글자로 늘었습니다. 기본 `smart` 모드의 목록 크기는 그대로입니다
 
 ## [0.6.0] - 2026-12-07
 

@@ -29,8 +29,8 @@ class USSector(Generic[ResponseT]):
         api_id ``usa23000`` · 미국주식 업종별 기간별 수익률 조회 · ``POST /api/us/sect``
 
         Args:
-            stex_tp: 거래소 구분
-            inds_cd: 업종 코드
+            stex_tp: 거래소 구분 — 0:전체,1:NYSE,2:AMEX,3:NASDAQ
+            inds_cd: 업종 코드 — 0:전체, usa10101 참고
         """
         ...
 
@@ -49,8 +49,8 @@ class USSector(Generic[ResponseT]):
         api_id ``usa23100`` · 미국주식 업종별 등락률 상위/하위 조회 · ``POST /api/us/sect``
 
         Args:
-            stex_tp: 거래소 구분
-            sort_tp: 정렬기준구분
-            inds_cd: 업종코드
+            stex_tp: 거래소 구분 — 0:전체,1:NY(NYSE),2:NA(AMEX),3:ND(NASDAQ)
+            sort_tp: 정렬기준구분 — 1:등락율상위,2:등락율하위
+            inds_cd: 업종코드 — 000:전체(기본값), usa10101 참고
         """
         ...

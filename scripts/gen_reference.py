@@ -99,18 +99,21 @@ def _methods(module: str) -> list[tuple[str, str, spec.TRSpec]]:
 
 def _field_rows(fields: tuple[spec.Field, ...], *, request: bool) -> list[str]:
     if request:
-        rows = ["| 필드 | 한글명 | 필수 | 길이 |", "|---|---|:---:|---:|"]
+        rows = ["| 필드 | 한글명 | 필수 | 길이 | 설명 |", "|---|---|:---:|---:|---|"]
     else:
-        rows = ["| 필드 | 한글명 | 길이 |", "|---|---|---:|"]
+        rows = ["| 필드 | 한글명 | 길이 | 설명 |", "|---|---|---:|---|"]
     for f in fields:
         name = f"`{f.parent}[].{f.id}`" if f.parent else f"`{f.id}`"
         if f.type == "list":
             name += " (list)"
         length = str(f.length) if f.length is not None else ""
         if request:
-            rows.append(f"| {name} | {_cell(f.name)} | {'Y' if f.required else ''} | {length} |")
+            rows.append(
+                f"| {name} | {_cell(f.name)} | {'Y' if f.required else ''} | {length} | "
+                f"{_cell(f.desc)} |"
+            )
         else:
-            rows.append(f"| {name} | {_cell(f.name)} | {length} |")
+            rows.append(f"| {name} | {_cell(f.name)} | {length} | {_cell(f.desc)} |")
     return rows
 
 
@@ -124,15 +127,16 @@ def render_module(module: str) -> str:
         *front_matter(
             f"키움 REST API {short} TR 요청·응답 필드 — api.{module}",
             f"키움증권 REST API {short} TR {len(methods)}개({ids}{more})의 "
-            "요청·응답 필드 ID·한글명·필수·길이와 kiwoom-client 파이썬 호출 예.",
+            "요청·응답 필드 ID·한글명·필수·길이·설명과 kiwoom-client 파이썬 호출 예.",
         ),
         GENERATED_NOTE,
         "",
         f"# `api.{module}` — {title}",
         "",
         "요청·응답 필드는 키움 공식 REST API 명세에서 만든 TR 카탈로그"
-        f"([출처·라이선스]({SOURCE_DOC}))에서 옮긴 필드 ID·한글명·필수·길이입니다. "
-        f"필드 설명·코드값은 싣지 않으니 [키움 REST API 포털]({OFFICIAL_PORTAL}) 문서를 보세요"
+        f"([출처·라이선스]({SOURCE_DOC}), Apache-2.0)에서 옮긴 "
+        "필드 ID·한글명·필수·길이·설명입니다. "
+        f"뜻이 애매하면 [키움 REST API 포털]({OFFICIAL_PORTAL})이 기준입니다"
         "(자주 쓰는 코드값은 `kiwoom_client.codes`). 값은 모두 문자열로 넘깁니다.",
         "",
         "공통 헤더(`api-id`·`cont-yn`·`next-key`·`authorization`)는 라이브러리가 채웁니다 — "
@@ -187,14 +191,14 @@ def render_index() -> str:
     lines = [
         *front_matter(
             "키움 REST API 필드 레퍼런스 — TR별 요청·응답 필드",
-            f"키움증권 REST API TR {total}개의 요청·응답 필드(필드 ID·한글명·필수·길이)를 "
+            f"키움증권 REST API TR {total}개의 요청·응답 필드(필드 ID·한글명·필수·길이·설명)를 "
             "모듈별로 모은 레퍼런스. 키움 공식 명세에서 만든 TR 카탈로그 기준입니다.",
         ),
         GENERATED_NOTE,
         "",
         "# 필드 레퍼런스 (Field reference)",
         "",
-        "REST 엔드포인트마다 요청·응답 필드(필드명·한글명·필수·길이)를 모은 페이지입니다. "
+        "REST 엔드포인트마다 요청·응답 필드(필드명·한글명·필수·길이·설명)를 모은 페이지입니다. "
         "모듈별 표에서 api_id 를 누르면 그 TR 로 갑니다.",
         "",
         f"- 데이터: 키움 공식 명세 [`{source['repository'].removeprefix('https://github.com/')}`]"

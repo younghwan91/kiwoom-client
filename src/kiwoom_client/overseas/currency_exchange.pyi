@@ -32,8 +32,10 @@ class USCurrencyExchange(Generic[ResponseT]):
         api_id ``ust31300`` · 환전 예상 금액 조회 · ``POST /api/us/exchange``
 
         Args:
-            exch_tp: 환전구분 (필수)
-            fc_exmn_amt: 매도통화기준 환전금액
+            exch_tp: 환전구분 (필수) — 1:원화(KRW)->달러(USD), 2:달러(USD)->원화(KRW)
+            fc_exmn_amt: 매도통화기준 환전금액 — (EXCH_TP = 1 인 경우, 매도통화는 KRW 이며, 입력한
+                금액의 원화를 달러로 환전합니다) (EXCH_TP = 2 인 경우, 매도통화: USD이며, 입력한
+                금액의 달러를 원화로 환전합니다.)
         """
         ...
 
@@ -50,7 +52,7 @@ class USCurrencyExchange(Generic[ResponseT]):
         api_id ``ust31301`` · 환율 조회 · ``POST /api/us/exchange``
 
         Args:
-            exch_tp: 환전구분 (필수)
+            exch_tp: 환전구분 (필수) — 1:원화(KRW)->달러(USD), 2:달러(USD)->원화(KRW)
         """
         ...
 
@@ -68,7 +70,9 @@ class USCurrencyExchange(Generic[ResponseT]):
         api_id ``ust31302`` · 환전 신청 · ``POST /api/us/exchange``
 
         Args:
-            exch_tp: 환전구분 (필수)
-            fc_exmn_amt: 매도통화기준 환전금액 (필수)
+            exch_tp: 환전구분 (필수) — 1:원화(KRW)->달러(USD), 2:달러(USD)->원화(KRW)
+            fc_exmn_amt: 매도통화기준 환전금액 (필수) — 매도통화기준 환전금액 (EXCH_TP = 1 인 경우,
+                매도통화는 KRW 이며, 입력한 금액의 원화를 달러로 환전합니다) (EXCH_TP = 2 인 경우,
+                매도통화: USD이며, 입력한 금액의 달러를 원화로 환전합니다.)
         """
         ...

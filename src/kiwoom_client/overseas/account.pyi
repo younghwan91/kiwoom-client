@@ -28,8 +28,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21670`` · 미국주식 일별계좌수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 일자 (필수) — 예약어라 **{"from": ...} 로 넘긴다
-            to: to 일자 (필수)
+            from: from 일자 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMMDD
+            to: to 일자 (필수) — YYYYMMDD
         """
         ...
 
@@ -52,12 +52,13 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21150`` · 미국주식 일별 주문체결내역 · ``POST /api/us/acnt``
 
         Args:
-            ord_dt: 주문일자
-            query_tp: 조회구분 (필수)
-            slby_tp: 매도수구분 (필수)
-            stex_tp: 거래소구분
-            stk_cd: 종목코드
-            oppo_trde_tp: 반대매매구분
+            ord_dt: 주문일자 — 미입력시 오늘 날짜로 조회
+            query_tp: 조회구분 (필수) —
+                1:주문순,2:주문역순,3:미체결주문순,4:미체결역순,5:체결주문순,6:체결역순
+            slby_tp: 매도수구분 (필수) — 0:전체,1:매도,2:매수
+            stex_tp: 거래소구분 — ND:NASDAQ,NY:NYSE,NA:AMEX
+            stk_cd: 종목코드 — 미입력시 전체
+            oppo_trde_tp: 반대매매구분 — %:전체,0:일반,1:반대매매
             fr_ord_no: 시작주문번호
         """
         ...
@@ -76,8 +77,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21660`` · 미국주식 일별 실현손익 · ``POST /api/us/acnt``
 
         Args:
-            strt_dt: 시작일자
-            end_dt: 종료일자
+            strt_dt: 시작일자 — YYYYMMDD
+            end_dt: 종료일자 — YYYYMMDD
         """
         ...
 
@@ -97,10 +98,10 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21640`` · 미국주식 일별 종목별 실현손익 · ``POST /api/us/acnt``
 
         Args:
-            stex_tp: 거래소구분
+            stex_tp: 거래소구분 — ND:NASDAQ,NY:NYSE,NA:AMEX
             stk_cd: 종목코드
-            cntr_dt: 체결일자 (필수)
-            fc_krw_tp: 외화원화구분 (필수)
+            cntr_dt: 체결일자 (필수) — YYYYMMDD
+            fc_krw_tp: 외화원화구분 (필수) — 0:외화,1:원화
         """
         ...
 
@@ -119,9 +120,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21730`` · 미국주식 일별종목수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 일자 (필수) — 예약어라 **{"from": ...} 로 넘긴다
-            to: to 일자 (필수)
-            stex_tp: 거래소구분
+            from: from 일자 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMMDD
+            to: to 일자 (필수) — YYYYMMDD
+            stex_tp: 거래소구분 — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
         """
         ...
@@ -152,8 +153,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21120`` · 통화별 예수금 및 증권 평가금현황 · ``POST /api/us/acnt``
 
         Args:
-            cmsn_incl_tp: 수수료포함구분
-            exrt_tp: 환율구분
+            cmsn_incl_tp: 수수료포함구분 — 0:미포함,1:포함
+            exrt_tp: 환율구분 — 0:기준환율,1:계좌적용환율,2:전일최종환율
         """
         ...
 
@@ -170,7 +171,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21132`` · 특정일 통화별 예수금 및 증권 평가금 · ``POST /api/us/acnt``
 
         Args:
-            base_dt: 기준일자 (필수)
+            base_dt: 기준일자 (필수) — YYYYMMDD
         """
         ...
 
@@ -200,8 +201,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21070`` · 미국주식 원장잔고확인 · ``POST /api/us/acnt``
 
         Args:
-            stex_tp: 거래소구분
-            stk_cd: 종목코드
+            stex_tp: 거래소구분 — ND:NASDAQ,NY:NYSE,NA:AMEX
+            stk_cd: 종목코드 — 미입력시 전체
         """
         ...
 
@@ -219,8 +220,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21121`` · 해외증권 원장 평가금액현황 · ``POST /api/us/acnt``
 
         Args:
-            cmsn_incl_tp: 수수료포함구분
-            exrt_tp: 환율구분
+            cmsn_incl_tp: 수수료포함구분 — 0:미포함,1:포함
+            exrt_tp: 환율구분 — 0:기준환율,1:계좌적용환율,2:전일최종환율
         """
         ...
 
@@ -237,8 +238,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21680`` · 미국주식 월별계좌수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년월 (필수) — 예약어라 **{"from": ...} 로 넘긴다
-            to: to 년월 (필수)
+            from: from 년월 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMM
+            to: to 년월 (필수) — YYYYMM
         """
         ...
 
@@ -256,8 +257,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21661`` · 미국주식 월별 실현손익 · ``POST /api/us/acnt``
 
         Args:
-            strt_dt: 시작일자
-            end_dt: 종료일자
+            strt_dt: 시작일자 — YYYYMM
+            end_dt: 종료일자 — YYYYMM
         """
         ...
 
@@ -276,9 +277,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21731`` · 미국주식 월별종목수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년월 (필수) — 예약어라 **{"from": ...} 로 넘긴다
-            to: to 년월 (필수)
-            stex_tp: 거래소구분
+            from: from 년월 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYYMM
+            to: to 년월 (필수) — YYYYMM
+            stex_tp: 거래소구분 — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
         """
         ...
@@ -301,12 +302,12 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21180`` · 미국주식 기간별 주문내역 · ``POST /api/us/acnt``
 
         Args:
-            strt_dt: 시작주문일자 (필수)
-            end_dt: 종료주문일자 (필수)
-            slby_tp: 매도수구분
-            stex_tp: 거래소구분
-            stk_cd: 종목코드
-            oppo_trde_tp: 반대매매구분
+            strt_dt: 시작주문일자 (필수) — YYYYMMDD
+            end_dt: 종료주문일자 (필수) — YYYYMMDD
+            slby_tp: 매도수구분 — 0:전체(기본값),1:매도,2:매수
+            stex_tp: 거래소구분 — ND:NASDAQ,NY:NYSE,NA:AMEX
+            stk_cd: 종목코드 — 미입력시 전체
+            oppo_trde_tp: 반대매매구분 — %:전체,0:일반,1:반대매매
         """
         ...
 
@@ -336,8 +337,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21650`` · 미국주식 기간별 수익률 현황 · ``POST /api/us/acnt``
 
         Args:
-            fr_dt: 조회시작일자
-            to_dt: 조회종료일자
+            fr_dt: 조회시작일자 — YYYYMMDD
+            to_dt: 조회종료일자 — YYYYMMDD
         """
         ...
 
@@ -356,9 +357,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21530`` · 미국주식 실현손익 · ``POST /api/us/acnt``
 
         Args:
-            strt_dt: 시작일자
-            end_dt: 종료일자
-            fc_krw_tp: 외화원화구분
+            strt_dt: 시작일자 — YYYYMMDD
+            end_dt: 종료일자 — YYYYMMDD
+            fc_krw_tp: 외화원화구분 — 0:외화,1:원화
         """
         ...
 
@@ -377,9 +378,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21510`` · 미국주식 당일 주문체결 확인 · ``POST /api/us/acnt``
 
         Args:
-            slby_tp: 매도매수구분
-            stex_tp: 거래소구분
-            stk_cd: 종목코드
+            slby_tp: 매도매수구분 — 0:전체,1:매도,2:매수
+            stex_tp: 거래소구분 — 종목코드 입력시
+            stk_cd: 종목코드 — 미입력시 전체
         """
         ...
 
@@ -398,9 +399,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21630`` · 미국주식 당일 실현손익 · ``POST /api/us/acnt``
 
         Args:
-            stex_tp: 거래소구분
+            stex_tp: 거래소구분 — ND:NASDAQ,NY:NYSE,NA:AMEX
             stk_cd: 종목코드
-            fc_krw_tp: 외화원화구분 (필수)
+            fc_krw_tp: 외화원화구분 (필수) — 0:외화,1:원화
         """
         ...
 
@@ -417,7 +418,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21170`` · 미국주식 당일 종목별 실현손익 · ``POST /api/us/acnt``
 
         Args:
-            fc_krw_tp: 외화원화구분 (필수)
+            fc_krw_tp: 외화원화구분 (필수) — 0:외화,1:원화
         """
         ...
 
@@ -436,9 +437,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21610`` · 미국주식 당일매매 · ``POST /api/us/acnt``
 
         Args:
-            base_dt: 기준일자
-            qry_tp: 조회구분 (필수)
-            fc_krw_tp: 외화원화구분 (필수)
+            base_dt: 기준일자 — YYYYMMDD
+            qry_tp: 조회구분 (필수) — 0:당일매수에대한당일매도,1:당일매도전체
+            fc_krw_tp: 외화원화구분 (필수) — 0:외화,1:원화
         """
         ...
 
@@ -457,9 +458,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21620`` · 미국주식 당일매매정리 · ``POST /api/us/acnt``
 
         Args:
-            stex_tp: 거래소구분
-            stk_cd: 종목코드
-            fc_krw_tp: 외화원화구분 (필수)
+            stex_tp: 거래소구분 — NA :AMEX, ND :NASDAQ, NY:NYSE
+            stk_cd: 종목코드 — 기본값 전체
+            fc_krw_tp: 외화원화구분 (필수) — 0:외화,1:원화
         """
         ...
 
@@ -481,12 +482,14 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21100`` · 미국주식 거래내역 · ``POST /api/us/acnt``
 
         Args:
-            strt_dt: 시작일자
-            end_dt: 종료일자
-            tp: 구분
-            stex_tp: 거래소구분
+            strt_dt: 시작일자 — YYYYMMDD
+            end_dt: 종료일자 — YYYYMMDD
+            tp: 구분 — 0:전체,1:입출금,2:입출고,3:매매,4:매수,5:매도,F:환전,
+                M:입출금+환전(매체전용), G:환전매수, H:환전매도, I:환전정산입금, J:환전정산출금,
+                6:입금, 7:출금 8:배당금입금 K:환전+환전정산입출금
+            stex_tp: 거래소구분 — ND:NASDAQ,NY:NYSE,NA:AMEX
             stk_cd: 종목코드
-            krw_repl_skip_yn: 원화대용입출금제외여부
+            krw_repl_skip_yn: 원화대용입출금제외여부 — Y:제외,N:비제외
         """
         ...
 
@@ -506,10 +509,10 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21050`` · 미국주식 원장 미체결 · ``POST /api/us/acnt``
 
         Args:
-            ord_dt: 주문일자
-            slby_tp: 매도매수구분
-            stex_tp: 거래소구분
-            stk_cd: 종목코드
+            ord_dt: 주문일자 — 미입력시 오늘 날짜로 조회
+            slby_tp: 매도매수구분 — 0:전체(기본값),1:매도,2:매수
+            stex_tp: 거래소구분 — 미입력시 전체, ND:NASDAQ,NY:NYSE,NA:AMEX
+            stk_cd: 종목코드 — 미입력시 전체
         """
         ...
 
@@ -526,7 +529,7 @@ class USAccount(Generic[ResponseT]):
         api_id ``ust21131`` · 해외증권 특정일 평가금액 · ``POST /api/us/acnt``
 
         Args:
-            base_dt: 기준일자 (필수)
+            base_dt: 기준일자 (필수) — YYYYMMDD
         """
         ...
 
@@ -543,8 +546,8 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21690`` · 미국주식 연도별계좌수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년도 (필수) — 예약어라 **{"from": ...} 로 넘긴다
-            to: to 년도 (필수)
+            from: from 년도 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYY
+            to: to 년도 (필수) — YYYY
         """
         ...
 
@@ -563,9 +566,9 @@ class USAccount(Generic[ResponseT]):
         api_id ``usa21732`` · 미국주식 연도별종목수익률현황 · ``POST /api/us/acnt``
 
         Args:
-            from: from 년도 (필수) — 예약어라 **{"from": ...} 로 넘긴다
-            to: to 년도 (필수)
-            stex_tp: 거래소구분
+            from: from 년도 (필수) — 예약어라 **{"from": ...} 로 넘긴다 — YYYY
+            to: to 년도 (필수) — YYYY
+            stex_tp: 거래소구분 — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
         """
         ...

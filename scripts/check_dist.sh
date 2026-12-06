@@ -20,8 +20,19 @@ uvx --quiet twine check --strict "$work"/dist/*
 
 echo "== wheel 내용"
 python3 -m zipfile -l "$whl" > "$work/files.txt"
-for f in kiwoom_client/py.typed kiwoom_client/mcp/server.py; do
+# spec/LICENSE·NOTICE 는 카탈로그 원천(키움 공식 명세, Apache-2.0)의 재배포 조건이다(§4, spec/SOURCE.md).
+for f in kiwoom_client/py.typed kiwoom_client/mcp/server.py kiwoom_client/spec/catalog.json \
+         kiwoom_client/spec/LICENSE kiwoom_client/spec/NOTICE kiwoom_client/spec/SOURCE.md; do
   grep -q "^$f " "$work/files.txt" || { echo "::error::wheel 에 $f 가 없다"; exit 1; }
+done
+grep -qE '^kiwoom_client-[^/]+\.dist-info/licenses/LICENSE ' "$work/files.txt" \
+  || { echo "::error::wheel dist-info 에 MIT LICENSE 가 없다"; exit 1; }
+
+echo "== sdist 내용"
+sdist="$(ls "$work"/dist/*.tar.gz)"
+tar -tzf "$sdist" > "$work/sdist.txt"
+for f in LICENSE src/kiwoom_client/spec/LICENSE src/kiwoom_client/spec/NOTICE; do
+  grep -qE "^[^/]+/$f\$" "$work/sdist.txt" || { echo "::error::sdist 에 $f 가 없다"; exit 1; }
 done
 if grep -qE '^(tests|examples|docs|scripts)/' "$work/files.txt"; then
   echo "::error::wheel 에 tests/·examples/·docs/·scripts/ 가 들어갔다"; exit 1

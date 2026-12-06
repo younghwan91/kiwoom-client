@@ -29,7 +29,7 @@ class USMarket(Generic[ResponseT]):
         api_id ``usa20100`` · 미국주식 현재가 종목정보 · ``POST /api/us/mrkcond``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
         """
         ...
@@ -49,9 +49,9 @@ class USMarket(Generic[ResponseT]):
         api_id ``usa20590`` · 미국주식 일별주가 · ``POST /api/us/mrkcond``
 
         Args:
-            stex_tp: 거래소구분
+            stex_tp: 거래소구분 — NA:AMEX,ND:NASDAQ,NY:NYSE
             stk_cd: 종목코드
-            base_dt: 기준일자
+            base_dt: 기준일자 — 기준일자 이전 내역 조회
         """
         ...
 
@@ -70,9 +70,9 @@ class USMarket(Generic[ResponseT]):
         api_id ``usa20151`` · 미국주식 일별 체결내역 · ``POST /api/us/mrkcond``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA:AMEX,ND:NASDAQ,NY:NYSE
             stk_cd: 종목코드 (필수)
-            base_dt: 기준일자
+            base_dt: 기준일자 — 기준일자 이전 내역 조회
         """
         ...
 
@@ -90,7 +90,7 @@ class USMarket(Generic[ResponseT]):
         api_id ``usa20101`` · 미국주식 현재가 10호가 · ``POST /api/us/mrkcond``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA: AMEX, ND: NASDAQ, NY: NYSE
             stk_cd: 종목코드 (필수)
         """
         ...
@@ -109,7 +109,7 @@ class USMarket(Generic[ResponseT]):
         api_id ``usa20150`` · 미국주식 상세 체결내역 · ``POST /api/us/mrkcond``
 
         Args:
-            stex_tp: 거래소구분 (필수)
+            stex_tp: 거래소구분 (필수) — NA:AMEX,ND:NASDAQ,NY:NYSE
             stk_cd: 종목코드 (필수)
         """
         ...
