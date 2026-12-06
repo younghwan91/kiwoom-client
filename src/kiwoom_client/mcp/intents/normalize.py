@@ -25,6 +25,12 @@ def num(value: Any) -> int | float | None:
 
     ``"+70,000"`` → 70000, ``"-00000001200"`` → -1200, ``"000000070000"`` → 70000,
     ``"-1.25"`` → -1.25, ``"12.50%"`` → 12.5.
+
+    Args:
+        value: A Kiwoom value; ints and floats pass through, bools are rejected.
+
+    Returns:
+        An int (float when there is a decimal point), or ``None``.
     """
     if value is None or isinstance(value, bool):
         return None
@@ -39,13 +45,27 @@ def num(value: Any) -> int | float | None:
 
 
 def price(value: Any) -> int | float | None:
-    """A price or a volume: never negative, so a direction sign is dropped."""
+    """A price or a volume: never negative, so a direction sign is dropped.
+
+    Args:
+        value: A Kiwoom numeric value.
+
+    Returns:
+        The absolute value of :func:`num`, or ``None``.
+    """
     number = num(value)
     return None if number is None else abs(number)
 
 
 def pct(value: Any) -> float | None:
-    """A percentage as a float (``"+1.25"`` → 1.25, ``"-0.50"`` → -0.5)."""
+    """A percentage as a float (``"+1.25"`` → 1.25, ``"-0.50"`` → -0.5).
+
+    Args:
+        value: A Kiwoom numeric value (a trailing ``%`` is allowed).
+
+    Returns:
+        The signed value as a float, or ``None``.
+    """
     number = num(value)
     return None if number is None else float(number)
 
@@ -56,6 +76,12 @@ def date(value: Any) -> str | None:
     ``"20261124"`` → ``"2026-11-24"``, ``"202611241530"`` → ``"2026-11-24T15:30"``,
     ``"20261124153000"`` → ``"2026-11-24T15:30:00"``, ``"153000"`` → ``"15:30:00"``.
     Anything else is returned stripped (``None`` if blank).
+
+    Args:
+        value: Kiwoom date/time text.
+
+    Returns:
+        The ISO 8601 text, the stripped input, or ``None``.
     """
     if value is None:
         return None
@@ -76,7 +102,14 @@ def date(value: Any) -> str | None:
 
 
 def text(value: Any) -> str | None:
-    """A string field, stripped; ``None`` if blank."""
+    """A string field, stripped; ``None`` if blank.
+
+    Args:
+        value: Any value; non-strings are converted with ``str``.
+
+    Returns:
+        The stripped string, or ``None``.
+    """
     if value is None:
         return None
     stripped = str(value).strip()
@@ -89,6 +122,12 @@ def stock_code(value: Any) -> str | None:
     Account and condition-search TRs prefix the code with its instrument
     type (``"A005930"`` stock, ``"J"`` ELW, ``"Q"`` ETN); that prefix is dropped.
     Exchange suffixes (``"_NX"``, ``"_AL"``) are dropped too.
+
+    Args:
+        value: A code as Kiwoom sends it.
+
+    Returns:
+        The code without prefix or suffix, or ``None`` if blank.
     """
     code = text(value)
     if code is None:
@@ -100,7 +139,14 @@ def stock_code(value: Any) -> str | None:
 
 
 def mask_account(value: Any) -> str | None:
-    """Account number with all but the last 4 characters masked."""
+    """Account number with all but the last 4 characters masked.
+
+    Args:
+        value: An account number.
+
+    Returns:
+        The stripped account number masked with ``*``, or ``None`` if blank.
+    """
     account = text(value)
     if account is None:
         return None
@@ -112,6 +158,13 @@ def pick(record: Mapping[str, Any], fields: Mapping[str, tuple[str, Any]]) -> di
 
     Source fields absent from ``record`` are left out of the row, so a TR
     that doesn't send a field never shows a made-up ``None`` for it.
+
+    Args:
+        record: One Kiwoom response row.
+        fields: Output key -> ``(source_field, converter)``.
+
+    Returns:
+        The converted row, in ``fields`` order.
     """
     row: dict[str, Any] = {}
     for key, (source, convert) in fields.items():

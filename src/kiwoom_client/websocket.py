@@ -61,10 +61,21 @@ REALTIME_TYPES = {
 
 
 def _with_named_values(callback: Callback) -> Callback:
-    """Wrap ``callback`` so it receives ``values`` keyed by Korean field names."""
+    """Wrap ``callback`` so it receives ``values`` keyed by Korean field names.
+
+    Args:
+        callback: A sync or async real-time callback.
+
+    Returns:
+        A callback that passes a shallow copy of the item, with ``values``
+        relabelled by :func:`kiwoom_client.spec.label`, to ``callback`` and
+        returns its result. Items of a type missing from the catalog, or
+        whose ``values`` is not a dict, keep their FID keys.
+    """
     from kiwoom_client import spec  # loads the TR catalog; only when asked for
 
     def named(item: dict[str, Any]) -> Any | Awaitable[Any]:
+        """Relabel ``item["values"]`` and call the wrapped callback."""
         values = item.get("values")
         if isinstance(values, dict):
             # A type the catalog does not have keeps its FID keys.
@@ -102,7 +113,7 @@ class KiwoomWebSocket:
         is_mock: bool = False,
         ws_url: str | None = None,
         reconnect_delay: float = DEFAULT_RECONNECT_DELAY,
-    ):
+    ) -> None:
         self.access_token = access_token
         if ws_url:
             self.ws_url = ws_url
@@ -118,6 +129,11 @@ class KiwoomWebSocket:
         self._running = False
 
     def __repr__(self) -> str:
+        """URL, connection state, subscription count and token state.
+
+        Returns:
+            A repr that never shows the access token.
+        """
         # The access token is never shown.
         return (
             f"KiwoomWebSocket(ws_url={self.ws_url!r}, connected={self._ws is not None}, "
@@ -136,6 +152,13 @@ class KiwoomWebSocket:
         await self._login()
 
     async def _login(self) -> None:
+        """Send LOGIN with the access token and check the first frame back.
+
+        Raises:
+            KiwoomWebSocketError: If the server closes the connection before
+                answering, the reply is not JSON, the first frame is not a
+                LOGIN reply, or its ``return_code`` is not 0.
+        """
         assert self._ws is not None
         await self._ws.send(json.dumps({"trnm": "LOGIN", "token": self.access_token}))
 
@@ -174,10 +197,23 @@ class KiwoomWebSocket:
             logger.info("WebSocket disconnected")
 
     async def __aenter__(self) -> KiwoomWebSocket:
+        """Connect and log in on entering ``async with``.
+
+        Returns:
+            This client, connected.
+
+        Raises:
+            KiwoomWebSocketError: If the server rejects the token.
+        """
         await self.connect()
         return self
 
     async def __aexit__(self, *args: Any) -> None:
+        """Disconnect on leaving the ``async with`` block.
+
+        Args:
+            *args: Exception type, value and traceback; ignored.
+        """
         await self.disconnect()
 
     # --- callbacks ---
@@ -255,6 +291,19 @@ class KiwoomWebSocket:
         grp_no: str,
         refresh: str,
     ) -> dict[str, Any]:
+        """Build a REG/REMOVE payload.
+
+        Args:
+            trnm: ``"REG"`` or ``"REMOVE"``.
+            types: Real-time type code(s); a single string becomes a list.
+            items: Stock code(s); a single string becomes a list.
+            grp_no: Group number.
+            refresh: ``"1"`` keeps existing registrations, ``"0"`` replaces them.
+
+        Returns:
+            ``{"trnm", "grp_no", "refresh", "data": [{"item": [...],
+            "type": [...]}]}``.
+        """
         return {
             "trnm": trnm,
             "grp_no": grp_no,
@@ -306,7 +355,14 @@ class KiwoomWebSocket:
             await self._dispatch(data)
 
     async def _reconnect(self) -> bool:
-        """Reconnect, log in again and re-register subscriptions."""
+        """Reconnect, log in again and re-register subscriptions.
+
+        Retries every ``reconnect_delay`` seconds, logging each failed
+        attempt, until it succeeds or :meth:`disconnect` stops the listener.
+
+        Returns:
+            True once reconnected, False if stopped first.
+        """
         logger.warning("WebSocket connection lost. Reconnecting...")
         while self._running:
             await asyncio.sleep(self.reconnect_delay)
@@ -329,6 +385,16 @@ class KiwoomWebSocket:
         return False
 
     async def _dispatch(self, data: dict[str, Any]) -> None:
+        """Route one decoded frame to the registered callbacks.
+
+        PING is echoed back and goes to no callback. Every other frame goes to
+        the ``on_message`` callbacks first; then each REAL ``data`` entry goes
+        to the ``on`` callbacks for its ``type``, and any other ``trnm`` to its
+        ``on_trnm`` callbacks.
+
+        Args:
+            data: The decoded frame.
+        """
         trnm = data.get("trnm")
 
         # PING must be echoed back verbatim or the server drops us.
@@ -352,7 +418,15 @@ class KiwoomWebSocket:
 
     @staticmethod
     async def _invoke(callbacks: list[Callback], payload: dict[str, Any]) -> None:
-        """Run callbacks, letting one failure not take down the rest."""
+        """Run callbacks, letting one failure not take down the rest.
+
+        Awaitable results are awaited. Exceptions are logged and swallowed,
+        except ``asyncio.CancelledError``, which propagates.
+
+        Args:
+            callbacks: Callbacks to run in order.
+            payload: The item or frame handed to each callback.
+        """
         for cb in callbacks:
             try:
                 result = cb(payload)

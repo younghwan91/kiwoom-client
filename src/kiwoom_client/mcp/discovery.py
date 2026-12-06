@@ -39,13 +39,26 @@ Caller = Callable[[str, dict[str, Any]], Awaitable[Any]]
 
 @dataclass(frozen=True)
 class CatalogEntry:
-    """One tool the server exposes, plus the toolset it belongs to."""
+    """One tool the server exposes, plus the toolset it belongs to.
+
+    Attributes:
+        tool: The MCP tool definition.
+        toolset: Toolset the tool belongs to.
+    """
 
     tool: types.Tool
     toolset: str
 
 
 def _summary(entry: CatalogEntry) -> dict[str, Any]:
+    """Short search-result form of one catalog entry.
+
+    Args:
+        entry: The catalog entry.
+
+    Returns:
+        ``{"name", "title", "toolset", "read_only"}``.
+    """
     ann = entry.tool.annotations
     return {
         "name": entry.tool.name,
@@ -66,6 +79,20 @@ def search(
 
     With no query and no toolset, returns the toolsets and their tool counts
     so the agent can see the shape of the catalog first.
+
+    Args:
+        entries: The catalog.
+        query: Space-separated keywords (case-insensitive).
+        toolset: Only search this toolset; ``None`` searches all.
+        limit: Most tools to return, clamped to ``[1, MAX_LIMIT]``.
+
+    Returns:
+        Either ``{"toolsets", "total", "hint"}`` (no query, no toolset) or
+        ``{"total", "tools", "truncated"}``, tools ranked by how many words
+        hit the name or title, then by name.
+
+    Raises:
+        ValueError: if ``limit`` is not an integer.
     """
     limit = max(1, min(int(limit), MAX_LIMIT))
     pool = [e for e in entries if toolset is None or e.toolset == toolset]
@@ -82,6 +109,7 @@ def search(
         }
 
     def rank(entry: CatalogEntry) -> tuple[int, str] | None:
+        """Sort key for a match (more name/title hits first), ``None`` if no match."""
         name = entry.tool.name.lower()
         title = (entry.tool.title or "").lower()
         haystack = f"{name}\n{title}\n{(entry.tool.description or '').lower()}"
@@ -96,6 +124,18 @@ def search(
 
 
 def describe(entries_by_name: Mapping[str, CatalogEntry], name: str) -> dict[str, Any]:
+    """Full definition of one tool, as ``tools/list`` would show it.
+
+    Args:
+        entries_by_name: Catalog keyed by tool name.
+        name: Tool name.
+
+    Returns:
+        The tool's JSON form (aliases, no ``None`` fields) plus ``toolset``.
+
+    Raises:
+        ValueError: if no tool has that name.
+    """
     entry = entries_by_name.get(name)
     if entry is None:
         raise ValueError(f"Unknown tool: {name} — search_tools 로 이름을 확인하세요")
@@ -105,7 +145,17 @@ def describe(entries_by_name: Mapping[str, CatalogEntry], name: str) -> dict[str
 
 
 def discovery_tools(entries: list[CatalogEntry], call: Caller) -> list[LocalTool]:
-    """Build the three meta tools over ``entries`` (the already-filtered catalog)."""
+    """Build the three meta tools over ``entries`` (the already-filtered catalog).
+
+    ``call_tool`` is marked destructive when any catalog tool is.
+
+    Args:
+        entries: The catalog the server would otherwise list.
+        call: Runs one catalog tool by name.
+
+    Returns:
+        ``search_tools``, ``describe_tool`` and ``call_tool``.
+    """
     by_name = {entry.tool.name: entry for entry in entries}
     toolsets = sorted({entry.toolset for entry in entries})
     any_destructive = any(
@@ -114,6 +164,7 @@ def discovery_tools(entries: list[CatalogEntry], call: Caller) -> list[LocalTool
     )
 
     async def on_search(_api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Serve ``search_tools`` with :func:`search`."""
         return search(
             entries,
             str(arguments.get("query", "")),
@@ -122,9 +173,16 @@ def discovery_tools(entries: list[CatalogEntry], call: Caller) -> list[LocalTool
         )
 
     async def on_describe(_api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Serve ``describe_tool`` with :func:`describe`."""
         return describe(by_name, str(arguments.get("name", "")))
 
     async def on_call(_api: Any, arguments: dict[str, Any]) -> Any:
+        """Serve ``call_tool``: run a catalog tool (never a meta tool) by name.
+
+        Raises:
+            ValueError: for a meta tool, an unknown name, or non-object
+                ``arguments``.
+        """
         name = str(arguments.get("name", ""))
         if name in META_TOOL_NAMES:
             raise ValueError(f"{name} 는 call_tool 로 부를 수 없습니다")

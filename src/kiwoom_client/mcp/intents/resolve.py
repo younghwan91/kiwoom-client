@@ -34,6 +34,12 @@ class AmbiguousStock(ValueError):
     """Several stocks match a name; ``candidates`` lists them."""
 
     def __init__(self, query: str, candidates: list[dict[str, Any]]) -> None:
+        """Build the error message that lists every candidate.
+
+        Args:
+            query: The stock argument as given.
+            candidates: Matching stocks as ``{"code", "name", "market"}`` dicts.
+        """
         self.query = query
         self.candidates = candidates
         listed = ", ".join(f"{c['name']}({c['code']})" for c in candidates)
@@ -45,23 +51,62 @@ class AmbiguousStock(ValueError):
 
 @dataclass(frozen=True)
 class Stock:
+    """A resolved stock.
+
+    Attributes:
+        code: Plain 6-character stock code.
+        name: Stock name; ``None`` when the argument was already a code.
+    """
+
     code: str
     name: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
+        """The stock as a response dict.
+
+        Returns:
+            ``{"code": ..., "name": ...}`` (``name`` may be ``None``).
+        """
         return {"code": self.code, "name": self.name}
 
 
 def _fold(value: Any) -> str:
+    """Name comparison key: whitespace removed, case-folded.
+
+    Args:
+        value: A stock name or query.
+
+    Returns:
+        The folded string.
+    """
     return "".join(str(value).split()).casefold()
 
 
 def looks_like_code(value: str) -> bool:
+    """Whether ``value`` is shaped like a KRX short code.
+
+    Args:
+        value: Candidate code (stripped and upper-cased before matching).
+
+    Returns:
+        ``True`` for 6 characters: a digit, then digits or capitals.
+    """
     return bool(_CODE.match(value.strip().upper()))
 
 
 async def resolve_stock(api: Any, stock: Any, *, markets: Sequence[str] = NAME_MARKETS) -> Stock:
     """Resolve one ``stock`` argument.
+
+    A code (an instrument prefix or exchange suffix is dropped) is returned
+    without a request; a name is searched with ``api.find_stock``.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        stock: A stock name or code.
+        markets: ka10099 ``mrkt_tp`` values searched for a name.
+
+    Returns:
+        The stock: code only for a code argument, code and name for a name.
 
     Raises:
         ValueError: blank argument.
@@ -97,4 +142,12 @@ STOCK_DESCRIPTION = "종목명 또는 종목코드 (예: '삼성전자', '005930
 
 
 def stock_schema(description: str = STOCK_DESCRIPTION) -> dict[str, Any]:
+    """JSON schema for a ``stock`` argument.
+
+    Args:
+        description: Description shown to the agent.
+
+    Returns:
+        A string schema with ``description``.
+    """
     return {"type": "string", "description": description}

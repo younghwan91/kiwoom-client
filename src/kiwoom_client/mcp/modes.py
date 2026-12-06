@@ -35,6 +35,12 @@ DEFAULT_MODE = SMART
 def parse_mode(value: str | None) -> str:
     """``"Full"`` → ``"full"``; ``None``/``""`` → :data:`DEFAULT_MODE`.
 
+    Args:
+        value: Mode name (case and surrounding spaces ignored), or ``None``.
+
+    Returns:
+        One of :data:`MODES`.
+
     Raises:
         ValueError: if ``value`` is not one of :data:`MODES`.
     """
@@ -47,12 +53,33 @@ def parse_mode(value: str | None) -> str:
 
 
 def mode_from_env(env: Mapping[str, str] | None = None) -> str:
-    """Read :data:`ENV_VAR` from ``env`` (default ``os.environ``)."""
+    """Read :data:`ENV_VAR` from ``env`` (default ``os.environ``).
+
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        One of :data:`MODES`.
+
+    Raises:
+        ValueError: if the variable is set to an unknown mode.
+    """
     source = os.environ if env is None else env
     return parse_mode(source.get(ENV_VAR))
 
 
 def discovery_from_env(env: Mapping[str, str] | None = None) -> bool:
-    """Whether :data:`ENV_VAR` asks for discovery mode (kept for older callers)."""
+    """Whether :data:`ENV_VAR` asks for discovery mode (kept for older callers).
+
+    The server uses :func:`mode_from_env` instead; this stays for compatibility
+    with older callers and is still covered by tests. Unlike
+    :func:`mode_from_env` it never raises on an unknown value.
+
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        ``True`` only when the variable is ``discovery`` (case-insensitive).
+    """
     source = os.environ if env is None else env
     return source.get(ENV_VAR, "").strip().lower() == DISCOVERY

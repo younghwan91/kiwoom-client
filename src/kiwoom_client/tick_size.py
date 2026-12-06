@@ -109,6 +109,14 @@ def ticks_in(width: Decimal | int | float, price: Decimal | int | float) -> Deci
 
 
 def _to_decimal(price: Decimal | int | float) -> Decimal:
+    """``Decimal(str(price))`` — via ``str`` so ``0.1`` stays ``Decimal("0.1")``.
+
+    Args:
+        price: A price in KRW.
+
+    Returns:
+        The price as a Decimal.
+    """
     return Decimal(str(price))
 
 
@@ -140,6 +148,15 @@ def round_up_to_tick(price: Decimal | int | float) -> Decimal:
 
 
 def _require_on_tick(price: Decimal, name: str = "price") -> None:
+    """Raise unless ``price`` is a valid KRX quote.
+
+    Args:
+        price: The price to check.
+        name: Argument name used in the error message.
+
+    Raises:
+        ValueError: If ``price`` is not positive or not a multiple of its tick.
+    """
     if not is_on_tick(price):
         raise ValueError(
             f"{name}={price} 는 유효한 호가가 아닙니다 (호가단위 {tick_size(price)}원). "
@@ -150,7 +167,15 @@ def _require_on_tick(price: Decimal, name: str = "price") -> None:
 
 
 def _tick_index(price: Decimal) -> Decimal:
-    """Number of valid prices in (0, price] — price must be on a tick."""
+    """Number of valid prices in (0, price] — price must be on a tick.
+
+    Args:
+        price: A positive price on a tick (not checked here).
+
+    Returns:
+        The 1-based index of ``price`` among all valid quotes (``1`` → 1,
+        ``2000`` → 2000, ``2005`` → 2001).
+    """
     count = Decimal(0)
     lower = Decimal(0)
     for upper, tick in _TICK_BANDS:
@@ -162,7 +187,14 @@ def _tick_index(price: Decimal) -> Decimal:
 
 
 def _price_at_index(index: Decimal) -> Decimal:
-    """Inverse of :func:`_tick_index` for index >= 1."""
+    """Inverse of :func:`_tick_index` for index >= 1.
+
+    Args:
+        index: A 1-based quote index (not checked here).
+
+    Returns:
+        The valid quote at that index.
+    """
     count = Decimal(0)
     lower = Decimal(0)
     for upper, tick in _TICK_BANDS:

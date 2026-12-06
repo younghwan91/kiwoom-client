@@ -24,6 +24,12 @@ ENV_VAR = ENV_MCP_MASK_ACCOUNTS  # "KIWOOM_MCP_MASK_ACCOUNTS"
 def mask_from_env(env: Mapping[str, str] | None = None) -> bool:
     """``KIWOOM_MCP_MASK_ACCOUNTS`` (unset = true).
 
+    Args:
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        Whether account numbers are masked in MCP responses.
+
     Raises:
         ValueError: a value that is not a recognised boolean.
     """
@@ -37,7 +43,14 @@ _ALWAYS = frozenset({"acnt_no", "acctNo", "acnt_print", "9201"})
 
 @lru_cache(maxsize=1)
 def account_fields() -> frozenset[str]:
-    """Keys that carry an account number."""
+    """Keys that carry an account number.
+
+    Computed once and cached.
+
+    Returns:
+        The always-masked keys plus every catalog request/response field id
+        whose name is 계좌번호 (spaces ignored).
+    """
     found = set(_ALWAYS)
     for api_id in spec.api_ids():
         tr = spec.get(api_id)
@@ -48,7 +61,15 @@ def account_fields() -> frozenset[str]:
 
 
 def mask_account(value: Any) -> Any:
-    """``"1234567890"`` → ``"******7890"``. Non-strings and blanks pass through."""
+    """``"1234567890"`` → ``"******7890"``. Non-strings and blanks pass through.
+
+    Args:
+        value: A field value that may be an account number.
+
+    Returns:
+        The stripped string with all but its last four characters replaced by
+        ``*``; ``value`` unchanged when it is not a non-blank string.
+    """
     if not isinstance(value, str) or not value.strip():
         return value
     account = value.strip()
@@ -56,7 +77,15 @@ def mask_account(value: Any) -> Any:
 
 
 def mask_accounts(value: Any) -> Any:
-    """A copy of ``value`` (dicts/lists, any depth) with account numbers masked."""
+    """A copy of ``value`` (dicts/lists, any depth) with account numbers masked.
+
+    Args:
+        value: Any JSON-like value.
+
+    Returns:
+        New dicts/lists with every :func:`account_fields` key's value passed
+        through :func:`mask_account`; other values are returned as is.
+    """
     if isinstance(value, dict):
         keys = account_fields()
         return {

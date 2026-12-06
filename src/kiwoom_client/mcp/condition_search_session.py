@@ -36,6 +36,11 @@ class ConditionSearchSession:
     """
 
     def __init__(self, connect: Callable[[], Awaitable[KiwoomWebSocket]]) -> None:
+        """Store the connect factory; nothing connects until the first call.
+
+        Args:
+            connect: Coroutine factory returning a connected KiwoomWebSocket.
+        """
         self._connect = connect
         self._ws: KiwoomWebSocket | None = None
         self._listen_task: asyncio.Task[None] | None = None
@@ -46,6 +51,11 @@ class ConditionSearchSession:
         self._realtime_lock = asyncio.Lock()
 
     async def _ensure_connected(self) -> KiwoomWebSocket:
+        """Connect on first use and start the listen loop as a background task.
+
+        Returns:
+            The shared, connected WebSocket.
+        """
         if self._ws is None:
             self._ws = await self._connect()
             self._listen_task = asyncio.create_task(self._ws.listen())
@@ -56,12 +66,17 @@ class ConditionSearchSession:
 
         Registered once and reused across calls — KiwoomWebSocket has no
         ``off()``, so a callback-per-call would leak.
+
+        Args:
+            ws: The connected WebSocket.
+            trnm: Frame type to dispatch.
         """
         if trnm in self._dispatched_trnms:
             return
         self._dispatched_trnms.add(trnm)
 
         def _dispatch(data: dict[str, Any]) -> None:
+            """Resolve the future waiting on ``(trnm, seq)``, else on ``(trnm, None)``."""
             seq = data.get("seq")
             for key in ((trnm, seq), (trnm, None)):
                 future = self._pending.pop(key, None)
@@ -79,6 +94,14 @@ class ConditionSearchSession:
         Args:
             payload: One of the dicts built by ``api.condition_search.*``.
             expect_reply: False for CNSRCLR, which the protocol never acks.
+
+        Returns:
+            The reply frame with the same ``trnm``/``seq``, or ``None`` when
+            ``expect_reply`` is false (sent without waiting).
+
+        Raises:
+            ConditionSearchTimeout: if no reply arrives within
+                :data:`RESPONSE_TIMEOUT` seconds.
         """
         ws = await self._ensure_connected()
         trnm = payload["trnm"]
@@ -105,12 +128,18 @@ class ConditionSearchSession:
 
     def _ensure_realtime_dispatcher(self, ws: KiwoomWebSocket, data_type: str) -> None:
         """One ``on(type)`` callback per real-time type, fanning items out to
-        the active watchers' queues (KiwoomWebSocket has no ``off()``)."""
+        the active watchers' queues (KiwoomWebSocket has no ``off()``).
+
+        Args:
+            ws: The connected WebSocket.
+            data_type: Real-time type code to dispatch.
+        """
         if data_type in self._realtime_types:
             return
         self._realtime_types.add(data_type)
 
         def _dispatch(item: dict[str, Any]) -> None:
+            """Put ``item`` on every active watcher's queue."""
             for queue in list(self._watchers):
                 queue.put_nowait(item)
 
@@ -126,6 +155,14 @@ class ConditionSearchSession:
         dict with ``type``, ``item``, ``values``). On exit the registration
         is removed. One watch at a time: a second caller waits, so one
         caller's REMOVE can't drop the other's items.
+
+        Args:
+            types: Real-time type codes to register.
+            items: Stock codes (or other items) to register them for.
+            grp_no: Registration group number.
+
+        Yields:
+            The queue of REAL items for this watch.
         """
         async with self._realtime_lock:
             ws = await self._ensure_connected()
@@ -142,6 +179,7 @@ class ConditionSearchSession:
                     await ws.unsubscribe(list(types), list(items), grp_no=grp_no, refresh="1")
 
     async def close(self) -> None:
+        """Cancel the listen task and disconnect, if a connection was made."""
         if self._listen_task is not None:
             self._listen_task.cancel()
         if self._ws is not None:

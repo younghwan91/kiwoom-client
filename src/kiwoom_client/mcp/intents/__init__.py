@@ -29,5 +29,12 @@ __all__ = ["IntentContext", "intent_tools"]
 
 
 def intent_tools(session: Any = None) -> list[LocalTool]:
-    """Every intent tool, bound to the server's WebSocket ``session`` (may be ``None``)."""
+    """Every intent tool, bound to the server's WebSocket ``session`` (may be ``None``).
+
+    Args:
+        session: The server's WebSocket session, or ``None`` when there is none.
+
+    Returns:
+        The finished tool list from every registered intent module.
+    """
     return build_intent_tools(IntentContext(session=session))

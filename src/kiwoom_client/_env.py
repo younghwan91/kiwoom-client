@@ -28,6 +28,15 @@ _FALSE = frozenset({"0", "false", "no", "n", "off"})
 
 
 class EnvCredentials(NamedTuple):
+    """Credentials and settings resolved by :func:`resolve_credentials`.
+
+    Attributes:
+        app_key: ``KIWOOM_APP_KEY``.
+        app_secret: ``KIWOOM_APP_SECRET``.
+        is_mock: True for the mock-trading server, False for the live one.
+        token_cache: ``KIWOOM_TOKEN_CACHE`` path, or None.
+    """
+
     app_key: str
     app_secret: str
     is_mock: bool
@@ -41,6 +50,14 @@ def read_env_file(path: str | os.PathLike[str]) -> dict[str, str]:
     Supports ``KEY=VALUE``, ``export KEY=VALUE``, values wrapped in single or
     double quotes, full-line ``#`` comments and `` #`` trailing comments on
     unquoted values. Variable expansion (``${OTHER}``) is not performed.
+    A UTF-8 BOM is ignored; lines without ``=`` or with an empty key are
+    skipped, and a later line wins over an earlier one with the same key.
+
+    Args:
+        path: Path of the ``.env`` file.
+
+    Returns:
+        The parsed ``{name: value}`` pairs.
 
     Raises:
         FileNotFoundError: If ``path`` does not exist.
@@ -74,6 +91,13 @@ def parse_bool(value: str, name: str = ENV_IS_MOCK) -> bool:
     Accepts ``true/false``, ``1/0``, ``yes/no``, ``y/n``, ``on/off`` (any case).
     Anything else raises instead of silently meaning "live trading".
 
+    Args:
+        value: The raw value; surrounding whitespace is ignored.
+        name: Variable name used in the error message.
+
+    Returns:
+        The parsed boolean.
+
     Raises:
         ValueError: If the value is not a recognised boolean.
     """
@@ -102,6 +126,16 @@ def resolve_credentials(
     result is ``is_mock=False`` — the **live** server, the same default as the
     ``KiwoomAPI`` constructor and the MCP server — and a warning is logged.
 
+    Args:
+        env_file: Optional ``.env`` file read as a fallback for variables that
+            are unset or blank in the environment.
+        is_mock: Explicit server choice; overrides ``KIWOOM_IS_MOCK``.
+        environ: Mapping to read instead of ``os.environ`` (for tests).
+
+    Returns:
+        The resolved credentials, with ``token_cache`` from
+        ``KIWOOM_TOKEN_CACHE`` (None if unset).
+
     Raises:
         FileNotFoundError: If ``env_file`` is given but does not exist.
         ValueError: If the key/secret are missing or ``KIWOOM_IS_MOCK`` is not
@@ -111,6 +145,7 @@ def resolve_credentials(
     file_values = read_env_file(env_file) if env_file is not None else {}
 
     def lookup(name: str) -> str | None:
+        """The stripped value of ``name`` (environment first), or None if blank."""
         value = source.get(name)
         if value is None or not value.strip():
             value = file_values.get(name)

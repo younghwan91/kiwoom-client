@@ -47,7 +47,18 @@ LAUNCHERS: tuple[str, ...] = ("uvx", "installed")
 
 
 def launch_command(launcher: str, *, demo: bool = False) -> list[str]:
-    """argv that starts the server, e.g. ``["uvx", "--from", ..., "kiwoom-client-mcp"]``."""
+    """argv that starts the server, e.g. ``["uvx", "--from", ..., "kiwoom-client-mcp"]``.
+
+    Args:
+        launcher: One of :data:`LAUNCHERS`.
+        demo: Whether to append ``--demo``.
+
+    Returns:
+        The command and its arguments.
+
+    Raises:
+        ValueError: for an unknown launcher.
+    """
     flags = ["--demo"] if demo else []
     if launcher == "uvx":
         return ["uvx", "--from", "kiwoom-client[mcp]", "kiwoom-client-mcp", *flags]
@@ -70,6 +81,16 @@ def server_env(
     ``None`` leaves it out so the server uses its default (smart).
     ``discovery=True`` is the older spelling of ``mode="discovery"``.
     ``demo=True`` leaves the key and server out (``--demo`` needs neither).
+
+    Args:
+        mock: Whether ``KIWOOM_IS_MOCK`` is ``true`` (ignored with ``demo``).
+        toolsets: Toolset names for ``KIWOOM_MCP_TOOLSETS``; empty leaves it out.
+        discovery: Older spelling of ``mode="discovery"``; wins over ``mode``.
+        mode: Value for ``KIWOOM_MCP_MODE``, or ``None``.
+        demo: Whether the snippet is for demo mode.
+
+    Returns:
+        Environment variable name -> value, with placeholder keys.
     """
     env: dict[str, str] = (
         {}
@@ -92,6 +113,16 @@ def server_env(
 def _mcp_servers_json(
     argv: list[str], env: dict[str, str], extra: dict[str, object] | None = None
 ) -> str:
+    """JSON ``{"mcpServers": {"kiwoom": {...}}}`` block shared by several clients.
+
+    Args:
+        argv: Command and arguments that start the server.
+        env: Environment block.
+        extra: Extra keys placed before ``command``/``args``/``env``.
+
+    Returns:
+        Pretty-printed JSON (2-space indent, non-ASCII kept).
+    """
     server: dict[str, object] = dict(extra or {})
     server.update({"command": argv[0], "args": argv[1:], "env": env})
     config = {"mcpServers": {SERVER_NAME: server}}
@@ -99,10 +130,27 @@ def _mcp_servers_json(
 
 
 def _toml_str(value: str) -> str:
+    """Quote ``value`` as a TOML basic string.
+
+    Args:
+        value: The string.
+
+    Returns:
+        The double-quoted, escaped string.
+    """
     return json.dumps(value, ensure_ascii=False)  # TOML basic strings share JSON escaping
 
 
 def _codex_toml(argv: list[str], env: dict[str, str]) -> str:
+    """Codex ``config.toml`` table for the server.
+
+    Args:
+        argv: Command and arguments that start the server.
+        env: Environment block; the ``env`` line is omitted when empty.
+
+    Returns:
+        The ``[mcp_servers.kiwoom]`` table text.
+    """
     args = ", ".join(_toml_str(a) for a in argv[1:])
     env_items = ", ".join(f"{k} = {_toml_str(v)}" for k, v in env.items())
     text = f"[mcp_servers.{SERVER_NAME}]\ncommand = {_toml_str(argv[0])}\nargs = [{args}]\n"
@@ -111,7 +159,12 @@ def _codex_toml(argv: list[str], env: dict[str, str]) -> str:
 
 @dataclass(frozen=True)
 class Snippet:
-    """``body`` is what to paste (valid JSON/TOML/shell); ``note`` says where."""
+    """``body`` is what to paste (valid JSON/TOML/shell); ``note`` says where.
+
+    Attributes:
+        note: Where to paste or run ``body`` (Korean, for people).
+        body: The snippet itself.
+    """
 
     note: str
     body: str
@@ -127,7 +180,24 @@ def render(
     mode: str | None = None,
     demo: bool = False,
 ) -> Snippet:
-    """Return the snippet for ``client`` (one of :data:`CLIENTS`)."""
+    """Return the snippet for ``client`` (one of :data:`CLIENTS`).
+
+    Args:
+        client: Target client, one of :data:`CLIENTS`.
+        mock: Whether the snippet targets the mock-trading server.
+        toolsets: Toolset names to limit the server to.
+        launcher: One of :data:`LAUNCHERS`.
+        discovery: Older spelling of ``mode="discovery"``.
+        mode: Listing mode for ``KIWOOM_MCP_MODE``, or ``None``.
+        demo: Whether to start the server with ``--demo`` (no keys); adds a
+            demo-mode line to the note.
+
+    Returns:
+        The snippet.
+
+    Raises:
+        ValueError: for an unknown client or launcher.
+    """
     snippet = _render(
         client, mock=mock, toolsets=toolsets, launcher=launcher, discovery=discovery,
         mode=mode, demo=demo,
@@ -151,6 +221,23 @@ def _render(
     mode: str | None,
     demo: bool,
 ) -> Snippet:
+    """Build the per-client snippet for :func:`render` (no demo note).
+
+    Args:
+        client: Target client, one of :data:`CLIENTS`.
+        mock: Whether the snippet targets the mock-trading server.
+        toolsets: Toolset names to limit the server to.
+        launcher: One of :data:`LAUNCHERS`.
+        discovery: Older spelling of ``mode="discovery"``.
+        mode: Listing mode for ``KIWOOM_MCP_MODE``, or ``None``.
+        demo: Whether to start the server with ``--demo``.
+
+    Returns:
+        The snippet.
+
+    Raises:
+        ValueError: for an unknown client or launcher.
+    """
     argv = launch_command(launcher, demo=demo)
     env = server_env(mock=mock, toolsets=toolsets, discovery=discovery, mode=mode, demo=demo)
 

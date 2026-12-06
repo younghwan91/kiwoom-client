@@ -33,11 +33,30 @@ MAX_COUNT = 500
 
 
 def _mean(values: list[float], last: int) -> float | None:
+    """Simple moving average of the last ``last`` values.
+
+    Args:
+        values: Values in time order.
+        last: Window length.
+
+    Returns:
+        The mean rounded to 2 decimals, or ``None`` with fewer than ``last`` values.
+    """
     return round(fmean(values[-last:]), 2) if len(values) >= last else None
 
 
 def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Period return, range, average volume and simple moving averages. Pure."""
+    """Period return, range, average volume and simple moving averages. Pure.
+
+    Args:
+        rows: OHLCV rows in ascending time order, keyed by ``date`` or
+            ``datetime``.
+
+    Returns:
+        ``{"rows": 0}`` for no rows; otherwise ``rows``, ``first``/``last``
+        time, ``last_close``, ``period_return_pct``, ``high``, ``low``,
+        ``avg_volume``, ``sma5`` and ``sma20`` (``None`` where data is short).
+    """
     if not rows:
         return {"rows": 0}
     time_key = "date" if "date" in rows[0] else "datetime"
@@ -72,6 +91,27 @@ async def get_chart(
     adjusted: bool = True,
     end_date: Any = None,
 ) -> dict[str, Any]:
+    """Serve ``get_chart``: one stock's candles plus a summary.
+
+    Args:
+        api: The server's ``AsyncKiwoomAPI``.
+        stock: A stock name or code.
+        period: ``day``, ``week``, ``month`` or ``minute``.
+        interval: Minutes per candle for ``minute`` (one of
+            :data:`MINUTE_INTERVALS`, default 1); ignored otherwise.
+        count: Candles wanted (default :data:`DEFAULT_COUNT`, max :data:`MAX_COUNT`).
+        adjusted: Whether to use adjusted prices (``upd_stkpc_tp``).
+        end_date: Last date (``YYYY-MM-DD`` or ``YYYYMMDD``). For day/week/month
+            ``None`` is today (KST); for minute ``None`` sends no ``base_dt``.
+
+    Returns:
+        ``{"stock", "period", ["interval_minutes"], "adjusted", "source",
+        "summary", "rows"}`` with the latest ``count`` candles in ascending order.
+
+    Raises:
+        ValueError: for an unknown ``period`` or ``interval``, a bad ``count``
+            or ``end_date``, or a stock that can't be resolved.
+    """
     period = str(period or "day").strip().lower()
     if period not in PERIODS:
         raise ValueError(f"period 는 {', '.join(PERIODS)} 중 하나여야 합니다: {period!r}")
@@ -106,6 +146,16 @@ async def get_chart(
 
 
 def _bool(value: Any, default: bool) -> bool:
+    """Lenient boolean argument.
+
+    Args:
+        value: A bool, a string, any other value, or ``None``.
+        default: Value for ``None``.
+
+    Returns:
+        ``default`` for ``None``; for a string, ``False`` only for ``false``,
+        ``0``, ``no``, ``n`` or blank (case-insensitive); otherwise ``bool(value)``.
+    """
     if value is None:
         return default
     if isinstance(value, str):
@@ -115,7 +165,17 @@ def _bool(value: Any, default: bool) -> bool:
 
 @register
 def chart_tools(_context: IntentContext) -> list[LocalTool]:
+    """Build the ``get_chart`` intent tool.
+
+    Args:
+        _context: Unused; this tool needs no WebSocket session.
+
+    Returns:
+        A one-item list with the ``get_chart`` tool.
+    """
+
     async def handler(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Call :func:`get_chart` with the tool arguments (``adjusted`` defaults on)."""
         return await get_chart(
             api,
             arguments.get("stock"),

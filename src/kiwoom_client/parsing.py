@@ -52,6 +52,14 @@ def is_textual_key(key: str) -> bool:
     Such values are kept as strings even when they parse as numbers — turning
     ``base_dt="20260815"`` into an int loses nothing but gains confusion, and
     an account number is not an amount.
+
+    Args:
+        key: A response field name, matched case-insensitively.
+
+    Returns:
+        True if the name is (or ends with ``_`` plus) one of ``dt``, ``date``,
+        ``ymd``, ``cd``, ``code``, ``no``, ``id``, ``nm``, ``name``, ``tm``,
+        ``time``.
     """
     lowered = key.lower()
     return lowered in _TEXTUAL_NAMES or lowered.endswith(_TEXTUAL_SUFFIXES)
@@ -110,6 +118,7 @@ def normalize(
     skip = frozenset(exclude or ())
 
     def _walk(node: Any, key: str | None = None) -> Any:
+        """Convert one node; list items inherit the field name of their list."""
         if isinstance(node, Mapping):
             return {k: _walk(v, k) for k, v in node.items()}
         if isinstance(node, (list, tuple)):
@@ -215,6 +224,13 @@ def _unsigned_number(value: Any) -> Any:
     Minute/tick charts send ``"-70000"`` for a price that is *down*, not
     negative; an OHLC price or a volume is never below zero. Zero-padded
     values (``"000070000"``) are numbers here, unlike in :func:`to_number`.
+
+    Args:
+        value: A raw field value; non-strings are returned unchanged.
+
+    Returns:
+        An ``int`` or ``float`` without sign or commas, the value itself if it
+        is not a string, or None for blank or unparseable text.
     """
     if not isinstance(value, str):
         return value
@@ -231,6 +247,15 @@ def _unsigned_number(value: Any) -> Any:
 
 
 def _pick(record: Mapping[str, Any], names: tuple[str, ...]) -> str | None:
+    """The first of ``names`` present in ``record``.
+
+    Args:
+        record: One response record.
+        names: Candidate field names, in order of preference.
+
+    Returns:
+        The first name that is a key of ``record``, or None.
+    """
     for name in names:
         if name in record:
             return name
@@ -302,6 +327,16 @@ def _ohlcv_layout(
 ) -> tuple[dict[str, str], list[str], str]:
     """A chart's OHLCV source fields, raw time stamps and their strptime format.
 
+    Field names are detected from the first record.
+
+    Args:
+        records: Chart records; must not be empty.
+
+    Returns:
+        ``(source, stamps, fmt)``: OHLCV column → response field name, the
+        stripped time stamp of each record, and ``"%Y%m%d"``,
+        ``"%Y%m%d%H%M"`` or ``"%Y%m%d%H%M%S"``.
+
     Raises:
         KeyError: no time or price fields — not a chart.
         ValueError: time stamps of an unknown or mixed width.
@@ -332,7 +367,14 @@ def _ohlcv_layout(
 
 
 def _iso_stamp(stamp: str) -> str:
-    """``"20261124"`` → ``"2026-11-24"``; 12/14 digits → ``"2026-11-24T09:01:00"``."""
+    """``"20261124"`` → ``"2026-11-24"``; 12/14 digits → ``"2026-11-24T09:01:00"``.
+
+    Args:
+        stamp: An 8-, 12- or 14-digit Kiwoom time stamp.
+
+    Returns:
+        An ISO 8601 date, or a date-time with ``:00`` seconds for 12 digits.
+    """
     if len(stamp) == 8:
         return f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:]}"
     seconds = stamp[12:14] or "00"
@@ -382,6 +424,15 @@ def ohlcv_rows(
 
 
 def _import_pandas() -> Any:
+    """Import pandas lazily, so it stays an optional dependency.
+
+    Returns:
+        The ``pandas`` module.
+
+    Raises:
+        ImportError: If pandas is not installed (or blocked with a ``None``
+            entry in ``sys.modules``), with the install command in the message.
+    """
     try:
         import pandas
     except ImportError as exc:  # pragma: no cover - exercised via sys.modules

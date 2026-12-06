@@ -132,6 +132,26 @@ def build_server(
     (:meth:`AsyncKiwoomAPI.demo`): the instructions say the data is
     synthetic, and every tool result gets ``"_demo"`` (errors a ``[데모]``
     prefix) so the agent can't present it as real.
+
+    Args:
+        api: The client the handlers call, or ``None`` for listing only.
+        allow_live_orders: Whether order tools are registered (the guard's
+            decision, made by the caller).
+        session: Shared WebSocket session for condition search and watches.
+        toolsets: Module names to keep; ``None`` keeps all.
+        discovery: Older spelling of ``mode="discovery"``.
+        max_rows: Default row limit for list responses; ``None`` = no limit.
+        mode: ``"smart"``, ``"full"`` or ``"discovery"``; ``None`` = ``"full"``.
+        order_policy: Checks applied by the order gate; ``None`` = strict defaults.
+        mask_accounts: Whether to mask account numbers in tool responses.
+        demo: Whether ``api`` is a demo client.
+
+    Returns:
+        ``(server, specs)``: the wired server and the REST/condition-search tool
+        specs left after the guard and the toolset filter.
+
+    Raises:
+        ValueError: for an unknown ``mode``.
     """
     mode = DISCOVERY if discovery else (mode or FULL)
     if mode not in MODES:
@@ -184,6 +204,14 @@ def build_server(
     ] + [CatalogEntry(tool=tool.to_mcp(), toolset=tool.toolset) for tool in local_tools]
 
     async def call_catalog_tool(name: str, arguments: dict[str, Any]) -> Any:
+        """Run any catalog tool: a local tool, an order TR via the gate, or a lookup.
+
+        ``max_rows`` is taken out of the arguments and applied to the result.
+
+        Raises:
+            ValueError: for an unknown tool or a bad ``max_rows``.
+            OrderRejected: when the gate refuses an order.
+        """
         local = local_by_name.get(name)
         if local is not None:
             return await local.handler(api, arguments)
@@ -214,6 +242,11 @@ def build_server(
         listed += [tool.to_mcp() for tool in meta_tools]
 
     async def call_listed_tool(name: str, arguments: dict[str, Any]) -> Any:
+        """Run a tool by a name ``tools/list`` shows in the current mode.
+
+        Raises:
+            ValueError: for a name not listed in this mode.
+        """
         if mode == FULL or name in direct_names:
             return await call_catalog_tool(name, arguments)
         meta = meta_by_name.get(name)
@@ -224,11 +257,17 @@ def build_server(
     async def on_list_tools(
         _ctx: ServerRequestContext[Any], _params: types.PaginatedRequestParams | None
     ) -> types.ListToolsResult:
+        """Handle ``tools/list``: the tools listed for the current mode."""
         return types.ListToolsResult(tools=listed)
 
     async def on_call_tool(
         _ctx: ServerRequestContext[Any], params: types.CallToolRequestParams
     ) -> types.CallToolResult:
+        """Handle ``tools/call``: run the tool and return its result as JSON text.
+
+        Kiwoom errors, condition-search timeouts and ``ValueError`` (order
+        refusals included) become an error result instead of raising.
+        """
         try:
             result = await call_listed_tool(params.name, params.arguments or {})
         except (KiwoomAPIError, ConditionSearchTimeout, ValueError) as exc:
@@ -253,7 +292,15 @@ def build_server(
 
 
 def _with_demo_marker(result: Any) -> Any:
-    """Put ``"_demo"`` first in a demo tool result (wrapping non-dict results)."""
+    """Put ``"_demo"`` first in a demo tool result (wrapping non-dict results).
+
+    Args:
+        result: A tool result.
+
+    Returns:
+        A new dict with the demo notice first; a non-dict result goes under
+        ``"result"``.
+    """
     from kiwoom_client.demo import DEMO_KEY, DEMO_NOTICE
 
     if isinstance(result, dict):
@@ -275,6 +322,15 @@ def _local_tools(
     This is the one registration point: whatever is returned here is listed
     directly in smart mode (subject to the toolset filter), so a new intent
     tool shows up there as soon as it is registered in :mod:`.intents`.
+
+    Args:
+        allow_live_orders: Whether order tools are registered.
+        session: Shared WebSocket session for the intent tools.
+        gate: Order gate; ``None`` makes one with the strict default policy.
+
+    Returns:
+        ``order_preview``, the high-level order tools (only when
+        ``allow_live_orders``), then every intent tool.
     """
     gate = gate if gate is not None else OrderGate(OrderPolicy())
     tools = [order_preview_tool(order_tools_enabled=allow_live_orders, gate=gate)]
@@ -295,6 +351,22 @@ async def dispatch_tool(
     REST tools call straight through to the matching ``AsyncKiwoomAPI``
     module method. condition_search tools build their WebSocket payload and
     send it through ``session``.
+
+    Args:
+        api: The client.
+        session: Shared WebSocket session; required for condition_search tools.
+        spec_by_name: Tool specs by tool name.
+        name: Tool name.
+        arguments: Tool arguments (token already removed for order tools).
+
+    Returns:
+        The response dict; a ``CNSRCLR`` "sent" stub for
+        ``condition_search_cancel``.
+
+    Raises:
+        ValueError: for an unknown tool or a bad ``params`` argument.
+        KiwoomAPIError: if Kiwoom reports an error.
+        ConditionSearchTimeout: if a condition-search reply doesn't arrive.
     """
     spec = spec_by_name.get(name)
     if spec is None:
@@ -335,6 +407,16 @@ async def dispatch_tool(
 
 
 def _condition_search_input_schema(method_name: str) -> dict[str, Any]:
+    """Input schema of one condition_search tool.
+
+    Args:
+        method_name: ``condition_list``, ``condition_search``,
+            ``condition_search_realtime`` or ``condition_search_cancel``.
+
+    Returns:
+        No arguments for ``condition_list``, only ``seq`` for the cancel, and
+        ``seq`` plus search/paging options otherwise.
+    """
     if method_name == "condition_list":
         return {"type": "object", "properties": {}}
     if method_name == "condition_search_cancel":
@@ -357,6 +439,14 @@ def _condition_search_input_schema(method_name: str) -> dict[str, Any]:
 
 
 def _input_schema(spec: RestToolSpec) -> dict[str, Any]:
+    """Input schema of one REST or condition_search tool (before extra arguments).
+
+    Args:
+        spec: The tool spec.
+
+    Returns:
+        The tool's input schema.
+    """
     if spec.module_name == "condition_search":
         return _condition_search_input_schema(spec.method_name)
     return rest_input_schema(spec.module_name, spec.method_name)
@@ -381,6 +471,21 @@ def run_server(
 
     ``demo=True`` ignores the key and the server choice and runs on
     :meth:`AsyncKiwoomAPI.demo` — see :func:`client_and_order_settings`.
+
+    Args:
+        app_key: Kiwoom app key (unused in demo mode).
+        app_secret: Kiwoom app secret (unused in demo mode).
+        is_mock: Whether to use the mock-trading server (unused in demo mode).
+        toolsets: Module names to keep; ``None`` keeps all.
+        discovery: Older spelling of ``mode="discovery"``.
+        max_rows: Default row limit for list responses; ``None`` = no limit.
+        mode: Listing mode; ``None`` = the default (smart).
+        mask_accounts: Whether to mask account numbers; ``None`` reads
+            ``KIWOOM_MCP_MASK_ACCOUNTS``.
+        demo: Whether to run on the demo client.
+
+    Raises:
+        ValueError: for an invalid order, read-only or masking setting.
     """
     logging.basicConfig(level=logging.INFO)
 
@@ -431,6 +536,7 @@ def run_server(
         logger.info("리스트 응답을 기본 %d행으로 자릅니다 (호출별 max_rows 로 변경).", max_rows)
 
     async def _run() -> None:
+        """Serve over stdio, then close the session and the client."""
         try:
             async with stdio_server() as (read_stream, write_stream):
                 await app.run(read_stream, write_stream, app.create_initialization_options())
@@ -458,6 +564,20 @@ def client_and_order_settings(
     are registered like on the paper-trading server (still not with
     ``KIWOOM_MCP_READ_ONLY``). The order audit log defaults to off, so demo
     orders don't land in the real log; setting ``KIWOOM_MCP_AUDIT_LOG`` keeps it.
+
+    Args:
+        app_key: Kiwoom app key (unused in demo mode).
+        app_secret: Kiwoom app secret (unused in demo mode).
+        is_mock: Whether to use the mock-trading server (unused in demo mode).
+        demo: Whether to build the demo client.
+        env: Environment to read; ``None`` reads ``os.environ``.
+
+    Returns:
+        ``(client, order tools allowed, order policy)``.
+
+    Raises:
+        ValueError: for an invalid order or read-only setting.
+        RuntimeError: if demo mode did not get a demo client.
     """
     if not demo:
         policy = OrderPolicy.from_env(is_mock=is_mock, env=env)
@@ -484,6 +604,14 @@ def main() -> None:
 
 
 async def _connect_condition_search(api: AsyncKiwoomAPI) -> KiwoomWebSocket:
+    """Open the shared WebSocket for :class:`ConditionSearchSession`.
+
+    Args:
+        api: The client.
+
+    Returns:
+        A connected WebSocket.
+    """
     ws = await api.create_websocket()
     await ws.connect()
     return ws

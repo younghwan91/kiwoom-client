@@ -40,7 +40,15 @@ _MOCK_HOST = SERVERS.mock_host
 
 
 def describe_server(base_url: str | None) -> str | None:
-    """Human description of the server a client talks to, or None if unknown."""
+    """Human description of the server a client talks to, or None if unknown.
+
+    Args:
+        base_url: The client's REST base URL, or None.
+
+    Returns:
+        A Korean label for the mock or production server, the URL itself for
+        any other host, or None when ``base_url`` is empty or None.
+    """
     if not base_url:
         return None
     if _MOCK_HOST in base_url:
@@ -51,6 +59,15 @@ def describe_server(base_url: str | None) -> str | None:
 
 
 def _mismatch_hint(base_url: str | None) -> str:
+    """Advice for a mock/production key mismatch (8030/8031).
+
+    Args:
+        base_url: The client's REST base URL, or None if unknown.
+
+    Returns:
+        A Korean hint naming the server in use and the ``is_mock`` value that
+        would match the other kind of key.
+    """
     server = describe_server(base_url)
     if server is None:
         return "모의투자 키와 실전투자 키는 서로 다릅니다 — is_mock 을 키 종류에 맞추세요."
@@ -71,6 +88,15 @@ def error_hint(
     """A one-line next step for a Kiwoom error, or None when there is nothing to add.
 
     Hints only add advice — they never change which exception is raised.
+
+    Args:
+        error_code: The 4-digit code from ``return_msg``, or None.
+        return_code: The response's ``return_code`` (``3`` = token rejected,
+            ``5`` = rate limit), used when no 4-digit code matches.
+        base_url: The client's REST base URL, used to name the server.
+
+    Returns:
+        A Korean hint, or None when the code has no known advice.
     """
     if error_code in (8030, 8031):
         return _mismatch_hint(base_url)

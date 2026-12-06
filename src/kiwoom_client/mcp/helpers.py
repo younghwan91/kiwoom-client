@@ -26,5 +26,10 @@ __all__ = [
 
 
 def helper_tools() -> list[LocalTool]:
-    """The three original convenience tools (stock_search, stock_snapshot, account_summary)."""
+    """The three original convenience tools (stock_search, stock_snapshot, account_summary).
+
+    Returns:
+        The lookup intent tools built with a default :class:`IntentContext`
+        (no WebSocket session).
+    """
     return lookup_tools(IntentContext())
