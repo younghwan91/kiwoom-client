@@ -50,6 +50,10 @@ class ServerUrls:
     ws_prod_url: str = "wss://api.kiwoom.com:10000/api/dostk/websocket"
     #: WebSocket URL, mock. Alias: ``KiwoomWebSocket.MOCK_WS_URL``.
     ws_mock_url: str = "wss://mockapi.kiwoom.com:10000/api/dostk/websocket"
+    #: US-stock (미국주식) WebSocket URL, live. Alias: ``KiwoomWebSocket.US_PROD_WS_URL``.
+    ws_us_prod_url: str = "wss://api.kiwoom.com:10000/api/us/websocket"
+    #: US-stock WebSocket URL, mock. Alias: ``KiwoomWebSocket.US_MOCK_WS_URL``.
+    ws_us_mock_url: str = "wss://mockapi.kiwoom.com:10000/api/us/websocket"
 
 
 @dataclass(frozen=True)

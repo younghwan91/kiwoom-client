@@ -8,6 +8,9 @@
 실서버 미검증 — not yet verified against the live server. 메서드와 필드는 키움 공식 명세에서 왔고,
 실제 응답으로 확인한 적은 없다.
 
+실시간(``/api/us/websocket``)은 ``api.create_websocket(market="us")`` 로 연다. 조건검색 페이로드는
+``api.us.condition_search`` (WebSocket 이라 :data:`US_MODULE_NAMES` 에는 없다).
+
 ``api.us.order`` (ust20000~ust20003) 와 ``api.us.currency_exchange.request_exchange`` (ust31302) 는
 실계좌에서 실제로 주문·환전한다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않는다.
 """
@@ -19,6 +22,7 @@ from typing import Generic
 from kiwoom_client.base import ClientProtocol, ResponseT
 from kiwoom_client.overseas.account import USAccount
 from kiwoom_client.overseas.chart import USChart
+from kiwoom_client.overseas.condition_search import USConditionSearch
 from kiwoom_client.overseas.currency_exchange import USCurrencyExchange
 from kiwoom_client.overseas.investment_info import USInvestmentInfo
 from kiwoom_client.overseas.market import USMarket
@@ -62,6 +66,7 @@ class USStock(Generic[ResponseT]):
         self._investment_info: USInvestmentInfo[ResponseT] | None = None
         self._watchlist: USWatchlist[ResponseT] | None = None
         self._currency_exchange: USCurrencyExchange[ResponseT] | None = None
+        self._condition_search: USConditionSearch | None = None
 
     @property
     def account(self) -> USAccount[ResponseT]:
@@ -133,11 +138,24 @@ class USStock(Generic[ResponseT]):
             self._currency_exchange = USCurrencyExchange(self._client)
         return self._currency_exchange
 
+    @property
+    def condition_search(self) -> USConditionSearch:
+        """미국주식 조건검색 (US Condition Search) payloads (WebSocket, ``/api/us/websocket``).
+
+        Builds request payloads only — send them on
+        ``api.create_websocket(market="us")``. Not one of :data:`US_MODULE_NAMES`
+        (those are the REST modules). 실서버 미검증.
+        """
+        if self._condition_search is None:
+            self._condition_search = USConditionSearch(self._client)
+        return self._condition_search
+
 
 __all__ = [
     "US_MODULE_NAMES",
     "USAccount",
     "USChart",
+    "USConditionSearch",
     "USCurrencyExchange",
     "USInvestmentInfo",
     "USMarket",

@@ -152,6 +152,10 @@ def _module_methods() -> dict[str, set[str]]:
     for name in US_MODULE_NAMES:  # api.us.<name> — 키는 "us.<name>"
         obj = getattr(registry.us, name)
         out[f"us.{name}"] = {m for m in dir(obj) if not m.startswith("_")}
+    # 미국주식 조건검색 — WebSocket 페이로드라 US_MODULE_NAMES(REST)에는 없다.
+    out["us.condition_search"] = {
+        m for m in dir(registry.us.condition_search) if not m.startswith("_")
+    }
     # README 가 연속조회에 쓰는 저수준 클라이언트.
     out["_client"] = {m for m in dir(BaseClient) if not m.startswith("_")}
     return out

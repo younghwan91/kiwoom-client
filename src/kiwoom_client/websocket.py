@@ -11,8 +11,16 @@ The protocol is message-typed by a ``trnm`` field:
   entries each name their own ``type`` (``"0B"``, ``"0D"``, …).
 - ``CNSRLST`` / ``CNSRREQ`` / ``CNSRCLR`` — condition search.
 
+US stocks (미국주식) use their own socket, ``/api/us/websocket`` on the same
+hosts and port (``KiwoomWebSocket(..., market="us")``). It speaks the same
+protocol with the real-time types in :data:`US_REALTIME_TYPES`, registration
+items that are ``{"jmcode", "stex_tp"}`` maps (:func:`us_item`) rather than
+plain codes, and condition search under ``GCNSRLST`` / ``GCNSRREQ`` /
+``GCNSRCLR``. Sources: Kiwoom's official REST API repository
+(``examples/미국주식/실시간시세``, ``examples/미국주식/조건검색``).
+
 Note: this follows Kiwoom's published protocol but has not been verified
-against a live account yet.
+against a live account yet — the US socket even less so (실서버 미검증).
 """
 
 from __future__ import annotations
@@ -23,8 +31,8 @@ import inspect
 import json
 import logging
 import random
-from collections.abc import Awaitable, Callable
-from typing import Any
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any, Literal
 
 import websockets
 from websockets.asyncio.client import ClientConnection
@@ -39,6 +47,14 @@ Callback = Callable[[dict[str, Any]], Any | Awaitable[Any]]
 
 #: Async callable returning a currently-valid access token.
 TokenGetter = Callable[[], Awaitable[str]]
+
+#: Which Kiwoom WebSocket to open: domestic (``/api/dostk/websocket``) or US
+#: stocks (``/api/us/websocket``).
+Market = Literal["domestic", "us"]
+
+#: One registration element: a stock code (``"005930"``) on the domestic
+#: socket, a ``{"jmcode", "stex_tp"}`` map (:func:`us_item`) on the US one.
+Item = str | Mapping[str, str]
 
 #: Backoff exponent ceiling, so ``2 ** attempt`` never overflows a float.
 _MAX_BACKOFF_EXPONENT = 30
@@ -65,6 +81,74 @@ REALTIME_TYPES = {
     "0w": "종목프로그램매매",
     "1h": "VI발동/해제",
 }
+
+#: Real-time types of the US-stock socket (``market="us"``), from Kiwoom's
+#: spec. F4/F5 push notices about your own US orders; they never send one.
+#: 실서버 미검증 — not yet verified against the live server.
+US_REALTIME_TYPES = {
+    "FE": "미국주식 실시간 체결가",
+    "FT": "미국주식 10호가",
+    "F4": "미국주식 실시간 주문 확인",
+    "F5": "미국주식 실시간 체결",
+}
+
+#: US exchange codes for :func:`us_item` (``stex_tp``), as Kiwoom's US TRs use them.
+US_EXCHANGES = {"ND": "NASDAQ", "NY": "NYSE", "NA": "AMEX"}
+
+
+def us_item(code: str, stex_tp: str) -> dict[str, str]:
+    """A US-stock registration element: ``{"jmcode": code, "stex_tp": stex_tp}``.
+
+    The US socket registers a ticker together with its exchange — Kiwoom's
+    official examples send ``"item": [{"jmcode": "NVDA", "stex_tp": "ND"}]``::
+
+        await ws.subscribe("FE", us_item("NVDA", "ND"))
+
+    Args:
+        code: Ticker, e.g. ``"NVDA"``.
+        stex_tp: Exchange code — ``"ND"`` NASDAQ, ``"NY"`` NYSE, ``"NA"`` AMEX.
+
+    Returns:
+        The map to pass as (one of) ``items`` of :meth:`KiwoomWebSocket.subscribe`.
+
+    Raises:
+        ValueError: If ``code`` is empty or ``stex_tp`` is not a known exchange.
+    """
+    if not code:
+        raise ValueError("us_item: 종목코드(code)가 비어 있습니다.")
+    if stex_tp not in US_EXCHANGES:
+        raise ValueError(
+            f"us_item: stex_tp 는 {sorted(US_EXCHANGES)} 중 하나여야 합니다 (받은 값 {stex_tp!r})."
+        )
+    return {"jmcode": code, "stex_tp": stex_tp}
+
+
+def _item_list(items: Item | Sequence[Item]) -> list[Item]:
+    """``items`` as a list: one code or one map becomes a one-element list.
+
+    Args:
+        items: A code, a map, or a sequence of them.
+
+    Returns:
+        A new list.
+    """
+    if isinstance(items, (str, Mapping)):
+        return [items]
+    return list(items)
+
+
+def _item_key(item: Item) -> str:
+    """A hashable, order-independent key for one registration element.
+
+    Args:
+        item: A code or a ``{"jmcode", "stex_tp"}`` map.
+
+    Returns:
+        The code itself, or the map as sorted-key JSON.
+    """
+    if isinstance(item, Mapping):
+        return json.dumps(dict(item), sort_keys=True, ensure_ascii=False)
+    return str(item)
 
 
 def _with_named_values(callback: Callback) -> Callback:
@@ -115,11 +199,17 @@ class KiwoomWebSocket:
             seconds.
         login_timeout: Seconds to wait for the LOGIN reply; ``None`` waits
             forever.
+        market: ``"domestic"`` (default) opens ``/api/dostk/websocket``;
+            ``"us"`` opens the US-stock socket ``/api/us/websocket`` (same
+            hosts, port 10000), whose items are :func:`us_item` maps.
+            Ignored for the URL when ``ws_url`` is given. 실서버 미검증 for ``"us"``.
     """
 
     # Values come from kiwoom_client.config; these names stay as aliases.
     PROD_WS_URL = SERVERS.ws_prod_url
     MOCK_WS_URL = SERVERS.ws_mock_url
+    US_PROD_WS_URL = SERVERS.ws_us_prod_url
+    US_MOCK_WS_URL = SERVERS.ws_us_mock_url
     #: Seconds to wait before retrying a lost connection.
     DEFAULT_RECONNECT_DELAY = WEBSOCKET.reconnect_delay
     #: Ceiling of the doubling wait between reconnect attempts.
@@ -137,10 +227,16 @@ class KiwoomWebSocket:
         token_provider: TokenGetter | None = None,
         max_reconnect_delay: float = DEFAULT_MAX_RECONNECT_DELAY,
         login_timeout: float | None = DEFAULT_LOGIN_TIMEOUT,
+        market: Market = "domestic",
     ) -> None:
+        if market not in ("domestic", "us"):
+            raise ValueError(f"market 은 'domestic' 또는 'us' 입니다 (받은 값 {market!r}).")
         self.access_token = access_token
+        self.market: Market = market
         if ws_url:
             self.ws_url = ws_url
+        elif market == "us":
+            self.ws_url = self.US_MOCK_WS_URL if is_mock else self.US_PROD_WS_URL
         else:
             self.ws_url = self.MOCK_WS_URL if is_mock else self.PROD_WS_URL
         self.reconnect_delay = reconnect_delay
@@ -151,10 +247,12 @@ class KiwoomWebSocket:
         self._callbacks: dict[str, list[Callback]] = {}
         self._trnm_callbacks: dict[str, list[Callback]] = {}
         self._message_callbacks: list[Callback] = []
-        # Registered (grp_no, type, item), kept so a reconnect can restore
-        # them. A dict keeps insertion order, so the REG frames a reconnect
-        # resends come out in the order they were first subscribed.
-        self._registered: dict[tuple[str, str, str], None] = {}
+        # Registered (grp_no, type, item key) -> the item as subscribed, kept
+        # so a reconnect can restore them. A dict keeps insertion order, so
+        # the REG frames a reconnect resends come out in the order they were
+        # first subscribed. The key of a code is the code itself; of a US map,
+        # its sorted JSON (see _item_key).
+        self._registered: dict[tuple[str, str, str], Item] = {}
         # Reconnect attempts since a frame last arrived; drives the backoff.
         self._reconnect_attempts = 0
         self._running = False
@@ -295,7 +393,8 @@ class KiwoomWebSocket:
             # {'체결시간': '165208', '현재가': '-20800', '거래량': '+120', ...}
 
         Args:
-            data_type: Real-time data type code (e.g., "0B" for 주식체결).
+            data_type: Real-time data type code (e.g., "0B" for 주식체결;
+                "FE" 미국주식 실시간 체결가 on a ``market="us"`` socket).
             callback: Sync or async function called for each matching item.
             named: Hand the callback a copy whose ``values`` keys are the
                 Korean field names from Kiwoom's spec
@@ -319,7 +418,7 @@ class KiwoomWebSocket:
     async def subscribe(
         self,
         types: list[str] | str,
-        items: list[str] | str,
+        items: Item | Sequence[Item],
         grp_no: str = "1",
         refresh: str = "1",
     ) -> None:
@@ -327,52 +426,84 @@ class KiwoomWebSocket:
 
         Args:
             types: Real-time type code(s), e.g. "0B" or ["0B", "0D"].
-            items: Stock code(s), e.g. "005930" or ["005930", "000660"].
+            items: Stock code(s), e.g. "005930" or ["005930", "000660"]. On a
+                ``market="us"`` socket: :func:`us_item` map(s), e.g.
+                ``us_item("NVDA", "ND")``.
             grp_no: Group number. Kiwoom keys registrations by group.
             refresh: "1" keeps existing registrations, "0" replaces them.
+
+        Raises:
+            ValueError: On a ``market="us"`` socket, for a non-empty plain
+                code — the US socket needs the exchange too.
         """
+        self._check_items(items)
         payload = self._registration("REG", types, items, grp_no, refresh)
         await self.send(payload)
         if str(refresh) == "0":
             # The server dropped the group's earlier registrations; so do we.
             for key in [k for k in self._registered if k[0] == str(grp_no)]:
                 del self._registered[key]
-        for key in self._registration_keys(types, items, grp_no):
-            self._registered[key] = None
+        for key, item in self._registration_keys(types, items, grp_no):
+            self._registered[key] = item
         logger.info("Subscribed: %s", payload["data"])
 
     async def unsubscribe(
         self,
         types: list[str] | str,
-        items: list[str] | str,
+        items: Item | Sequence[Item],
         grp_no: str = "1",
         refresh: str = "1",
     ) -> None:
         """Unregister real-time data for the given types and items."""
+        self._check_items(items)
         payload = self._registration("REMOVE", types, items, grp_no, refresh)
         await self.send(payload)
         # Exactly these (type, item) pairs: the rest of the group stays registered.
-        for key in self._registration_keys(types, items, grp_no):
+        for key, _item in self._registration_keys(types, items, grp_no):
             self._registered.pop(key, None)
         logger.info("Unsubscribed: %s", payload["data"])
 
+    def _check_items(self, items: Item | Sequence[Item]) -> None:
+        """Reject plain codes on the US socket, which registers ticker + exchange.
+
+        An empty string stays allowed (no item).
+
+        Args:
+            items: What ``subscribe``/``unsubscribe`` was given.
+
+        Raises:
+            ValueError: On a ``market="us"`` socket, for a non-empty string item.
+        """
+        if self.market != "us":
+            return
+        for item in _item_list(items):
+            if isinstance(item, str) and item:
+                raise ValueError(
+                    f"미국주식 WebSocket 의 item 은 종목코드와 거래소를 함께 넘깁니다: "
+                    f"us_item({item!r}, 'ND') → {{'jmcode': {item!r}, 'stex_tp': 'ND'}} "
+                    f"(ND NASDAQ, NY NYSE, NA AMEX)."
+                )
+
     @staticmethod
     def _registration_keys(
-        types: list[str] | str, items: list[str] | str, grp_no: str
-    ) -> list[tuple[str, str, str]]:
-        """Every ``(grp_no, type, item)`` one REG/REMOVE call covers.
+        types: list[str] | str, items: Item | Sequence[Item], grp_no: str
+    ) -> list[tuple[tuple[str, str, str], Item]]:
+        """Every ``(grp_no, type, item key)`` one REG/REMOVE call covers.
 
         Args:
             types: Real-time type code(s); a single string is one type.
-            items: Stock code(s); a single string is one item.
+            items: Stock code(s) or US maps; a single one is one item.
             grp_no: Group number.
 
         Returns:
-            The keys, types outermost, all as strings.
+            ``(key, item)`` pairs, types outermost; keys are all strings.
         """
         type_list = [types] if isinstance(types, str) else list(types)
-        item_list = [items] if isinstance(items, str) else list(items)
-        return [(str(grp_no), str(t), str(i)) for t in type_list for i in item_list]
+        return [
+            ((str(grp_no), str(t), _item_key(i)), i)
+            for t in type_list
+            for i in _item_list(items)
+        ]
 
     def _restore_payloads(self) -> list[dict[str, Any]]:
         """REG payloads that re-register everything, one per ``(grp_no, type)``.
@@ -380,8 +511,8 @@ class KiwoomWebSocket:
         Returns:
             ``refresh="1"`` REG payloads, in first-subscribed order.
         """
-        grouped: dict[tuple[str, str], list[str]] = {}
-        for grp_no, data_type, item in self._registered:
+        grouped: dict[tuple[str, str], list[Item]] = {}
+        for (grp_no, data_type, _key), item in self._registered.items():
             grouped.setdefault((grp_no, data_type), []).append(item)
         return [
             self._registration("REG", data_type, items, grp_no, "1")
@@ -392,7 +523,7 @@ class KiwoomWebSocket:
     def _registration(
         trnm: str,
         types: list[str] | str,
-        items: list[str] | str,
+        items: Item | Sequence[Item],
         grp_no: str,
         refresh: str,
     ) -> dict[str, Any]:
@@ -401,7 +532,7 @@ class KiwoomWebSocket:
         Args:
             trnm: ``"REG"`` or ``"REMOVE"``.
             types: Real-time type code(s); a single string becomes a list.
-            items: Stock code(s); a single string becomes a list.
+            items: Stock code(s) or US maps; a single one becomes a list.
             grp_no: Group number.
             refresh: ``"1"`` keeps existing registrations, ``"0"`` replaces them.
 
@@ -414,7 +545,7 @@ class KiwoomWebSocket:
             "grp_no": grp_no,
             "refresh": refresh,
             "data": [{
-                "item": [items] if isinstance(items, str) else list(items),
+                "item": [dict(i) if isinstance(i, Mapping) else i for i in _item_list(items)],
                 "type": [types] if isinstance(types, str) else list(types),
             }],
         }
@@ -422,7 +553,8 @@ class KiwoomWebSocket:
     async def send(self, payload: dict[str, Any]) -> None:
         """Send a raw protocol message.
 
-        Use it with the payloads built by ``api.condition_search``.
+        Use it with the payloads built by ``api.condition_search`` (or
+        ``api.us.condition_search`` on a ``market="us"`` socket).
 
         Raises:
             RuntimeError: If not connected.

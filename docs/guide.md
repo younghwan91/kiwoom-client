@@ -182,6 +182,34 @@ await ws.listen()
 > 다만 **REAL 프레임의 항목 필드명(`item`/`values`)은 장 마감 중이라 아직 미확정**입니다. 장중 이상 동작을 만나면
 > [이슈](https://github.com/younghwan91/kiwoom-client/issues)로 알려주세요. 직접 확인하려면 `python tests/integration_ws_smoke.py --prod`.
 
+### 미국주식 실시간 (실서버 미검증)
+
+미국주식은 별도 WebSocket `/api/us/websocket`(같은 호스트, 포트 10000)을 씁니다. `create_websocket(market="us")` 로 열고, 등록 요소는 종목코드 대신 `{"jmcode", "stex_tp"}` 맵입니다(`us_item("NVDA", "ND")` — ND NASDAQ, NY NYSE, NA AMEX). 로그인·PING·재연결 후 재등록·`named=True` 는 국내와 같습니다.
+
+| 타입 | 이름 |
+|---|---|
+| `FE` | 미국주식 실시간 체결가 |
+| `FT` | 미국주식 10호가 |
+| `F4` | 미국주식 실시간 주문 확인 (내 주문 알림, 수신 전용) |
+| `F5` | 미국주식 실시간 체결 (내 체결 알림, 수신 전용) |
+
+```python
+from kiwoom_client.websocket import us_item
+
+ws = await api.create_websocket(market="us")  # sync KiwoomAPI 는 await 없이
+await ws.connect()
+ws.on("FE", lambda d: print(d["item"], d["values"]["현재가"]), named=True)
+await ws.subscribe(["FE", "FT"], us_item("NVDA", "ND"))
+
+# 미국주식 조건검색 — trnm 이 GCNSRLST·GCNSRREQ·GCNSRCLR 입니다
+ws.on_trnm("GCNSRLST", lambda d: print("조건식 목록:", d["data"]))
+await ws.send(api.us.condition_search.condition_list())
+await ws.send(api.us.condition_search.condition_search_realtime(seq="0"))
+await ws.listen()
+```
+
+> **실서버 미검증 (not yet verified live)**: URL·REG 페이로드·`trnm` 이름은 키움 공식 저장소의 미국주식 예제와 명세에서 왔고, 실서버 응답으로는 확인하지 않았습니다. MCP 서버는 미국주식 실시간을 도구로 내놓지 않습니다. `KiwoomAPI.demo()` 의 `create_websocket(market="us")` 는 **가상 달러 가격**의 FE·FT 를 보냅니다(F4·F5 는 데모에서 오지 않습니다).
+
 ### 연속 조회 (페이지네이션)
 
 응답 헤더의 `cont-yn` 이 `"Y"` 이면 다음 페이지가 있다는 뜻입니다. `request_all()` 이 끝까지 따라갑니다.
@@ -331,6 +359,8 @@ api.logout()     # 접근토큰 폐기
 | `api.theme` | 2 | 테마 — 그룹·구성종목 |
 | `api.short_selling` | 1 | 공매도 추이 |
 | `api.create_websocket()` | 19종 | 실시간 시세 — 체결·호가·잔고·VI 등 |
+| `api.create_websocket(market="us")` | 4종 | 미국주식 실시간 FE·FT·F4·F5 (실서버 미검증) |
+| `api.us.condition_search` | 4 | 미국주식 조건검색 (WebSocket, 실서버 미검증) |
 
 182개 메서드의 api_id·한글 TR 이름 전체 표는 [엔드포인트 목록](https://younghwan91.github.io/kiwoom-client/endpoints/)에 있습니다(코드에서 생성). API ID(`ka10001` 등)는 키움 공식 가이드의 TR 코드와 같습니다.
 
