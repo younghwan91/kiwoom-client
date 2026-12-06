@@ -1,7 +1,7 @@
 """문서 속 코드 블록이 최소한 '맞는 코드' 인지 본다 — 서버에는 아무것도 보내지 않는다.
 
 검사 대상: README(한·영), CONTRIBUTING, examples/README, AGENTS.md, llms*.txt, docs/**/*.md,
-skills/**/*.md, Copilot·Cursor 규칙. (docs/superpowers/ 는 작업 기록이라 뺀다.)
+skills/**/*.md, Copilot·Cursor 규칙. (docs/superpowers/·docs/code_reviews/ 는 작업 기록이라 뺀다.)
 
 1. ```python 블록은 문법이 맞아야 한다 (최상위 ``await`` 허용 — 노트북·REPL 조각이 많다).
 2. ```json 블록은 JSON 으로 읽혀야 한다.
@@ -40,6 +40,9 @@ _SKIP_MARK = "<!-- docs-test: skip -->"
 #: is_mock=True 를 강제하는 곳 (README 는 첫 화면 담당 레인이 따로 관리한다).
 _MOCK_ONLY_PREFIXES = ("docs/", "skills/", "AGENTS.md")
 
+#: 작업 기록 폴더 — 사용자 문서가 아니라 검사에서 뺀다 (mkdocs.yml exclude_docs 와 같다).
+_WORK_RECORDS = frozenset({"superpowers", "code_reviews"})
+
 
 @dataclass(frozen=True)
 class Block:
@@ -67,7 +70,7 @@ def doc_files() -> list[Path]:
     ]
     return [
         f for f in files
-        if f.exists() and "superpowers" not in f.relative_to(ROOT).parts
+        if f.exists() and not _WORK_RECORDS & set(f.relative_to(ROOT).parts)
     ]
 
 
