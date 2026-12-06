@@ -22,6 +22,7 @@ import contextlib
 import inspect
 import json
 import logging
+import random
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -35,6 +36,12 @@ logger = logging.getLogger(__name__)
 
 #: Callback for a real-time item or a raw frame. May be sync or async.
 Callback = Callable[[dict[str, Any]], Any | Awaitable[Any]]
+
+#: Async callable returning a currently-valid access token.
+TokenGetter = Callable[[], Awaitable[str]]
+
+#: Backoff exponent ceiling, so ``2 ** attempt`` never overflows a float.
+_MAX_BACKOFF_EXPONENT = 30
 
 # Real-time data type codes
 REALTIME_TYPES = {
@@ -98,7 +105,16 @@ class KiwoomWebSocket:
         access_token: Bearer access token.
         is_mock: Use mock trading WebSocket server if True.
         ws_url: Override the WebSocket URL (mainly for tests).
-        reconnect_delay: Seconds to wait before retrying a lost connection.
+        reconnect_delay: Seconds to wait before the first retry of a lost
+            connection; the wait doubles (with jitter) on each further try.
+        token_provider: Async callable returning a valid access token. When
+            given, it is called before every connect and reconnect, so a
+            reconnect after the token expired logs in with a fresh one.
+            ``api.create_websocket()`` passes the client's token getter.
+        max_reconnect_delay: Ceiling of the doubling reconnect wait, in
+            seconds.
+        login_timeout: Seconds to wait for the LOGIN reply; ``None`` waits
+            forever.
     """
 
     # Values come from kiwoom_client.config; these names stay as aliases.
@@ -106,6 +122,10 @@ class KiwoomWebSocket:
     MOCK_WS_URL = SERVERS.ws_mock_url
     #: Seconds to wait before retrying a lost connection.
     DEFAULT_RECONNECT_DELAY = WEBSOCKET.reconnect_delay
+    #: Ceiling of the doubling wait between reconnect attempts.
+    DEFAULT_MAX_RECONNECT_DELAY = WEBSOCKET.max_reconnect_delay
+    #: Seconds to wait for the LOGIN reply.
+    DEFAULT_LOGIN_TIMEOUT = WEBSOCKET.login_timeout
 
     def __init__(
         self,
@@ -113,6 +133,10 @@ class KiwoomWebSocket:
         is_mock: bool = False,
         ws_url: str | None = None,
         reconnect_delay: float = DEFAULT_RECONNECT_DELAY,
+        *,
+        token_provider: TokenGetter | None = None,
+        max_reconnect_delay: float = DEFAULT_MAX_RECONNECT_DELAY,
+        login_timeout: float | None = DEFAULT_LOGIN_TIMEOUT,
     ) -> None:
         self.access_token = access_token
         if ws_url:
@@ -120,12 +144,19 @@ class KiwoomWebSocket:
         else:
             self.ws_url = self.MOCK_WS_URL if is_mock else self.PROD_WS_URL
         self.reconnect_delay = reconnect_delay
+        self.token_provider = token_provider
+        self.max_reconnect_delay = max_reconnect_delay
+        self.login_timeout = login_timeout
         self._ws: ClientConnection | None = None
         self._callbacks: dict[str, list[Callback]] = {}
         self._trnm_callbacks: dict[str, list[Callback]] = {}
         self._message_callbacks: list[Callback] = []
-        # Registered items, kept so a reconnect can restore them.
-        self._subscriptions: list[dict[str, Any]] = []
+        # Registered (grp_no, type, item), kept so a reconnect can restore
+        # them. A dict keeps insertion order, so the REG frames a reconnect
+        # resends come out in the order they were first subscribed.
+        self._registered: dict[tuple[str, str, str], None] = {}
+        # Reconnect attempts since a frame last arrived; drives the backoff.
+        self._reconnect_attempts = 0
         self._running = False
 
     def __repr__(self) -> str:
@@ -137,7 +168,7 @@ class KiwoomWebSocket:
         # The access token is never shown.
         return (
             f"KiwoomWebSocket(ws_url={self.ws_url!r}, connected={self._ws is not None}, "
-            f"subscriptions={len(self._subscriptions)}, "
+            f"subscriptions={len(self._registered)}, "
             f"access_token={'set' if self.access_token else 'none'!r})"
         )
 
@@ -145,18 +176,47 @@ class KiwoomWebSocket:
         """Open the connection and complete the LOGIN handshake.
 
         Raises:
-            KiwoomWebSocketError: If the server rejects the token.
+            KiwoomWebSocketError: If the server rejects the token or does not
+                answer LOGIN within ``login_timeout`` seconds.
         """
-        self._ws = await websockets.connect(self.ws_url)
+        try:
+            await self._open()
+        except BaseException:
+            self._ws = None
+            raise
+        self._reconnect_attempts = 0
         logger.info("WebSocket connected to %s", self.ws_url)
-        await self._login()
+
+    async def _open(self) -> None:
+        """Refresh the token if a provider is set, connect and log in.
+
+        A socket whose LOGIN fails is closed before the error propagates.
+
+        Raises:
+            KiwoomWebSocketError: If the LOGIN handshake fails.
+        """
+        if self.token_provider is not None:
+            self.access_token = await self.token_provider()
+        self._ws = await websockets.connect(self.ws_url)
+        try:
+            await self._login()
+        except BaseException:
+            await self._close_quietly()
+            raise
+
+    async def _close_quietly(self) -> None:
+        """Close the current socket, ignoring errors from an already-dead one."""
+        if self._ws is not None:
+            with contextlib.suppress(Exception):
+                await self._ws.close()
 
     async def _login(self) -> None:
         """Send LOGIN with the access token and check the first frame back.
 
         Raises:
             KiwoomWebSocketError: If the server closes the connection before
-                answering, the reply is not JSON, the first frame is not a
+                answering, does not answer within ``login_timeout`` seconds,
+                the reply is not a JSON object, the first frame is not a
                 LOGIN reply, or its ``return_code`` is not 0.
         """
         assert self._ws is not None
@@ -165,7 +225,11 @@ class KiwoomWebSocket:
         # The login reply is the first frame back; anything else means the
         # handshake changed, so surface it instead of guessing.
         try:
-            raw = await self._ws.recv()
+            raw = await asyncio.wait_for(self._ws.recv(), self.login_timeout)
+        except asyncio.TimeoutError as exc:
+            raise KiwoomWebSocketError(
+                f"LOGIN 응답을 {self.login_timeout}초 안에 받지 못했습니다."
+            ) from exc
         except websockets.ConnectionClosed as exc:
             # Observed against api.kiwoom.com: the server sometimes closes with
             # code 1000 mid-handshake on rapid reconnects. Left alone this
@@ -181,6 +245,8 @@ class KiwoomWebSocket:
         except (TypeError, ValueError) as exc:
             raise KiwoomWebSocketError(f"LOGIN 응답을 해석할 수 없습니다: {raw!r}") from exc
 
+        if not isinstance(data, dict):
+            raise KiwoomWebSocketError(f"LOGIN 응답이 JSON 객체가 아닙니다: {raw!r}")
         if data.get("trnm") != "LOGIN":
             raise KiwoomWebSocketError(f"LOGIN 응답 대신 {data.get('trnm')!r} 수신: {data}")
         if data.get("return_code", 0) != 0:
@@ -267,7 +333,12 @@ class KiwoomWebSocket:
         """
         payload = self._registration("REG", types, items, grp_no, refresh)
         await self.send(payload)
-        self._subscriptions.append(payload)
+        if str(refresh) == "0":
+            # The server dropped the group's earlier registrations; so do we.
+            for key in [k for k in self._registered if k[0] == str(grp_no)]:
+                del self._registered[key]
+        for key in self._registration_keys(types, items, grp_no):
+            self._registered[key] = None
         logger.info("Subscribed: %s", payload["data"])
 
     async def unsubscribe(
@@ -278,10 +349,44 @@ class KiwoomWebSocket:
         refresh: str = "1",
     ) -> None:
         """Unregister real-time data for the given types and items."""
-        await self.send(self._registration("REMOVE", types, items, grp_no, refresh))
-        registered = self._registration("REG", types, items, grp_no, refresh)
-        self._subscriptions = [s for s in self._subscriptions if s != registered]
-        logger.info("Unsubscribed: %s", registered["data"])
+        payload = self._registration("REMOVE", types, items, grp_no, refresh)
+        await self.send(payload)
+        # Exactly these (type, item) pairs: the rest of the group stays registered.
+        for key in self._registration_keys(types, items, grp_no):
+            self._registered.pop(key, None)
+        logger.info("Unsubscribed: %s", payload["data"])
+
+    @staticmethod
+    def _registration_keys(
+        types: list[str] | str, items: list[str] | str, grp_no: str
+    ) -> list[tuple[str, str, str]]:
+        """Every ``(grp_no, type, item)`` one REG/REMOVE call covers.
+
+        Args:
+            types: Real-time type code(s); a single string is one type.
+            items: Stock code(s); a single string is one item.
+            grp_no: Group number.
+
+        Returns:
+            The keys, types outermost, all as strings.
+        """
+        type_list = [types] if isinstance(types, str) else list(types)
+        item_list = [items] if isinstance(items, str) else list(items)
+        return [(str(grp_no), str(t), str(i)) for t in type_list for i in item_list]
+
+    def _restore_payloads(self) -> list[dict[str, Any]]:
+        """REG payloads that re-register everything, one per ``(grp_no, type)``.
+
+        Returns:
+            ``refresh="1"`` REG payloads, in first-subscribed order.
+        """
+        grouped: dict[tuple[str, str], list[str]] = {}
+        for grp_no, data_type, item in self._registered:
+            grouped.setdefault((grp_no, data_type), []).append(item)
+        return [
+            self._registration("REG", data_type, items, grp_no, "1")
+            for (grp_no, data_type), items in grouped.items()
+        ]
 
     @staticmethod
     def _registration(
@@ -346,41 +451,88 @@ class KiwoomWebSocket:
                     break
                 continue
 
+            # A frame arrived, so the connection works: the next drop starts
+            # the backoff from the beginning again.
+            self._reconnect_attempts = 0
             try:
                 data = json.loads(raw)
             except (TypeError, ValueError):
                 logger.warning("Undecodable WebSocket frame: %r", raw)
                 continue
+            if not isinstance(data, dict):
+                logger.warning("Ignoring non-object WebSocket frame: %r", raw)
+                continue
 
             await self._dispatch(data)
+
+    def _backoff_delay(self, attempt: int) -> float:
+        """Seconds to wait before reconnect attempt ``attempt`` (0-based).
+
+        ``reconnect_delay`` doubled per attempt and stretched by a random
+        0-50% so many clients dropped at once do not all come back in the
+        same second, capped at ``max_reconnect_delay`` (or
+        ``reconnect_delay`` if that is larger). Never shorter than
+        ``reconnect_delay``.
+
+        Args:
+            attempt: Attempts made since a frame last arrived.
+
+        Returns:
+            The delay in seconds.
+        """
+        cap = max(self.max_reconnect_delay, self.reconnect_delay)
+        delay = self.reconnect_delay * 2 ** min(attempt, _MAX_BACKOFF_EXPONENT)
+        return min(cap, delay * random.uniform(1.0, 1.5))
 
     async def _reconnect(self) -> bool:
         """Reconnect, log in again and re-register subscriptions.
 
-        Retries every ``reconnect_delay`` seconds, logging each failed
-        attempt, until it succeeds or :meth:`disconnect` stops the listener.
+        Waits :meth:`_backoff_delay` seconds before each attempt, refreshing
+        the token through ``token_provider`` if one is set, until an attempt
+        succeeds or :meth:`disconnect` stops the listener. A socket whose
+        attempt failed is closed. The first failure is logged with its
+        traceback, later ones as a one-line warning.
 
         Returns:
             True once reconnected, False if stopped first.
         """
         logger.warning("WebSocket connection lost. Reconnecting...")
+        await self._close_quietly()
+        failures = 0
         while self._running:
-            await asyncio.sleep(self.reconnect_delay)
+            delay = self._backoff_delay(self._reconnect_attempts)
+            self._reconnect_attempts += 1
+            await asyncio.sleep(delay)
             if not self._running:
                 break
             try:
-                self._ws = await websockets.connect(self.ws_url)
-                await self._login()
-            except (OSError, websockets.WebSocketException, KiwoomWebSocketError):
-                logger.exception("Reconnection failed. Retrying...")
+                await self._open()
+                # Registrations do not survive a new connection. A drop while
+                # resending them is one more failed attempt, not the end of
+                # listen().
+                payloads = self._restore_payloads()
+                for payload in payloads:
+                    await self.send(payload)
+            except Exception as exc:
+                await self._close_quietly()
+                failures += 1
+                if failures == 1:
+                    logger.warning("Reconnection failed. Retrying with backoff...", exc_info=True)
+                else:
+                    logger.warning(
+                        "Reconnection attempt %d failed (%s: %s). Retrying in up to %.0fs...",
+                        failures,
+                        type(exc).__name__,
+                        exc,
+                        max(self.max_reconnect_delay, self.reconnect_delay),
+                    )
                 continue
 
-            # Registrations do not survive a new connection.
-            for payload in list(self._subscriptions):
-                await self.send(payload)
-            logger.info(
-                "Reconnected and restored %d subscription(s)", len(self._subscriptions)
-            )
+            if not self._running:  # disconnect() ran while we were reconnecting
+                await self._close_quietly()
+                self._ws = None
+                return False
+            logger.info("Reconnected and restored %d registration(s)", len(payloads))
             return True
         return False
 

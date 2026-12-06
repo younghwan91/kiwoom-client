@@ -106,11 +106,11 @@ kiwoom-client/
 
 | 단계 | 하는 일 | 위치 |
 |---|---|---|
-| 생성 | `api.create_websocket()` → `KiwoomWebSocket(token, is_mock)` (데모면 `DemoWebSocket`) | `src/kiwoom_client/__init__.py:318-326` |
-| 접속 · LOGIN | `websockets.connect` 뒤 `{"trnm":"LOGIN","token":...}`. 첫 응답이 `return_code 0` 이 아니면 `KiwoomWebSocketError` | `src/kiwoom_client/websocket.py:124-162` |
-| 구독 | `REG` 페이로드를 보내고 `_subscriptions` 에 기억. `unsubscribe` 는 `REMOVE` | `src/kiwoom_client/websocket.py:213-262` |
-| 수신 | `listen()` 이 프레임을 받아 PING 은 그대로 돌려 보내고, REAL 은 `item["type"]` 별 콜백으로, 그 밖의 `trnm` 은 `on_trnm` 콜백으로 보낸다 | `src/kiwoom_client/websocket.py:278-347` |
-| 재연결 | 연결이 끊기면 `reconnect_delay`(1초) 뒤 다시 접속·LOGIN·구독 재전송 | `src/kiwoom_client/websocket.py:304-325` |
+| 생성 | `api.create_websocket()` → `KiwoomWebSocket(token, is_mock, token_provider=auth.get_valid_token)` (데모면 `DemoWebSocket`) | `src/kiwoom_client/__init__.py:348-361` |
+| 접속 · LOGIN | `token_provider` 가 있으면 토큰을 새로 받고 `websockets.connect` 뒤 `{"trnm":"LOGIN","token":...}`. 첫 응답이 `login_timeout`(10초) 안에 오지 않거나 `return_code 0` 이 아니면 소켓을 닫고 `KiwoomWebSocketError` | `src/kiwoom_client/websocket.py:175-256` |
+| 구독 | `REG` 페이로드를 보내고 `(grp_no, type, item)` 을 `_registered` 집합에 기억(`refresh="0"` 은 그 그룹을 바꾼다). `unsubscribe` 는 `REMOVE` 를 보내고 그 항목만 뺀다 | `src/kiwoom_client/websocket.py:319-420` |
+| 수신 | `listen()` 이 프레임을 받아 PING 은 그대로 돌려 보내고, REAL 은 `item["type"]` 별 콜백으로, 그 밖의 `trnm` 은 `on_trnm` 콜백으로 보낸다 | `src/kiwoom_client/websocket.py:436-569` |
+| 재연결 | 연결이 끊기면 `reconnect_delay`(1초)에서 두 배씩 늘어나는 간격(지터, 상한 `max_reconnect_delay` 60초)으로 다시 접속·LOGIN·그룹·타입별 REG 재전송. 실패한 시도는 소켓을 닫고 다음 시도로 넘어간다 | `src/kiwoom_client/websocket.py:466-537` |
 | 조건검색 | `api.condition_search.*` 가 `CNSRLST`/`CNSRREQ`/`CNSRCLR` 페이로드를 만든다 | `src/kiwoom_client/domestic/condition_search.py` |
 
 REAL 프레임의 항목 필드명(`item`/`values`)은 장중 실서버로만 확인할 수 있어 아직 미확정이다(README "검증 상태").

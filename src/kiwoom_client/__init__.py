@@ -357,7 +357,12 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         """
         if self._demo_backend is not None:
             return self._demo_backend.websocket()
-        return KiwoomWebSocket(self._auth.get_valid_token(), self._is_mock)
+        auth = self._auth
+        return KiwoomWebSocket(
+            auth.get_valid_token(), self._is_mock,
+            # Reconnects call this, so a socket outliving its token logs in again.
+            token_provider=lambda: asyncio.to_thread(auth.get_valid_token),
+        )
 
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) ---
 
@@ -598,7 +603,11 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         """
         if self._demo_backend is not None:
             return self._demo_backend.websocket()
-        return KiwoomWebSocket(await self._auth.get_valid_token(), self._is_mock)
+        return KiwoomWebSocket(
+            await self._auth.get_valid_token(), self._is_mock,
+            # Reconnects call this, so a socket outliving its token logs in again.
+            token_provider=self._auth.get_valid_token,
+        )
 
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) — see KiwoomAPI ---
 

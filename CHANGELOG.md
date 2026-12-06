@@ -40,6 +40,10 @@
 
 ### Fixed
 
+- WebSocket 재연결(#173): 끊긴 뒤 처음 받은 토큰을 계속 쓰며 1초마다 끝없이 재시도하던 것을 고쳤습니다. `KiwoomWebSocket(..., token_provider=, max_reconnect_delay=60, login_timeout=10)` 선택 인자를 더했고 `create_websocket()` 은 클라이언트의 토큰 갱신 함수를 넘깁니다. 재시도 간격은 지터를 섞어 두 배씩 늘고(상한 60초), 트레이스는 첫 실패에만 남기며, 실패한 소켓은 닫고, LOGIN 응답이 10초 안에 없으면 `KiwoomWebSocketError` 를 냅니다. 기존 생성자 호출은 그대로 동작합니다
+- WebSocket `listen()`(#174): 재구독 중 연결이 끊기면 `ConnectionClosed` 로, `[]`·`1` 같은 객체가 아닌 프레임에는 `AttributeError` 로 끝나던 것을 고쳤습니다. 재구독 실패는 재연결을 이어 가고 객체가 아닌 프레임은 경고 후 건너뜁니다. MCP 조건검색 세션은 리스너가 멈춘 연결을 버리고 다음 요청에서 다시 접속합니다
+- MCP 조건검색 세션(#175): 병렬 첫 호출이 WebSocket 을 두 개 열어 한쪽 응답이 사라지던 것을 잠금으로 막았습니다. `seq` 는 문자열로 맞춰 정수 `1` 요청도 키움의 `"1"` 응답과 짝이 맞고, 같은 `(trnm, seq)` 요청이 진행 중이면 앞 요청을 덮어쓰지 않고 오류를 돌려줍니다
+- WebSocket 구독 목록(#176): 일부 종목만 `unsubscribe` 하면 재연결 때 다시 등록되고 같은 `subscribe` 를 반복하면 목록이 계속 자라던 것을 고쳤습니다. 등록을 `(grp_no, type, item)` 집합으로 기억해 해지한 종목만 빼고, `refresh="0"` 은 그 그룹을 바꾸며, 재연결 때는 그룹·타입별 REG 를 다시 만듭니다
 - 토큰 재발급 몰림(#172): 같은 토큰으로 나간 요청이 동시에 거절(`return_code 3`·HTTP 401)되면 요청마다 `/oauth2/token` 을 불렀는데, 이제 요청마다 보낸 토큰을 기억해 그 토큰이 아직 현재 토큰일 때만 재발급하므로 동시에 거절된 요청들이 재발급 한 번을 함께 씁니다. `KiwoomAuth.refresh_token(stale=None)`(async 도 같음)이 선택 인자를 받고, `stale` 이 없는 기존 사용자 `TokenProvider` 는 예전처럼 인자 없이 불립니다
 - 토큰 파일 캐시(`token_cache`): 재발급할 때 파일에 다른 프로세스가 쓴 더 새 토큰이 있으면 지우지 않고 받아 씁니다. 메모리의 토큰이 만료 직전이면 `get_valid_token()` 이 새로 발급하기 전에 파일의 더 새 토큰을 먼저 받아들입니다
 - 토큰 발급·폐기 응답이 HTTP 200 인데 본문이 JSON 이 아니거나(점검 안내 HTML 등) JSON 객체가 아니면 `json.JSONDecodeError`·`AttributeError` 대신 `KiwoomAuthError` 를 냅니다(#179)
