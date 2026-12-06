@@ -72,6 +72,8 @@ dev = [
     "pandas>=2.0",
     "ruff>=0.6",
     "mypy>=1.11",
+    # tests/test_openapi.py — docs/openapi.json 을 OpenAPI 3.1 스키마로 검증
+    "openapi-spec-validator>=0.7",
 ]
 
 [project.scripts]

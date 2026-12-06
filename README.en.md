@@ -125,7 +125,7 @@ Ask Claude Code "What's Samsung Electronics trading at?" to query live quotes. E
 - **Sync and async**: `KiwoomAPI` and `AsyncKiwoomAPI` expose the same endpoints.
 - **Auto token and rate control**: Proactive token refresh, 401 reissue, and a per-TR rate limiter (1 req/s, burst 2) built in.
 - **Auto pagination and parsing**: `request_all()` follows `cont-yn`/`next-key` to the end, and `to_dataframe()` turns string responses into numbers.
-- **Real-time WebSocket**: 19 subscription types and condition search, with PING handling, reconnect, and re-subscribe.
+- **Real-time WebSocket**: 19 subscription types and condition search, with PING handling, reconnect, and re-subscribe. US real-time (FE, FT, F4, F5) and US condition search via `create_websocket(market="us")` (not yet verified live).
 - **MCP server built in**: All 15 REST modules and 4 condition-search calls exposed as tools, with an opt-in live-order guard.
 - **121 US-stock REST endpoints**: Kiwoom's US-stock TRs (`usa*`, `ust*`) as `api.us.<module>` (account, stock info, market, chart, order, ranking, sector, investment info, watchlist, currency exchange). **Not yet verified against the live server**, and not exposed as MCP tools. `api.us.order` and the exchange request (`ust31302`) really place orders and exchange currency on a live account.
 
@@ -138,7 +138,7 @@ Kiwoom publishes the official repository [Kiwoom-REST-API](https://github.com/Ki
 | Install · Python | `pip install kwcli` (CLI + `kiwoom` package, pandas required) · 3.13+ | `pip install kiwoom-client` (pandas optional) · 3.10+ |
 | Calls | `get_client().fetch_page(api_id=..., path=..., body=...)` | One method per TR with `.pyi` autocomplete, sync · async |
 | Without a key | API spec search MCP | Demo with synthetic prices and paper trading |
-| Coverage | 337 APIs (incl. 129 US stocks) | 182 domestic + 121 US REST (US not yet verified live) + real-time · condition search. US real-time: not yet |
+| Coverage | 337 APIs (incl. 129 US stocks) | 182 domestic + 121 US REST (US not yet verified live) + real-time · condition search + US real-time (4 types) and condition search (not yet verified live) |
 
 Pick the official SDK if you need a tool Kiwoom maintains, US stocks today, or a CLI that places orders. Keys saved to the keychain by `kiwoomcli setup` work as-is after `pip install "kiwoom-client[keychain]"`: `KiwoomAPI.from_keychain(is_mock=True)`. The full comparison and moving `fetch_page` code are in [Compared with the official SDK](https://younghwan91.github.io/kiwoom-client/en/vs-official/).
 
@@ -225,7 +225,7 @@ The request path, module dependencies and external interfaces are in [ARCHITECTU
 
 - **Defaults to the live server**: `KiwoomAPI(...)` defaults to `is_mock=False`. Direct Python calls have no order guard, so pass `is_mock=True` while testing.
 - **Mock trading supports KRX only**: Live and mock app keys are separate pairs; match `is_mock` to your key.
-- **US stocks (`api.us.*`) are not yet verified against the live server**: methods and fields come from Kiwoom's official spec and have not been checked against real responses. US real-time (`/api/us/websocket`) is not wrapped yet.
+- **US stocks (`api.us.*`) are not yet verified against the live server**: methods and fields come from Kiwoom's official spec and have not been checked against real responses. US real-time (`/api/us/websocket`, `create_websocket(market="us")` — FE, FT, F4, F5, condition search via `api.us.condition_search`) is not yet verified live either. The MCP server does not expose US real-time.
 - **WebSocket REAL item fields are unconfirmed**: LOGIN, PING, and REG are confirmed against the live server, while `item`/`values` field names need market-hours verification.
 
 ## Order safety

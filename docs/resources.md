@@ -25,6 +25,7 @@ description: "키움증권 REST API 를 파이썬·AI 에이전트로 쓸 때 �
 |---|---|
 | [README](https://github.com/younghwan91/kiwoom-client#readme) | 설치, 빠른 시작, 계좌·주문, asyncio, WebSocket, 연속조회, Rate Limit, MCP 서버 |
 | [엔드포인트 전체 목록](endpoints.md) | 182개 메서드의 api_id·한글 TR 이름·URL, 조건검색, 실시간 타입 |
+| [OpenAPI 레퍼런스](openapi.md) · [openapi.json](openapi.json) | REST TR 307개의 OpenAPI 3.1 문서 — Postman·Insomnia 로 가져가기 |
 | [왜 kiwoom-client 인가](why.md) | OpenAPI+·pykiwoom·다른 REST 래퍼와 비교 |
 | [examples/](https://github.com/younghwan91/kiwoom-client/tree/main/examples) | 모의투자 서버로 돌리는 예제 스크립트 |
 | [llms.txt](https://raw.githubusercontent.com/younghwan91/kiwoom-client/main/llms.txt) · [llms-full.txt](https://raw.githubusercontent.com/younghwan91/kiwoom-client/main/llms-full.txt) | AI 코딩 도구에 붙여 넣는 요약·전체 API 문서 |
