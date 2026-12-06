@@ -14,6 +14,10 @@
 - 문서: [공식 SDK와 무엇이 다른가](docs/vs-official.md)(·영문)와 README(한·영) 요약 절 — 키움 공식 저장소(`kwcli`·`kiwoomcli`)와 설치·파이썬 버전·호출 방식·비동기·키 저장·다루는 API 를 비교하고, 공식 쪽이 나은 경우와 `fetch_page` 코드·`kiwoomcli setup` 키를 옮기는 방법을 적었습니다. 미국주식은 "지원 예정(진행 중)"으로 표기합니다
 - 문서: [왜 kiwoom-client 인가](docs/why.md)(·영문)의 키움 공식 저장소 라이선스를 현재 `LICENSE.md`·`NOTICE` 에 맞춰 Apache-2.0 으로 고쳤습니다
 
+### Security
+
+- 토큰 캐시(`token_cache=`·`KIWOOM_TOKEN_CACHE`)를 Windows 에서도 현재 사용자만 읽게 합니다. 지금까지는 `chmod(0o600)` 만 불러 Windows 에서는 폴더에서 물려받은 권한이 그대로였습니다. 이제 임시 파일에 토큰을 쓰기 전에 상속을 끊고 현재 사용자 SID 하나에만 모든 권한을 준 DACL 을 걸고(ctypes·advapi32, 추가 의존성·`icacls` 창 없음, 시스템 언어와 무관), 캐시가 새로 만든 폴더에도 같은 권한을 겁니다. 권한을 걸지 못하면(FAT·네트워크 드라이브 등) 경고만 남기고 캐시는 그대로 씁니다. POSIX 동작은 바뀌지 않습니다 (#195)
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

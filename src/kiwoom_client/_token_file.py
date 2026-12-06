@@ -4,7 +4,8 @@ Backs ``token_cache=`` on :class:`~kiwoom_client.auth.KiwoomAuth`,
 :class:`~kiwoom_client.KiwoomAPI` and their async twins, and the
 ``KIWOOM_TOKEN_CACHE`` variable read by ``from_env()``.
 
-File layout (JSON, mode 0600 where the OS supports it)::
+File layout (JSON, mode 0600 on POSIX; on Windows a protected DACL that
+grants only the current user, see :func:`_protect`)::
 
     {"v": 1, "tokens": {"<id>": {"token": "...", "expires_at": 1767225600.0}}}
 
@@ -23,6 +24,7 @@ import hashlib
 import json
 import logging
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -33,6 +35,19 @@ logger = logging.getLogger("kiwoom_client")
 ENV_TOKEN_CACHE = "KIWOOM_TOKEN_CACHE"
 
 _VERSION = 1
+
+_IS_WINDOWS = sys.platform == "win32"
+
+# Win32 constants for _restrict_to_current_user (winnt.h, accctrl.h, aclapi.h).
+_TOKEN_QUERY = 0x0008
+_TOKEN_USER = 1  # TOKEN_INFORMATION_CLASS.TokenUser
+_ACL_REVISION = 2
+_FILE_ALL_ACCESS = 0x001F01FF
+_OBJECT_INHERIT_ACE = 0x1
+_CONTAINER_INHERIT_ACE = 0x2
+_SE_FILE_OBJECT = 1
+_DACL_SECURITY_INFORMATION = 0x00000004
+_PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 
 
 def entry_id(base_url: str, app_key: str) -> str:
@@ -82,21 +97,160 @@ def _read(path: Path) -> dict[str, dict[str, Any]]:
     return live
 
 
+def _restrict_to_current_user(path: str, *, is_dir: bool) -> None:
+    """Give ``path`` a protected DACL with one ACE: full control for this user.
+
+    Windows only. Uses ``advapi32`` through :mod:`ctypes` (no pywin32, no
+    ``icacls`` child process): the current user is taken as a SID from the
+    process token, so it does not depend on the account name or the
+    language of the system, and inherited ACEs from the parent are cut off
+    (``PROTECTED_DACL``). On a directory the ACE is inherited by new files
+    and subdirectories.
+
+    Args:
+        path: File or directory path.
+        is_dir: Whether ``path`` is a directory.
+
+    Raises:
+        OSError: A Win32 call failed, or this is not Windows.
+    """
+    if sys.platform != "win32":
+        raise OSError("Windows only")
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    advapi32.OpenProcessToken.restype = wintypes.BOOL
+    advapi32.OpenProcessToken.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi32.GetTokenInformation.restype = wintypes.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.GetLengthSid.restype = wintypes.DWORD
+    advapi32.GetLengthSid.argtypes = [ctypes.c_void_p]
+    advapi32.InitializeAcl.restype = wintypes.BOOL
+    advapi32.InitializeAcl.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD]
+    advapi32.AddAccessAllowedAceEx.restype = wintypes.BOOL
+    advapi32.AddAccessAllowedAceEx.argtypes = [
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+    ]
+    advapi32.SetNamedSecurityInfoW.restype = wintypes.DWORD
+    advapi32.SetNamedSecurityInfoW.argtypes = [
+        wintypes.LPCWSTR,
+        ctypes.c_int,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+
+    def fail() -> OSError:
+        return ctypes.WinError(ctypes.get_last_error())
+
+    # The current user's SID: TOKEN_USER starts with SID_AND_ATTRIBUTES, whose
+    # first field is the PSID (pointing into the same buffer).
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(
+        kernel32.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)
+    ):
+        raise fail()
+    try:
+        size = wintypes.DWORD()
+        advapi32.GetTokenInformation(token, _TOKEN_USER, None, 0, ctypes.byref(size))
+        if not size.value:
+            raise fail()
+        token_user = ctypes.create_string_buffer(size.value)
+        if not advapi32.GetTokenInformation(
+            token, _TOKEN_USER, token_user, size, ctypes.byref(size)
+        ):
+            raise fail()
+    finally:
+        kernel32.CloseHandle(token)
+    sid = ctypes.cast(token_user, ctypes.POINTER(ctypes.c_void_p))[0]
+
+    # ACL header (8) + ACCESS_ALLOWED_ACE without its SidStart DWORD (12 - 4)
+    # + the SID, rounded up to a DWORD.
+    acl_size = (8 + 8 + advapi32.GetLengthSid(sid) + 3) & ~3
+    acl = ctypes.create_string_buffer(acl_size)
+    if not advapi32.InitializeAcl(acl, acl_size, _ACL_REVISION):
+        raise fail()
+    inherit = (_OBJECT_INHERIT_ACE | _CONTAINER_INHERIT_ACE) if is_dir else 0
+    if not advapi32.AddAccessAllowedAceEx(acl, _ACL_REVISION, inherit, _FILE_ALL_ACCESS, sid):
+        raise fail()
+    err = advapi32.SetNamedSecurityInfoW(
+        path,
+        _SE_FILE_OBJECT,
+        _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
+        None,
+        None,
+        acl,
+        None,
+    )
+    if err:
+        raise ctypes.WinError(err)
+
+
+def _protect(path: Path, *, is_dir: bool = False) -> None:
+    """On Windows, let only the current user open ``path``; elsewhere do nothing.
+
+    ``os.chmod(0o600)`` only toggles the read-only bit on Windows, so the file
+    would otherwise keep the ACL inherited from its directory. A failure is
+    logged as a warning and swallowed (FAT/exFAT and network shares may not
+    support ACLs): the cache stays usable, just not locked down.
+
+    Args:
+        path: File or directory path.
+        is_dir: Whether ``path`` is a directory (its ACE is then inherited).
+    """
+    if not _IS_WINDOWS:
+        return
+    try:
+        _restrict_to_current_user(str(path), is_dir=is_dir)
+    except Exception as exc:  # ctypes/Win32 failure: never stop the cache write
+        logger.warning("토큰 캐시 권한을 현재 사용자로 제한하지 못했습니다 (%s): %s", path, exc)
+
+
 def _write(path: Path, tokens: dict[str, dict[str, Any]]) -> None:
-    """Replace ``path`` atomically with a private (0600) file.
+    """Replace ``path`` atomically with a private file.
 
     Writes to a temporary file in the same directory, then renames it over
-    ``path``. An ``OSError`` is logged as a warning and swallowed; the
-    temporary file is removed on any failure.
+    ``path``. The temporary file is made private before any token is written
+    to it — mode 0600 on POSIX (from ``mkstemp``), a current-user-only DACL
+    on Windows (:func:`_protect`, which a rename keeps); a parent directory
+    this call creates is protected the same way on Windows. An ``OSError`` is
+    logged as a warning and swallowed; the temporary file is removed on any
+    failure.
 
     Args:
         path: Cache file path; missing parent directories are created.
         tokens: Entries to store under ``"tokens"``.
     """
     try:
+        created_parent = not path.parent.exists()
         path.parent.mkdir(parents=True, exist_ok=True)
+        if created_parent:
+            _protect(path.parent, is_dir=True)
         fd, tmp = tempfile.mkstemp(prefix=".token-", suffix=".tmp", dir=path.parent)
         try:
+            _protect(Path(tmp))  # before the token is written, not after
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump({"v": _VERSION, "tokens": tokens}, fh)
             os.chmod(tmp, 0o600)  # mkstemp already uses 0600; be explicit
