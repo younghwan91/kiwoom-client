@@ -5,6 +5,9 @@ dist/
 build/
 .venv/
 .env
+# .env.local · .env.prod 같은 실키 사본도 올리지 않는다 (예시 파일만 예외)
+.env.*
+!.env.example
 .pytest_cache/
 *.egg
 .omc/
