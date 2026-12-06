@@ -6,8 +6,9 @@
 원본은 Apache-2.0 이다(``SOURCE_COMMIT`` 기준, 고지문은 ``src/kiwoom_client/spec/`` 의
 ``LICENSE``·``NOTICE``).
 원본 파일을 통째로 싣지 않고 필드 ID·한글명·타입·길이·필수 여부·필드 설명과 설명에서 뽑은
-코드값만 카탈로그로 다시 쓴다. 요청/응답 예제·공통 헤더·오류 코드 표는 싣지 않는다
-(이유는 ``src/kiwoom_client/spec/SOURCE.md``).
+코드값만 카탈로그로 다시 쓴다. 요청/응답 예제·공통 헤더는 싣지 않는다
+(이유는 ``src/kiwoom_client/spec/SOURCE.md``). 원본의 오류 코드 표(``error_codes``)는 코드·메시지만
+``src/kiwoom_client/spec/error_codes.json`` 으로 따로 쓴다 (``kiwoom_client.spec.error_code``).
 
 재현 (레포 루트, 네트워크 필요 — 키움 API 서버가 아니라 GitHub 에서 문서 파일만 받는다):
 
@@ -30,6 +31,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "kiwoom_client" / "spec" / "catalog.json"
+ERROR_CODES_OUT = OUT.with_name("error_codes.json")
 SUPPLEMENT = Path(__file__).resolve().parent / "spec_supplement.json"
 
 SOURCE_REPO = "Kiwoom-Securities/Kiwoom-REST-API"
@@ -176,15 +178,63 @@ def build(spec: dict[str, Any]) -> dict[str, Any]:
         trs[api_id] = tr
     return {
         "schema_version": SCHEMA_VERSION,
-        "source": {
-            "repository": f"https://github.com/{SOURCE_REPO}",
-            "path": SOURCE_PATH,
-            "commit": SOURCE_COMMIT,
-            "license": SOURCE_LICENSE,
-            "portal": "https://openapi.kiwoom.com",
-        },
+        "source": source_info(),
         "trs": dict(sorted(trs.items())),
     }
+
+
+def source_info() -> dict[str, str]:
+    """생성물에 적는 원천 정보 (저장소·경로·고정 커밋·라이선스·포털)."""
+    return {
+        "repository": f"https://github.com/{SOURCE_REPO}",
+        "path": SOURCE_PATH,
+        "commit": SOURCE_COMMIT,
+        "license": SOURCE_LICENSE,
+        "portal": "https://openapi.kiwoom.com",
+    }
+
+
+def convert_error_codes(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """명세의 ``error_codes`` 표 → ``[{"code": 1501, "message": "..."}, ...]`` (코드 순).
+
+    ``No.`` 열은 버리고, 메시지는 줄 앞뒤 공백만 정리한 원문이다. 코드가 4자리 숫자가 아니거나
+    겹치면 멈춘다 — ``parse_error_code`` 가 ``[1234:...]`` 꼴만 읽기 때문이다.
+    """
+    out: dict[int, dict[str, Any]] = {}
+    for row in spec.get("error_codes", []):
+        raw = str(row.get("오류코드", "")).strip()
+        if not re.fullmatch(r"\d{4}", raw):
+            raise SystemExit(f"4자리 숫자가 아닌 오류코드: {raw!r}")
+        code = int(raw)
+        if code in out:
+            raise SystemExit(f"오류코드 {code} 가 두 번 나온다")
+        out[code] = {"code": code, "message": _clean(str(row.get("오류메시지", "")))}
+    if not out:
+        raise SystemExit("명세에 error_codes 가 없다 — 원본 형식이 바뀌었는지 볼 것")
+    return [out[c] for c in sorted(out)]
+
+
+def build_error_codes(spec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "source": source_info(),
+        "error_codes": convert_error_codes(spec),
+    }
+
+
+def render_error_codes(table: dict[str, Any]) -> str:
+    # 코드 하나가 한 줄.
+    lines = ["{"]
+    lines.append(f'"schema_version": {table["schema_version"]},')
+    lines.append(f'"source": {json.dumps(table["source"], ensure_ascii=False)},')
+    lines.append('"error_codes": [')
+    rows = table["error_codes"]
+    for i, row in enumerate(rows):
+        comma = "," if i + 1 < len(rows) else ""
+        lines.append(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + comma)
+    lines.append("]")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
 
 
 def render(catalog: dict[str, Any]) -> str:
@@ -209,12 +259,17 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--source", help="이미 받아 둔 kiwoom_api_spec.json 경로")
     group.add_argument("--download", action="store_true", help="SOURCE_COMMIT 고정본을 받는다")
     parser.add_argument("--out", default=str(OUT))
+    parser.add_argument("--error-codes-out", default=str(ERROR_CODES_OUT))
     args = parser.parse_args(argv)
 
-    catalog = build(load_source(args))
+    source = load_source(args)
+    catalog = build(source)
     Path(args.out).write_text(render(catalog), encoding="utf-8")
     n_fields = sum(len(t["request"]) + len(t["response"]) for t in catalog["trs"].values())
     print(f"{len(catalog['trs'])} TR, 필드 {n_fields}개 → {args.out}", file=sys.stderr)
+    errors = build_error_codes(source)
+    Path(args.error_codes_out).write_text(render_error_codes(errors), encoding="utf-8")
+    print(f"오류코드 {len(errors['error_codes'])}개 → {args.error_codes_out}", file=sys.stderr)
     return 0
 
 

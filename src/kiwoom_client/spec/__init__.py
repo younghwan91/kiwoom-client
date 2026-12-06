@@ -9,6 +9,7 @@
     tr.required_fields            # ('stk_cd',)
     [f.id for f in tr.request]    # ['stk_cd']
     spec.for_method("order", "buy_order").api_id   # 'kt10000'
+    spec.error_code(8005).message  # 'Token이 유효하지 않습니다' (키움 공식 오류코드 표)
 
 데이터 출처·라이선스·다시 만드는 법은 패키지 안 ``SOURCE.md`` 에 있다. 카탈로그는 공식 문서를
 대신하지 않는다 — 필드 뜻이 애매하면 https://openapi.kiwoom.com 이 기준이다.
@@ -22,15 +23,21 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import resources
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from kiwoom_client.base import KiwoomAPIError
 
 __all__ = [
+    "ErrorCode",
     "Field",
     "TRSpec",
     "api_ids",
     "catalog_source",
     "describe",
     "endpoint_index",
+    "error_code",
+    "error_codes",
     "field_names",
     "for_method",
     "get",
@@ -97,6 +104,39 @@ class TRSpec:
             :attr:`request_fields` 중 id 가 같은 첫 필드. list 자식이거나 없으면 ``None``.
         """
         return next((f for f in self.request_fields if f.id == field_id), None)
+
+
+@dataclass(frozen=True)
+class ErrorCode:
+    """키움 공식 오류코드 하나 (``return_msg`` 안의 ``[8005:...]``).
+
+    ``code``·``message`` 는 공식 명세의 오류코드 표 그대로다 (Apache-2.0, ``SOURCE.md``).
+    ``message`` 의 ``{?}`` 는 키움이 실제 응답에서 채우는 자리다.
+    """
+
+    code: int
+    message: str
+
+    @property
+    def exception(self) -> type[KiwoomAPIError]:
+        """이 코드로 ``request()`` 가 내는 예외 클래스 (하위 클래스가 없으면 ``KiwoomAPIError``).
+
+        ``return_code`` 와 무관하게 코드만으로 정해지는 경우다
+        (:func:`kiwoom_client.errors.api_error_class`).
+        """
+        from kiwoom_client.base import api_error_class
+
+        return api_error_class(None, f"[{self.code}:{self.message}]")
+
+    @property
+    def hint(self) -> str | None:
+        """라이브러리가 예외에 붙이는 다음 할 일 한 줄 (``KiwoomAPIError.hint``), 없으면 ``None``.
+
+        서버를 모를 때의 문구다 — 실제 예외의 힌트는 연결한 서버 이름을 넣기도 한다.
+        """
+        from kiwoom_client._errors import error_hint
+
+        return error_hint(self.code)
 
 
 def _field(raw: Mapping[str, Any]) -> Field:
@@ -193,6 +233,47 @@ def search(query: str) -> list[TRSpec]:
         for tr in _specs().values()
         if q in tr.api_id.lower() or q in tr.name.lower() or any(q in m.lower() for m in tr.menu)
     ]
+
+
+@lru_cache(maxsize=1)
+def _error_codes() -> Mapping[int, ErrorCode]:
+    """패키지에 든 ``error_codes.json`` → 코드 → :class:`ErrorCode` (한 번만 읽고 캐시).
+
+    카탈로그(1 MB 넘음)와 따로 둬서 예외를 만들 때 작은 파일만 읽는다.
+    """
+    text = resources.files(__name__).joinpath("error_codes.json").read_text(encoding="utf-8")
+    rows = json.loads(text)["error_codes"]
+    return MappingProxyType({int(r["code"]): ErrorCode(int(r["code"]), r["message"]) for r in rows})
+
+
+def error_code(code: int | str) -> ErrorCode:
+    """키움 오류코드(``8005`` 또는 ``"8005"``)의 공식 메시지. 표에 없으면 ``KeyError``.
+
+    ::
+
+        spec.error_code(8030).message    # '투자구분(실전/모의)이 달라서 Appkey를 ...'
+        spec.error_code(8030).exception  # KiwoomServerMismatchError
+        spec.error_code(8030).hint       # 'is_mock 을 키 종류에 맞추세요' 류의 한 줄
+
+    예외에서는 ``exc.error_code`` 로 코드를, ``exc.official_message`` 로 이 메시지를 바로 얻는다.
+    """
+    try:
+        return _error_codes()[int(code)]
+    except (KeyError, ValueError):
+        raise KeyError(f"키움 공식 오류코드 표에 없는 코드: {code!r}") from None
+
+
+def error_codes() -> list[ErrorCode]:
+    """키움 공식 오류코드 표 전체 (코드 순)."""
+    return list(_error_codes().values())
+
+
+def _official_message(code: int | None) -> str | None:
+    """:func:`error_code` 의 메시지, 코드가 ``None`` 이거나 표에 없으면 ``None`` (예외 생성용)."""
+    if code is None:
+        return None
+    found = _error_codes().get(code)
+    return found.message if found else None
 
 
 def catalog_source() -> dict[str, Any]:
