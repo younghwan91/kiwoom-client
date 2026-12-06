@@ -48,8 +48,9 @@ def read_env_file(path: str | os.PathLike[str]) -> dict[str, str]:
     """Parse a ``.env`` file into a dict.
 
     Supports ``KEY=VALUE``, ``export KEY=VALUE``, values wrapped in single or
-    double quotes, full-line ``#`` comments and `` #`` trailing comments on
-    unquoted values. Variable expansion (``${OTHER}``) is not performed.
+    double quotes, full-line ``#`` comments and `` #`` trailing comments
+    (after an unquoted value or a closing quote; ``#`` inside quotes is kept).
+    Variable expansion (``${OTHER}``) is not performed.
     A UTF-8 BOM is ignored; lines without ``=`` or with an empty key are
     skipped, and a later line wins over an earlier one with the same key.
 
@@ -74,15 +75,34 @@ def read_env_file(path: str | os.PathLike[str]) -> dict[str, str]:
         key = key.strip()
         if not sep or not key:
             continue
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
-        else:
-            comment = value.find(" #")
-            if comment != -1:
-                value = value[:comment].rstrip()
-        values[key] = value
+        values[key] = _unquote(value.strip())
     return values
+
+
+def _unquote(value: str) -> str:
+    """One ``.env`` value without its quotes or trailing `` #`` comment.
+
+    ``"v" # note`` is ``v``: the comment after a closing quote is cut before
+    the quotes are taken off, while ``#`` inside the quotes stays
+    (``"a # b"`` is ``a # b``). Unquoted values lose a `` #`` comment;
+    lone or mismatched quotes are kept as written.
+
+    Args:
+        value: The stripped text after ``=``.
+
+    Returns:
+        The value.
+    """
+    if value[:1] in ("'", '"'):
+        close = value.find(value[0], 1)
+        if close != -1:
+            rest = value[close + 1 :]
+            if not rest or (rest[0].isspace() and rest.lstrip().startswith("#")):
+                return value[1:close]
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        return value[1:-1]
+    comment = value.find(" #")
+    return value[:comment].rstrip() if comment != -1 else value
 
 
 def parse_bool(value: str, name: str = ENV_IS_MOCK) -> bool:

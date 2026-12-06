@@ -10,8 +10,32 @@ global limiter would needlessly throttle calls that target different TRs, so
 from __future__ import annotations
 
 import asyncio
+import math
 import threading
 import time
+
+
+def _check_rate(rate: float, capacity: float | None) -> None:
+    """Reject a rate or burst that can't drive a token bucket.
+
+    A rate of 0 used to fail only on the third request (``ZeroDivisionError``)
+    and a negative one asked for a negative sleep; both now fail up front.
+
+    Args:
+        rate: Tokens per second.
+        capacity: Burst size, or ``None`` (defaults to ``rate``).
+
+    Raises:
+        ValueError: If ``rate`` or ``capacity`` is not a positive finite number.
+    """
+    hint = "pass rate_limit=None to the client to turn throttling off"
+    if not (math.isfinite(rate) and rate > 0):
+        raise ValueError(
+            f"rate (rate_limit) must be a positive number of requests per second, "
+            f"got {rate!r} — {hint}"
+        )
+    if capacity is not None and not (math.isfinite(capacity) and capacity > 0):
+        raise ValueError(f"capacity (rate_burst) must be positive, got {capacity!r} — {hint}")
 
 
 class RateLimiter:
@@ -23,6 +47,7 @@ class RateLimiter:
     """
 
     def __init__(self, rate: float, capacity: float | None = None) -> None:
+        _check_rate(rate, capacity)
         self.rate = rate
         self.capacity = float(capacity) if capacity is not None else float(rate)
         self._tokens = self.capacity
@@ -58,6 +83,7 @@ class PerKeyRateLimiter:
     """
 
     def __init__(self, rate: float, capacity: float | None = None) -> None:
+        _check_rate(rate, capacity)
         self.rate = rate
         self.capacity = capacity
         self._buckets: dict[str, RateLimiter] = {}
@@ -90,6 +116,7 @@ class AsyncRateLimiter:
     """
 
     def __init__(self, rate: float, capacity: float | None = None) -> None:
+        _check_rate(rate, capacity)
         self.rate = rate
         self.capacity = float(capacity) if capacity is not None else float(rate)
         self._tokens = self.capacity
@@ -122,6 +149,7 @@ class AsyncPerKeyRateLimiter:
     """
 
     def __init__(self, rate: float, capacity: float | None = None) -> None:
+        _check_rate(rate, capacity)
         self.rate = rate
         self.capacity = capacity
         self._buckets: dict[str, AsyncRateLimiter] = {}

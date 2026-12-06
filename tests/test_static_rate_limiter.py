@@ -113,15 +113,57 @@ class TestRateLimiterFakeClock:
         limiter.acquire()
         assert clock.sleeps == [pytest.approx(1.0)]
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="RateLimiter accepts rate <= 0; the failure only shows up later as "
-        "ZeroDivisionError (or a negative sleep) inside acquire() (rate_limiter.py:25-41)",
-    )
     @pytest.mark.parametrize("rate", [0, -1])
     def test_non_positive_rate_rejected_at_construction(self, clock, rate):
         with pytest.raises(ValueError):
             RateLimiter(rate, capacity=2)
+
+
+LIMITERS = [RateLimiter, PerKeyRateLimiter, AsyncRateLimiter, AsyncPerKeyRateLimiter]
+
+
+class TestConstructionChecks:
+    """rate <= 0 used to fail on the third request (ZeroDivisionError) or ask for
+    a negative sleep; every limiter now refuses it up front."""
+
+    @pytest.mark.parametrize("cls", LIMITERS)
+    @pytest.mark.parametrize("rate", [0, 0.0, -1, -0.5, float("nan"), float("inf")])
+    def test_bad_rate_points_to_rate_limit_none(self, cls, rate):
+        with pytest.raises(ValueError, match="rate_limit=None"):
+            cls(rate, capacity=2)
+
+    @pytest.mark.parametrize("cls", LIMITERS)
+    @pytest.mark.parametrize("capacity", [0, -1, float("nan")])
+    def test_bad_capacity_rejected(self, cls, capacity):
+        with pytest.raises(ValueError, match="rate_burst"):
+            cls(1, capacity=capacity)
+
+    @pytest.mark.parametrize("cls", LIMITERS)
+    def test_valid_settings_still_accepted(self, cls):
+        cls(0.5)
+        cls(1, capacity=None)
+        cls(1, capacity=0.5)
+
+    def test_sync_client_rejects_zero_rate_limit(self):
+        from kiwoom_client.base import BaseClient
+
+        with pytest.raises(ValueError, match="rate_limit=None"):
+            BaseClient("key", "secret", is_mock=True, rate_limit=0)
+
+    async def test_async_client_rejects_negative_rate_limit(self):
+        from kiwoom_client.base import AsyncBaseClient
+
+        with pytest.raises(ValueError, match="rate_limit=None"):
+            AsyncBaseClient("key", "secret", is_mock=True, rate_limit=-1)
+
+    def test_rate_limit_none_still_disables(self):
+        from kiwoom_client.base import BaseClient
+
+        client = BaseClient("key", "secret", is_mock=True, rate_limit=None)
+        try:
+            assert client._rate_limiter is None
+        finally:
+            client.close()
 
 
 class TestPerKeyRateLimiterFakeClock:
