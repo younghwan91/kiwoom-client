@@ -171,7 +171,7 @@ api = KiwoomAPI(app_key="...", app_secret="...", is_mock=True, token_cache="~/.c
 api = KiwoomAPI.from_env(is_mock=True)   # or set KIWOOM_TOKEN_CACHE=<path> (the CLI reads it too)
 ```
 
-- The file is written with mode 0600 and holds only the token and its expiry — never the app key or secret. Entries
+- The file is written with mode 0600 (on Windows, an ACL that admits only the current user) and holds only the token and its expiry — never the app key or secret. Entries
   are kept per server (live/mock) and per app key.
 - A token within 60 s of expiry is not reused. If a cached token is rejected (401), the client reissues as usual and
   updates the file.
