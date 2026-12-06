@@ -384,14 +384,10 @@ def resolve(target: Any) -> TRSpec:
 
 def _call_args(field_ids: Any, placeholder: str) -> str:
     """호출 예의 인자 문자열 — ``stk_cd="..."``. 파이썬 예약어 필드(미국주식 계좌 수익률 TR 의
-    ``from``)는 키워드 인자가 될 수 없어 끝에 ``**{"from": "..."}`` 로 모은다."""
-    import keyword
+    ``from``)는 끝에 밑줄을 붙인 ``from_="..."`` 로 쓴다 — 메서드가 ``from`` 으로 바꿔 보낸다."""
+    from kiwoom_client._keyword_fields import arg_name
 
-    plain = [f"{fid}={placeholder}" for fid in field_ids if not keyword.iskeyword(fid)]
-    reserved = [f'"{fid}": {placeholder}' for fid in field_ids if keyword.iskeyword(fid)]
-    if reserved:
-        plain.append("**{" + ", ".join(reserved) + "}")
-    return ", ".join(plain)
+    return ", ".join(f"{arg_name(fid)}={placeholder}" for fid in field_ids)
 
 
 def describe(target: Any) -> str:

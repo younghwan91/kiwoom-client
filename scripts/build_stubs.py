@@ -2,7 +2,8 @@
 
 런타임 메서드는 그대로 ``(self, cont_yn="N", next_key="", **kwargs)`` 다. 스텁은 같은 시그니처에
 카탈로그의 요청 필드를 키워드 전용 인자로 더해, IDE 자동완성과 mypy 가 필드명을 알게 한다.
-``**kwargs: Any`` 는 남겨서 카탈로그에 없는 필드도 지금처럼 넘길 수 있다. 필드는 모두
+``**kwargs: Any`` 는 남겨서 카탈로그에 없는 필드도 지금처럼 넘길 수 있다. 예약어 필드(``from``)는
+런타임이 받는 철자 ``from_`` 으로 낸다. 필드는 모두
 선택(``= ...``)이다 — 필수 여부는 독스트링과 ``validate_params`` 가 알려 준다.
 
 실행 (레포 루트):
@@ -15,13 +16,13 @@ from __future__ import annotations
 
 import argparse
 import inspect
-import keyword
 import sys
 import textwrap
 import unicodedata
 from pathlib import Path
 
 from kiwoom_client import spec
+from kiwoom_client._keyword_fields import arg_name
 from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 
 HEADER = (
@@ -63,12 +64,13 @@ def _docstring(summary: str, tr: spec.TRSpec, indent: str) -> str:
         lines += ["", "Args:"]
         for f in fields:
             mark = " (필수)" if f.required else ""
-            if keyword.iskeyword(f.id):
-                # 예약어 필드(usa21670 등의 ``from``)는 키워드 인자가 될 수 없다.
-                mark += f' — 예약어라 **{{"{f.id}": ...}} 로 넘긴다'
+            name = arg_name(f.id)
+            if name != f.id:
+                # 예약어 필드(usa21670 등의 ``from``)는 ``from_=`` 로 받아 ``from`` 으로 보낸다.
+                mark += f' — 요청 필드 "{f.id}", 예약어라 {name}= 로 넘긴다'
             desc = f" — {' '.join(f.desc.split())}" if f.desc else ""
             # 폭은 독스트링 들여쓰기까지 넣고 재고, 줄에는 Args 아래 들여쓰기만 남긴다.
-            wrapped = _wrap(f"{f.id}: {f.name}{mark}{desc}", indent + "    ", indent + "        ")
+            wrapped = _wrap(f"{name}: {f.name}{mark}{desc}", indent + "    ", indent + "        ")
             lines += [ln[len(indent):] for ln in wrapped]
     body = "\n".join(lines).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
     return textwrap.indent(f'"""{body}\n"""', indent)
@@ -76,12 +78,11 @@ def _docstring(summary: str, tr: spec.TRSpec, indent: str) -> str:
 
 def _method_stub(method_name: str, summary: str, tr: spec.TRSpec) -> str:
     params = ["self", 'cont_yn: str = "N"', 'next_key: str = ""']
-    fields = [
-        f for f in tr.request_fields if f.id not in _RESERVED and not keyword.iskeyword(f.id)
-    ]
-    if fields:
+    names = [arg_name(f.id) for f in tr.request_fields]
+    names = [n for n in names if n not in _RESERVED]
+    if names:
         params.append("*")
-        params += [f"{f.id}: str = ..." for f in fields]
+        params += [f"{n}: str = ..." for n in names]
     params.append("**kwargs: Any")
     args = "".join(f"        {p},\n" for p in params)
     return (

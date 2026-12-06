@@ -51,7 +51,7 @@ description: "키움증권 REST API 미국주식 계좌 TR 28개(usa21670·usa21
 미국주식 일별계좌수익률현황 (US Daily Account Return) · `POST /api/us/acnt`
 
 ```python
-api.us.account.daily_account_return(to=..., **{"from": ...})
+api.us.account.daily_account_return(from_=..., to=...)
 ```
 
 **요청**
@@ -90,7 +90,7 @@ api.us.account.daily_account_return(to=..., **{"from": ...})
 미국주식 월별계좌수익률현황 (US Monthly Account Return) · `POST /api/us/acnt`
 
 ```python
-api.us.account.monthly_account_return(to=..., **{"from": ...})
+api.us.account.monthly_account_return(from_=..., to=...)
 ```
 
 **요청**
@@ -129,7 +129,7 @@ api.us.account.monthly_account_return(to=..., **{"from": ...})
 미국주식 연도별계좌수익률현황 (US Yearly Account Return) · `POST /api/us/acnt`
 
 ```python
-api.us.account.yearly_account_return(to=..., **{"from": ...})
+api.us.account.yearly_account_return(from_=..., to=...)
 ```
 
 **요청**
@@ -168,7 +168,7 @@ api.us.account.yearly_account_return(to=..., **{"from": ...})
 미국주식 일별종목수익률현황 (US Daily Return by Stock) · `POST /api/us/acnt`
 
 ```python
-api.us.account.daily_stock_return(to=..., stk_cd=..., **{"from": ...})
+api.us.account.daily_stock_return(from_=..., to=..., stk_cd=...)
 ```
 
 **요청**
@@ -212,7 +212,7 @@ api.us.account.daily_stock_return(to=..., stk_cd=..., **{"from": ...})
 미국주식 월별종목수익률현황 (US Monthly Return by Stock) · `POST /api/us/acnt`
 
 ```python
-api.us.account.monthly_stock_return(to=..., stk_cd=..., **{"from": ...})
+api.us.account.monthly_stock_return(from_=..., to=..., stk_cd=...)
 ```
 
 **요청**
@@ -256,7 +256,7 @@ api.us.account.monthly_stock_return(to=..., stk_cd=..., **{"from": ...})
 미국주식 연도별종목수익률현황 (US Yearly Return by Stock) · `POST /api/us/acnt`
 
 ```python
-api.us.account.yearly_stock_return(to=..., stk_cd=..., **{"from": ...})
+api.us.account.yearly_stock_return(from_=..., to=..., stk_cd=...)
 ```
 
 **요청**
