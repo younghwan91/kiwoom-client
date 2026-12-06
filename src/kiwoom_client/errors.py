@@ -6,6 +6,7 @@
     ├── KiwoomAuthError              토큰 발급·폐기 실패 (/oauth2/*)
     ├── KiwoomWebSocketError         WebSocket 로그인·프로토콜 실패
     ├── KiwoomParamError             요청 필드 불일치 (validate_params="error", 보내기 전)
+    ├── KiwoomKeychainError          from_keychain() 이 OS 키체인에서 키를 못 읽음
     └── KiwoomAPIError               return_code != 0
         ├── KiwoomTokenError         토큰 거부 (return_code 3; 8003/8005/8010/8103)
         │   └── KiwoomServerMismatchError  모의/실전 키·토큰 불일치 (8030/8031)
@@ -29,6 +30,7 @@ Error codes: 키움 REST API 가이드 "오류코드" (https://openapi.kiwoom.co
 from __future__ import annotations
 
 from kiwoom_client._errors import KiwoomError, parse_error_code
+from kiwoom_client._keychain import KiwoomKeychainError
 from kiwoom_client.auth import KiwoomAuthError
 from kiwoom_client.base import (
     KiwoomAPIError,
@@ -47,6 +49,7 @@ __all__ = [
     "KiwoomAPIError",
     "KiwoomAuthError",
     "KiwoomError",
+    "KiwoomKeychainError",
     "KiwoomParamError",
     "KiwoomParamWarning",
     "KiwoomRateLimitError",

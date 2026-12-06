@@ -34,10 +34,11 @@ you choose.
 
 | Repository / package | Latest (uploaded) | Python | License | Stated in its README |
 |---|---|---|---|---|
-| [Kiwoom-Securities/Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · PyPI `kwcli` | `kwcli` 1.0.3 (2026-09) | ≥ 3.13 | Kiwoom's own license (use limited to Kiwoom OpenAPI) | Specs for 337 APIs (Korean **and US** stocks), 362 per-function examples, Postman collection, `kiwoomcli` CLI (setup and doctor, profiles, real-time `--named` output), two MCP servers (credential-free spec search, and execution; orders only when explicitly allowed). Tokens are cached on disk and shared across processes; no client-side throttling, the docs ask you to space calls out |
+| [Kiwoom-Securities/Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · PyPI `kwcli` | `kwcli` 1.0.3 (2026-09) | ≥ 3.13 | Apache-2.0 (`LICENSE.md`, `NOTICE`; checked 2026-12) | Specs for 337 APIs (Korean **and US** stocks), 362 per-function examples, Postman collection, `kiwoomcli` CLI (setup and doctor, profiles, real-time `--named` output), two MCP servers (credential-free spec search, and execution; orders only when explicitly allowed). Tokens are cached on disk and shared across processes; no client-side throttling, the docs ask you to space calls out |
 
 Published by Kiwoom itself, so it is the closest thing to the source of truth for the API, and it covers US stocks. Read
-the comparison below knowing that it overlaps with these official tools.
+the comparison below knowing that it overlaps with these official tools. A point-by-point comparison and how to move code over are in
+[How it differs from the official SDK](vs-official.md).
 
 ### MCP servers
 

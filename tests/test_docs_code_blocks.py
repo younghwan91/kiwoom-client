@@ -8,7 +8,8 @@ skills/**/*.md, Copilot·Cursor 규칙. (docs/superpowers/·docs/code_reviews/ �
 3. ``api.<모듈>.<메서드>(`` / ``api.<메서드>(`` / ``ws.<메서드>(`` 는 실제로 있는 이름이어야 한다
    — AI 가 문서를 보고 없는 메서드를 부르는 일을 막는다.
 4. ``from kiwoom_client... import X`` 의 X 는 실제로 있어야 한다.
-5. docs/·skills/·AGENTS.md 안의 ``KiwoomAPI(...)``/``AsyncKiwoomAPI(...)``/``*.from_env(...)`` 는
+5. docs/·skills/·AGENTS.md 안의 ``KiwoomAPI(...)``/``AsyncKiwoomAPI(...)``/``*.from_env(...)``/
+   ``*.from_keychain(...)`` 는
    ``is_mock=True`` 를 넘겨야 한다 — 기본값이 실서버라 복사해 돌리면 실계좌에 닿는다.
 6. 코드 블록 밖 본문(표·인라인 코드)의 ``api.<모듈>.<메서드>(`` 도 실제 이름이어야 하고,
    api_id(``ka10001`` 꼴)는 이 라이브러리나 공식 카탈로그(``kiwoom_client.spec``)에 있어야 한다.
@@ -237,7 +238,7 @@ def test_examples_construct_clients_in_mock_mode(block):
         ) or (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "from_env"
+            and node.func.attr in {"from_env", "from_keychain"}
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id in {"KiwoomAPI", "AsyncKiwoomAPI"}
             and not _is_mock_true(node)
