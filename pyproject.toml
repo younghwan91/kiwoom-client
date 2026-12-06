@@ -49,6 +49,11 @@ pandas = [
 mcp = [
     "mcp>=2.0,<3",
 ]
+# KiwoomAPI.from_keychain() — read keys stored by Kiwoom's official `kiwoomcli setup`.
+keychain = [
+    "keyring>=23",
+    "platformdirs>=3",
+]
 docs = [
     "mkdocs>=1.6,<2",
     "mkdocs-material>=9.5",
