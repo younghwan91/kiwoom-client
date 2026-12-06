@@ -130,6 +130,10 @@ Ask Claude Code "What's Samsung Electronics trading at?" to query live quotes. E
 
 ## Installation and prerequisites
 
+Requires Python **3.10+**.
+
+**1. Install**
+
 ```bash
 pip install kiwoom-client            # base
 pip install 'kiwoom-client[pandas]'  # adds to_dataframe()
@@ -137,13 +141,69 @@ pip install 'kiwoom-client[mcp]'     # adds the MCP server
 uv add kiwoom-client                 # if you use uv
 ```
 
-Requires Python **3.10+**. See [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example) for environment variables.
+**2. Keys** — create a `.env` in your working folder (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)). No key yet? Skip this step and run the demo.
+
+```bash
+KIWOOM_APP_KEY=your_app_key
+KIWOOM_APP_SECRET=your_app_secret
+KIWOOM_IS_MOCK=true
+```
+
+**3. Run**
+
+```bash
+kiwoom --demo quote 삼성전자                     # a quote on synthetic data, no key
+kiwoom --env-file .env --mock quote 삼성전자     # a quote with a mock-trading key (read-only CLI)
+python my_script.py                              # a script that calls KiwoomAPI.from_env(".env", is_mock=True)
+uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp doctor   # check the MCP server config (does not start it)
+```
 
 | | Live | Mock |
 |---|---|---|
 | `is_mock` | `False` (default) | `True` |
 | REST URL | `https://api.kiwoom.com` | `https://mockapi.kiwoom.com` |
 | WebSocket URL | `wss://api.kiwoom.com:10000` | `wss://mockapi.kiwoom.com:10000` |
+
+### Key settings
+
+Arguments of `KiwoomAPI(...)`, `AsyncKiwoomAPI(...)` and `from_env(...)`. The defaults work as they are.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `is_mock` | `False` | `True` for the mock-trading server. **The default is the live server** |
+| `rate_limit` · `rate_burst` | `1.0` · `2` | Requests per second and burst, per TR. `rate_limit=None` turns it off |
+| `max_retries` · `retry_backoff` | `3` · `1.1` | Retries on HTTP 429 / `return_code 5`, and the base wait in seconds (grows per attempt) |
+| `timeout` | `30` | HTTP timeout in seconds for API and token requests |
+| `expiry_margin` | `60` | Reissue the token this many seconds before it expires |
+| `token_cache` | none | JSON file (0600) to keep the token in, so the next run reuses it |
+| `validate_params` | `False` | `"warn"` or `"error"` checks request fields against the official spec before sending |
+
+| Environment variable | Meaning |
+|---|---|
+| `KIWOOM_APP_KEY` · `KIWOOM_APP_SECRET` | App key and secret (read by `from_env` and the MCP server) |
+| `KIWOOM_IS_MOCK` | `true` for mock trading. Left empty: the live server, with a warning |
+| `KIWOOM_TOKEN_CACHE` | `token_cache` for `from_env` |
+| `KIWOOM_MCP_*` | MCP server mode, toolsets, order limits, audit log — see the [MCP server docs](https://younghwan91.github.io/kiwoom-client/en/mcp/) |
+
+The full list, and where each value is read, is in [ARCHITECTURE.md](https://github.com/younghwan91/kiwoom-client/blob/main/ARCHITECTURE.md) (Korean).
+
+## Project layout
+
+```text
+src/kiwoom_client/
+├── __init__.py      KiwoomAPI · AsyncKiwoomAPI
+├── base.py          requests, retries, rate limiting, error mapping
+├── auth.py          token issue, refresh, cache
+├── websocket.py     real-time WebSocket
+├── parsing.py       to_dataframe · to_ohlcv
+├── domestic/        15 REST modules (one method per TR)
+├── spec/            TR request/response field catalog and validation
+├── demo/            keyless synthetic server (demo mode)
+└── mcp/             MCP server, intent tools, order safety
+tests/  examples/  docs/  scripts/  mcpb/
+```
+
+The request path, module dependencies and external interfaces are in [ARCHITECTURE.md](https://github.com/younghwan91/kiwoom-client/blob/main/ARCHITECTURE.md). The dev setup and test commands are in [CONTRIBUTING.md](https://github.com/younghwan91/kiwoom-client/blob/main/CONTRIBUTING.md).
 
 ## Caveats
 
