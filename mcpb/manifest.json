@@ -30,7 +30,8 @@
         "KIWOOM_IS_MOCK": "${user_config.is_mock}",
         "KIWOOM_MCP_MODE": "${user_config.mode}",
         "KIWOOM_MCP_TOOLSETS": "${user_config.toolsets}",
-        "KIWOOM_MCP_DEMO": "${user_config.demo}"
+        "KIWOOM_MCP_DEMO": "${user_config.demo}",
+        "KIWOOM_MCP_ALLOW_LIVE_ORDERS": "false"
       }
     }
   },
