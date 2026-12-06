@@ -40,4 +40,5 @@ repos:
         name: .env · uv.lock · .coverage 커밋 금지
         language: fail
         entry: 커밋하면 안 되는 파일이다 (.env 는 실키, uv.lock 은 라이브러리라 커밋하지 않음)
-        files: (^|/)(\.env|uv\.lock|\.coverage(\..*)?)$
+        files: (^|/)(\.env(\..*)?|uv\.lock|\.coverage(\..*)?)$
+        exclude: (^|/)\.env\.example$
