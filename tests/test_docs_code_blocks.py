@@ -32,6 +32,7 @@ import pytest
 from kiwoom_client import AsyncKiwoomAPI, KiwoomAPI, KiwoomWebSocket
 from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry
 from kiwoom_client.base import BaseClient
+from kiwoom_client.overseas import US_MODULE_NAMES
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -148,6 +149,9 @@ def _module_methods() -> dict[str, set[str]]:
     for name in MODULE_NAMES:
         obj = getattr(registry, name)
         out[name] = {m for m in dir(obj) if not m.startswith("_")}
+    for name in US_MODULE_NAMES:  # api.us.<name> — 키는 "us.<name>"
+        obj = getattr(registry.us, name)
+        out[f"us.{name}"] = {m for m in dir(obj) if not m.startswith("_")}
     # README 가 연속조회에 쓰는 저수준 클라이언트.
     out["_client"] = {m for m in dir(BaseClient) if not m.startswith("_")}
     return out
@@ -179,7 +183,10 @@ def test_referenced_api_names_exist(block):
     tree = _tree(block)
     unknown = []
     for _, chain in _attribute_calls(tree):
-        if chain[0] == "api" and len(chain) == 3:
+        if chain[:2] == ("api", "us") and len(chain) == 4:
+            if f"us.{chain[2]}" not in _METHODS or chain[3] not in _METHODS[f"us.{chain[2]}"]:
+                unknown.append(".".join(chain))
+        elif chain[0] == "api" and len(chain) == 3 and chain[1] != "us":
             module, method = chain[1], chain[2]
             if module not in _METHODS or method not in _METHODS[module]:
                 unknown.append(".".join(chain))
@@ -243,8 +250,8 @@ def test_examples_construct_clients_in_mock_mode(block):
     )
 
 
-_INLINE_CALL = re.compile(r"\bapi\.([a-z_]+)\.([a-z_0-9]+)\(")
-_API_ID = re.compile(r"\bk[at]\d{5}\b")
+_INLINE_CALL = re.compile(r"\bapi\.((?:us\.)?[a-z_]+)\.([a-z_0-9]+)\(")
+_API_ID = re.compile(r"\b(?:k[at]\d{5}|us[at]\d{5})\b")
 
 
 def _known_api_ids() -> set[str]:

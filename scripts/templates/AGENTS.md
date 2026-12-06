@@ -4,7 +4,8 @@ Instructions for AI coding agents (Codex, Claude Code, Cursor, Copilot, …) tha
 someone's code, or **work on** this repository. Humans: see [README](README.md) and [CONTRIBUTING](CONTRIBUTING.md).
 
 kiwoom-client is a Python client for the Kiwoom Securities (키움증권) REST API and WebSocket —
-$n_rest REST endpoints, $n_cs condition-search calls, $n_rt real-time types. It can place **real orders on a real
+$n_rest domestic REST endpoints, $n_us US-stock (미국주식, `api.us.*`, not yet verified against the live server)
+REST endpoints, $n_cs condition-search calls, $n_rt real-time types. It can place **real orders on a real
 brokerage account**, so the safety rules below come first.
 
 ## Writing code that uses kiwoom-client

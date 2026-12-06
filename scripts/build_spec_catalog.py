@@ -34,8 +34,8 @@ SOURCE_PATH = "kiwoom/_data/kiwoom_api_spec.json"
 #: 공식 저장소 main 의 고정 커밋 (2026-11-05 push). 올릴 때 여기만 바꾼다.
 SOURCE_COMMIT = "c7a3d25449ed4b4238bef378780c41103c67b9e9"
 
-#: 카탈로그에 넣는 메뉴 최상위 구분. 미국주식은 이 라이브러리가 감싸지 않아 뺀다.
-MARKETS = ("국내주식", "OAuth 인증")
+#: 카탈로그에 넣는 메뉴 최상위 구분. 미국주식은 ``kiwoom_client.overseas`` (``api.us``) 가 감싼다.
+MARKETS = ("국내주식", "OAuth 인증", "미국주식")
 
 SCHEMA_VERSION = 1
 

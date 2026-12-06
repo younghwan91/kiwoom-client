@@ -27,14 +27,14 @@ Things change; check the official repository before you decide.
 | Response handling | Examples print a `pandas.DataFrame` | `to_dataframe()`, `to_number()`, `to_ohlcv()` as library functions |
 | Key storage | `kiwoomcli setup` stores keys in the OS keychain | Environment / `.env`, and `from_keychain()` reads the official keychain entries |
 | Without a key | `kiwoom-spec-mcp`: API spec search and sample code | `KiwoomAPI.demo()`, `kiwoom --demo`, `kiwoom-client-mcp --demo` — synthetic prices and paper trading |
-| APIs covered | 337 (206 domestic stocks · 129 US stocks · 2 OAuth) | 182 domestic REST endpoints · 4 condition-search calls · 19 real-time types. US stocks: planned (in progress) |
+| APIs covered | 337 (206 domestic stocks · 129 US stocks · 2 OAuth) | 182 domestic REST endpoints · 4 condition-search calls · 19 real-time types · 121 US-stock REST endpoints (`api.us.*`, not yet verified against the live server; US real-time not yet) |
 | Examples | 362 function-named examples, a Postman collection | [Cookbook](cookbook/index.md), [tutorial](tutorials/condition-alert-bot.md); tests run the docs code |
 | License | Apache-2.0 (`LICENSE.md`, `NOTICE`; the "Kiwoom" marks excluded) | MIT |
 
 ## When the official SDK is the better pick
 
 - You need **a tool Kiwoom maintains itself**. It is the closest to the canonical API spec.
-- You need the **US stock APIs** today. kiwoom-client's US stock support is in progress.
+- You need **US real-time data** or US stock calls already verified against the live server. kiwoom-client wraps the 121 US REST endpoints, but has not verified them live and has no US real-time yet.
 - You want a **CLI that queries and places orders** from the terminal. kiwoom-client's `kiwoom` CLI is read-only.
 - **Keeping keys out of files** matters most. The official CLI stores them in the OS keychain from the start. kiwoom-client
   does not store keys; it can only read the ones the official CLI stored (below).

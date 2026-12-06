@@ -17,7 +17,7 @@ def _anchors(path: Path) -> set[str]:
 
 def test_every_rest_method_has_a_reference_section():
     for (module, method), api_id in spec.endpoint_index().items():
-        page = DOCS / "reference" / f"{module}.md"
+        page = DOCS / "reference" / f"{module.replace('.', '_')}.md"
         assert api_id.lower() in _anchors(page), f"{module}.{method} ({api_id})"
         assert f"`{method}()`" in page.read_text(encoding="utf-8")
 

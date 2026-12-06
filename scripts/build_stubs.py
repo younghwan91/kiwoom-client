@@ -7,7 +7,7 @@
 
 실행 (레포 루트):
 
-    uv run python scripts/build_stubs.py          # src/kiwoom_client/domestic/*.pyi 를 쓴다
+    uv run python scripts/build_stubs.py          # domestic/*.pyi·overseas/*.pyi 를 쓴다
     uv run python scripts/build_stubs.py --check  # 다르면 1 (tests/test_stubs.py 도 같은 검사)
 """
 
@@ -15,16 +15,14 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import keyword
 import sys
 import textwrap
 import unicodedata
 from pathlib import Path
 
 from kiwoom_client import spec
-from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry
-
-ROOT = Path(__file__).resolve().parent.parent
-DOMESTIC = ROOT / "src" / "kiwoom_client" / "domestic"
+from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 
 HEADER = (
     "# 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.\n"
@@ -65,6 +63,9 @@ def _docstring(summary: str, tr: spec.TRSpec, indent: str) -> str:
         lines += ["", "Args:"]
         for f in fields:
             mark = " (필수)" if f.required else ""
+            if keyword.iskeyword(f.id):
+                # 예약어 필드(usa21670 등의 ``from``)는 키워드 인자가 될 수 없다.
+                mark += f' — 예약어라 **{{"{f.id}": ...}} 로 넘긴다'
             # 폭은 독스트링 들여쓰기까지 넣고 재고, 줄에는 Args 아래 들여쓰기만 남긴다.
             wrapped = _wrap(f"{f.id}: {f.name}{mark}", indent + "    ", indent + "        ")
             lines += [ln[len(indent):] for ln in wrapped]
@@ -74,7 +75,9 @@ def _docstring(summary: str, tr: spec.TRSpec, indent: str) -> str:
 
 def _method_stub(method_name: str, summary: str, tr: spec.TRSpec) -> str:
     params = ["self", 'cont_yn: str = "N"', 'next_key: str = ""']
-    fields = [f for f in tr.request_fields if f.id not in _RESERVED]
+    fields = [
+        f for f in tr.request_fields if f.id not in _RESERVED and not keyword.iskeyword(f.id)
+    ]
     if fields:
         params.append("*")
         params += [f"{f.id}: str = ..." for f in fields]
@@ -91,7 +94,7 @@ def render_module(module_name: str) -> tuple[Path, str]:
     registry: ModuleRegistry = ModuleRegistry()
     registry._client = object()  # type: ignore[assignment]
     registry._init_modules()
-    module_obj = getattr(registry, module_name)
+    module_obj = module_at(registry, module_name)
     cls = type(module_obj)
     path = Path(inspect.getfile(cls)).with_suffix(".pyi")
 
@@ -115,7 +118,7 @@ def render_module(module_name: str) -> tuple[Path, str]:
 
 
 def render_all() -> dict[Path, str]:
-    return dict(render_module(m) for m in MODULE_NAMES if m != "condition_search")
+    return dict(render_module(m) for m in REST_MODULE_PATHS)
 
 
 def main(argv: list[str] | None = None) -> int:

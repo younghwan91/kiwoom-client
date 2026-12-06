@@ -8,7 +8,8 @@ description: Write, run and debug Python code that uses kiwoom-client, the clien
 # kiwoom-client
 
 `kiwoom-client` (`pip install kiwoom-client`, import `kiwoom_client`) wraps the Kiwoom Securities REST API:
-182 REST endpoints as methods on `api.<module>`, 4 condition-search calls and 19 real-time types over
+182 domestic REST endpoints as methods on `api.<module>`, 121 US-stock (미국주식) REST endpoints on
+`api.us.<module>` (not yet verified against the live server), 4 condition-search calls and 19 real-time types over
 one WebSocket, with automatic token refresh, per-TR rate limiting and string-to-number parsing.
 
 **It can place real orders on a real brokerage account.** Read the rules before writing any call.
@@ -18,7 +19,7 @@ one WebSocket, with automatic token refresh, per-TR rate limiting and string-to-
 - `KiwoomAPI(app_key, app_secret, is_mock=False)` — **`is_mock` defaults to `False`, the live server.** Pass `is_mock=True` for paper trading (모의투자, mockapi.kiwoom.com). Live and paper keys are different; a key used against the wrong server is rejected (Kiwoom error 8030/8031, raised as `KiwoomServerMismatchError`).
 - `KiwoomAPI.from_env(is_mock=True)` reads `KIWOOM_APP_KEY` / `KIWOOM_APP_SECRET` / `KIWOOM_IS_MOCK` (the same variables as the MCP server). Never hard-code or print keys.
 - Keys saved by Kiwoom's official CLI (`kiwoomcli setup`, OS keychain): `KiwoomAPI.from_keychain(is_mock=True)` or `from_keychain(profile="<alias>")` — needs `pip install "kiwoom-client[keychain]"`, raises `KiwoomKeychainError` instead of guessing the live server.
-- `api.order.*` and `api.credit_order.*` place **real, irreversible orders** when `is_mock=False`. Nothing in the Python API blocks them; only the MCP server has an opt-in guard (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`). Do not run order code against a live account unless the user explicitly asks.
+- `api.order.*`, `api.credit_order.*` and `api.us.order.*` (US stocks) place **real, irreversible orders** when `is_mock=False`, and `api.us.currency_exchange.request_exchange` (ust31302) really exchanges currency. Nothing in the Python API blocks them; only the MCP server has an opt-in guard (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`). Do not run order code against a live account unless the user explicitly asks.
 - `api.logout()` revokes the access token. Other processes sharing the same app key may lose their session — do not call it casually.
 - Every REST method has the same signature `(cont_yn="N", next_key="", **fields)`. Pass Kiwoom's own request field names as keyword arguments with **string** values (`stk_cd="005930"`, `ord_qty="10"`). Find the method for an api_id (`ka10081`) or a Korean TR name in the endpoint reference; look fields up with `kiwoom_client.spec.get("ka10081").required_fields` or Kiwoom's guide. Do not invent method names.
 - Coded fields have named constants in `kiwoom_client.codes` (`OrderType.LIMIT`, `Exchange.KRX`, …).

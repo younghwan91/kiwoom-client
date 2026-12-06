@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from kiwoom_client import spec  # noqa: E402
-from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry  # noqa: E402
+from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at  # noqa: E402
+from kiwoom_client.overseas import USStock  # noqa: E402
 
 REFERENCE_DIR = "docs/reference"
 OFFICIAL_PORTAL = "https://openapi.kiwoom.com"
@@ -28,21 +29,32 @@ GENERATED_NOTE = (
     "<!-- 자동 생성 파일 — 손으로 고치지 마세요. "
     "`python scripts/gen_docs.py` 가 TR 카탈로그(kiwoom_client.spec)로 다시 만듭니다. -->"
 )
-ORDER_MODULES = frozenset({"order", "credit_order"})
+ORDER_MODULES = frozenset({"order", "credit_order", "us.order"})
+#: 실계좌에서 돈을 움직이는 미국주식 TR 중 주문 모듈 밖에 있는 것 (환전 신청).
+LIVE_API_IDS = frozenset({"ust31302"})
+US_NOTE = (
+    "> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 (not yet verified against the live "
+    "server). MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다."
+)
 
 
 def rest_modules() -> list[str]:
-    return [m for m in MODULE_NAMES if m != "condition_search"]
+    """국내 모듈 다음 미국주식 모듈 (``"us.chart"``)."""
+    return list(REST_MODULE_PATHS)
 
 
 def module_title(module: str) -> str:
-    """모듈 프로퍼티 독스트링 ``"계좌 (Account) endpoints."`` → ``"계좌 (Account)"``"""
-    doc = inspect.getdoc(getattr(ModuleRegistry, module)) or module
-    return doc.splitlines()[0].removesuffix(".").removesuffix(" endpoints").strip()
+    """모듈 프로퍼티 독스트링 ``"계좌 (Account) endpoints."`` → ``"계좌 (Account)"``
+    (미국주식은 ``"미국주식 계좌 (US Account)"``)."""
+    owner, _, name = module.rpartition(".")
+    cls = USStock if owner == "us" else ModuleRegistry
+    doc = inspect.getdoc(getattr(cls, name)) or module
+    return doc.splitlines()[0].split(" endpoints")[0].removesuffix(".").strip()
 
 
 def page_path(module: str) -> str:
-    return f"{REFERENCE_DIR}/{module}.md"
+    """``"chart"`` → ``reference/chart.md``, ``"us.chart"`` → ``reference/us_chart.md``."""
+    return f"{REFERENCE_DIR}/{module.replace('.', '_')}.md"
 
 
 def anchor_link(module: str, api_id: str, *, from_dir: str = "docs") -> str:
@@ -74,7 +86,7 @@ def _methods(module: str) -> list[tuple[str, str, spec.TRSpec]]:
     registry: ModuleRegistry = ModuleRegistry()
     registry._client = object()  # type: ignore[assignment]
     registry._init_modules()
-    module_obj = getattr(registry, module)
+    module_obj = module_at(registry, module)
     index = spec.endpoint_index()
     out = []
     for name, method in inspect.getmembers(module_obj, inspect.ismethod):
@@ -132,13 +144,21 @@ def render_module(module: str) -> str:
             "> ⚠️ **실주문 모듈입니다.** `is_mock=False`(기본값)면 실계좌에 주문이 나갑니다.",
             "",
         ]
+    if any(tr.api_id in LIVE_API_IDS for _name, _first, tr in methods):
+        live = ", ".join(f"`{tr.api_id}`" for _n, _f, tr in methods if tr.api_id in LIVE_API_IDS)
+        lines += [
+            f"> ⚠️ {live} 는 `is_mock=False`(기본값)면 실계좌에서 실제로 환전합니다.",
+            "",
+        ]
+    if module.startswith("us."):
+        lines += [US_NOTE, ""]
     lines += ["| api_id | 메서드 | 이름 |", "|---|---|---|"]
     for name, _first, tr in methods:
         lines.append(f"| [`{tr.api_id}`](#{tr.api_id.lower()}) | `{name}()` | {_cell(tr.name)} |")
     lines.append("")
 
     for name, first, tr in methods:
-        required = ", ".join(f"{fid}=..." for fid in tr.required_fields)
+        required = spec._call_args(tr.required_fields, "...")
         lines += [
             f'<a id="{tr.api_id.lower()}"></a>',
             "",
@@ -188,7 +208,8 @@ def render_index() -> str:
     ]
     for module in rest_modules():
         lines.append(
-            f"| [`api.{module}`]({module}.md) | {module_title(module)} | {len(_methods(module))} |"
+            f"| [`api.{module}`]({Path(page_path(module)).name}) | {module_title(module)} | "
+            f"{len(_methods(module))} |"
         )
     lines.append("")
     return "\n".join(lines)

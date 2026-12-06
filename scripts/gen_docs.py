@@ -5,8 +5,8 @@
     python scripts/gen_docs.py --check   # 어긋난 파일이 있으면 목록을 찍고 1 로 끝난다
 
 목록은 네트워크 없이 코드에서만 뽑는다:
-- REST: ``kiwoom_client._registry.MODULE_NAMES`` 의 각 모듈 메서드를 기록용 가짜 클라이언트로
-  불러 ``(resource_url, api_id)`` 를 받아 적는다. 이름은 docstring 첫 줄
+- REST: ``kiwoom_client._registry.REST_MODULE_PATHS`` (국내 + ``us.*``) 의 각 모듈 메서드를
+  기록용 가짜 클라이언트로 불러 ``(resource_url, api_id)`` 를 받아 적는다. 이름은 docstring 첫 줄
   ``"한글명 (English Name)"`` 에서 나눈다.
 - 조건검색: ``ConditionSearch`` 메서드가 만드는 페이로드의 ``trnm``
 - 실시간: ``kiwoom_client.websocket.REALTIME_TYPES``
@@ -32,7 +32,12 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 sys.path.insert(0, str(ROOT / "src"))
 
-from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry  # noqa: E402
+from kiwoom_client._registry import (  # noqa: E402
+    MODULE_NAMES,
+    REST_MODULE_PATHS,
+    ModuleRegistry,
+    module_at,
+)
 from kiwoom_client.domestic.condition_search import ConditionSearch  # noqa: E402
 from kiwoom_client.websocket import REALTIME_TYPES  # noqa: E402
 
@@ -48,6 +53,17 @@ WS_MODULES = frozenset({"condition_search"})
 #: 실주문 모듈. MCP 서버는 실전 계좌에서 opt-in 없이는 이 도구들을 등록하지 않는다
 #: (``kiwoom_client.mcp.tools.GUARDED_MODULES`` 와 같아야 한다 — 테스트가 본다).
 ORDER_MODULES = frozenset({"order", "credit_order"})
+
+#: 미국주식 실주문·실환전 — 문서에 ⚠️ 를 단다. 미국주식은 MCP 도구가 아니라 가드 목록과는 따로 둔다.
+US_LIVE_MODULES = frozenset({"us.order"})
+#: 그 가운데 ⚠️ 를 다는 TR — 주문가능수량(ust31490)은 조회라 뺀다.
+US_LIVE_API_IDS = frozenset({"ust20000", "ust20001", "ust20002", "ust20003", "ust31302"})
+
+#: 미국주식 모듈 공통 안내 — 표마다 붙인다.
+US_UNVERIFIED = (
+    "> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 "
+    "확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다."
+)
 
 #: 모듈 제목 (한글, English). 표의 순서는 MODULE_NAMES 를 따른다.
 MODULE_TITLES: dict[str, tuple[str, str]] = {
@@ -66,6 +82,16 @@ MODULE_TITLES: dict[str, tuple[str, str]] = {
     "condition_search": ("조건검색", "Condition search"),
     "elw": ("ELW", "ELW"),
     "etf": ("ETF", "ETF"),
+    "us.account": ("미국주식 계좌", "US account"),
+    "us.stock_info": ("미국주식 종목정보", "US stock info"),
+    "us.market": ("미국주식 시세", "US market"),
+    "us.chart": ("미국주식 차트", "US chart"),
+    "us.order": ("미국주식 주문", "US order"),
+    "us.ranking": ("미국주식 순위정보", "US ranking"),
+    "us.sector": ("미국주식 업종", "US sector"),
+    "us.investment_info": ("미국주식 투자정보", "US investment info"),
+    "us.watchlist": ("미국주식 관심종목", "US watchlist"),
+    "us.currency_exchange": ("미국주식 환전", "US currency exchange"),
 }
 
 _DOC_NAME = re.compile(r"^(?P<ko>.*?)\s*\((?P<en>[^()]*(?:\([^()]*\)[^()]*)*)\)\s*\.?$")
@@ -92,8 +118,14 @@ class Endpoint:
         return f"{self.module}_{self.method}"
 
     @property
+    def is_us(self) -> bool:
+        """미국주식 (``api.us.*``) — MCP 도구가 아니다."""
+        return self.module.startswith("us.")
+
+    @property
     def is_order(self) -> bool:
-        return self.module in ORDER_MODULES
+        """실주문(미국주식은 실환전 포함) — 문서에 ⚠️ 를 단다."""
+        return self.module in ORDER_MODULES or self.api_id in US_LIVE_API_IDS
 
 
 @dataclass(frozen=True)
@@ -152,14 +184,12 @@ def _registry() -> ModuleRegistry[Any]:
 
 
 def rest_endpoints() -> list[Endpoint]:
-    """REST 엔드포인트 전부, MODULE_NAMES 순서·모듈 안에서는 api_id 순."""
+    """REST 엔드포인트 전부, REST_MODULE_PATHS 순서(국내 다음 미국)·모듈 안에서는 api_id 순."""
     registry = _registry()
     out: list[Endpoint] = []
-    for module in MODULE_NAMES:
-        if module in WS_MODULES:
-            continue
+    for module in REST_MODULE_PATHS:
         found = []
-        for name, fn in _public_methods(getattr(registry, module)):
+        for name, fn in _public_methods(module_at(registry, module)):
             url, api_id = fn()
             ko, en = split_doc_name(fn)
             found.append(Endpoint(module, name, api_id, url, ko, en))
@@ -204,17 +234,25 @@ def _api_id_link(ep: Endpoint) -> str:
     return f"[`{ep.api_id}`]({gen_reference.anchor_link(ep.module, ep.api_id)})"
 
 
+def _anchor(module: str) -> str:
+    return module.replace(".", "-")
+
+
 def render_endpoints() -> str:
     eps = rest_endpoints()
+    n_dom = sum(not ep.is_us for ep in eps)
+    n_us = len(eps) - n_dom
     calls = ws_calls()
     by_module: dict[str, list[Endpoint]] = {}
     for ep in eps:
         by_module.setdefault(ep.module, []).append(ep)
+    modules = [*MODULE_NAMES, *(m for m in REST_MODULE_PATHS if m.startswith("us."))]
 
     lines: list[str] = [
         *gen_reference.front_matter(
-            f"키움 REST API 엔드포인트 전체 목록 — TR {len(eps)}개·조건검색·실시간",
-            f"kiwoom-client 가 감싼 키움증권 REST API {len(eps)}개"
+            f"키움 REST API 엔드포인트 전체 목록 — 국내 TR {n_dom}개·미국주식 {n_us}개"
+            "·조건검색·실시간",
+            f"kiwoom-client 가 감싼 키움증권 REST API 국내주식 {n_dom}개·미국주식 {n_us}개"
             "(api_id·한글 TR 이름·파이썬 메서드·MCP 도구 이름), "
             f"조건검색 {len(calls)}종, 실시간 시세 {len(REALTIME_TYPES)}종을 코드에서 뽑은 표.",
         ),
@@ -222,8 +260,9 @@ def render_endpoints() -> str:
         "",
         GENERATED_NOTE,
         "",
-        f"kiwoom-client 가 감싼 키움 REST API **{len(eps)}개**, 조건검색 **{len(calls)}종**, "
-        f"실시간 시세 **{len(REALTIME_TYPES)}종**을 코드에서 그대로 뽑은 표입니다.",
+        f"kiwoom-client 가 감싼 키움 REST API 국내주식 **{n_dom}개**·미국주식 **{n_us}개**, "
+        f"조건검색 **{len(calls)}종**, 실시간 시세 **{len(REALTIME_TYPES)}종**을 코드에서 "
+        "그대로 뽑은 표입니다.",
         "",
         "- **api_id** 는 키움 공식 가이드의 TR 코드(`ka10001` 등)와 같습니다. 이 페이지에서 "
         "`Ctrl+F` 로 api_id·한글 TR 이름·메서드 이름 어느 것으로든 찾을 수 있습니다.",
@@ -231,8 +270,12 @@ def render_endpoints() -> str:
         "요청 필드는 키워드 인자로 그대로 넘기면 본문(JSON)이 됩니다 — api_id 를 누르면 그 TR 의 "
         "요청·응답 필드가 있는 [필드 레퍼런스](reference/index.md)로 갑니다 "
         f"(원문: [키움 REST API 가이드]({OFFICIAL_GUIDE})).",
-        "- **MCP 도구 이름**은 `<모듈>_<메서드>` 입니다 (예: `stock_info_basic_stock_info`).",
-        "- ⚠️ 표시는 **실주문**입니다. `is_mock=False`(기본값) 로 부르면 실계좌에서 체결됩니다.",
+        "- **MCP 도구 이름**은 `<모듈>_<메서드>` 입니다 (예: `stock_info_basic_stock_info`). "
+        "미국주식(`api.us.*`)은 MCP 도구가 아닙니다.",
+        "- ⚠️ 표시는 **실주문**(미국주식은 환전 신청 포함)입니다. `is_mock=False`(기본값) 로 부르면 "
+        "실계좌에서 체결됩니다.",
+        "- 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — "
+        "not yet verified against the live server.",
         "",
         "```python",
         "from kiwoom_client import KiwoomAPI",
@@ -246,7 +289,7 @@ def render_endpoints() -> str:
         "| 모듈 | 이름 | 개수 | URL |",
         "|---|---|---:|---|",
     ]
-    for module in MODULE_NAMES:
+    for module in modules:
         title = module_title(module)
         if module in WS_MODULES:
             lines.append(
@@ -256,7 +299,7 @@ def render_endpoints() -> str:
         group = by_module.get(module, [])
         urls = sorted({ep.url for ep in group})
         lines.append(
-            f"| [`api.{module}`](#{module}) | {title} | {len(group)} | "
+            f"| [`api.{module}`](#{_anchor(module)}) | {title} | {len(group)} | "
             + ", ".join(f"`{u}`" for u in urls)
             + " |"
         )
@@ -266,8 +309,13 @@ def render_endpoints() -> str:
     )
     lines.append("")
 
-    for module in MODULE_NAMES:
-        lines += [f'<a id="{module}"></a>', "", f"## `api.{module}` — {module_title(module)}", ""]
+    for module in modules:
+        lines += [
+            f'<a id="{_anchor(module)}"></a>',
+            "",
+            f"## `api.{module}` — {module_title(module)}",
+            "",
+        ]
         if module in WS_MODULES:
             lines += [
                 "REST 가 아니라 WebSocket 으로 보냅니다. 메서드는 요청 페이로드(dict)만 만들고, "
@@ -293,6 +341,20 @@ def render_endpoints() -> str:
                 "MCP 서버는 실전 계좌에서 `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true` 가 아니면 "
                 "이 도구들을 등록하지 않지만, 파이썬에서 직접 부르는 호출은 막지 않습니다.",
             ]
+        if module in US_LIVE_MODULES:
+            lines += [
+                "",
+                "> ⚠️ **실주문 모듈입니다.** `is_mock=False`(기본값)면 실계좌에 미국주식 주문이 "
+                "나갑니다. 파이썬에서 직접 부르는 호출은 막지 않습니다.",
+            ]
+        if any(ep.api_id == "ust31302" for ep in group):
+            lines += [
+                "",
+                "> ⚠️ `ust31302`(환전 신청)는 `is_mock=False`(기본값)면 실계좌에서 "
+                "실제로 환전합니다.",
+            ]
+        if module.startswith("us."):
+            lines += ["", US_UNVERIFIED]
         lines += ["", "| api_id | 메서드 | 이름 | English |", "|---|---|---|---|"]
         for ep in group:
             mark = "⚠️ " if ep.is_order else ""
@@ -389,7 +451,14 @@ def template(name: str, **values: object) -> str:
 
 
 def _counts() -> dict[str, int]:
-    return {"n_rest": len(rest_endpoints()), "n_cs": len(ws_calls()), "n_rt": len(REALTIME_TYPES)}
+    eps = rest_endpoints()
+    n_us = sum(ep.is_us for ep in eps)
+    return {
+        "n_rest": len(eps) - n_us,
+        "n_us": n_us,
+        "n_cs": len(ws_calls()),
+        "n_rt": len(REALTIME_TYPES),
+    }
 
 
 def usage_rules() -> str:
@@ -643,7 +712,9 @@ def endpoint_list_lines(level: int) -> list[str]:
         f"{h} REST endpoints ({len(eps)})",
         "",
         "Format: `api_id` `api.<module>.<method>()` — 한글 TR 이름 (English) [POST url]. "
-        "⚠️ = places a real order when `is_mock=False`.",
+        "⚠️ = places a real order (or a real currency exchange) when `is_mock=False`. "
+        "`api.us.*` (US stocks, 미국주식) is not yet verified against the live server and is not "
+        "exposed as MCP tools.",
     ]
     current = None
     for ep in eps:

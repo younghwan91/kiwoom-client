@@ -221,14 +221,15 @@ class _Recorder:
 
 @lru_cache(maxsize=1)
 def endpoint_index() -> Mapping[tuple[str, str], str]:
-    """``(모듈 이름, 메서드 이름) → api_id`` — REST 모듈 메서드 전부.
+    """``(모듈 경로, 메서드 이름) → api_id`` — REST 모듈 메서드 전부.
 
+    모듈 경로는 국내면 ``"chart"``, 미국주식이면 ``"us.chart"`` (``api.us.chart``) 다.
     소스를 파싱하지 않고 각 메서드를 기록용 가짜 클라이언트로 한 번씩 불러 얻는다
     (네트워크 없음). 조건검색(WebSocket)은 api_id 가 아니라 trnm 이라 뺀다.
     """
     import inspect
 
-    from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry
+    from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 
     recorder = _Recorder()
     registry: ModuleRegistry[Any] = ModuleRegistry()
@@ -236,10 +237,8 @@ def endpoint_index() -> Mapping[tuple[str, str], str]:
     registry._init_modules()
 
     index: dict[tuple[str, str], str] = {}
-    for module_name in MODULE_NAMES:
-        if module_name == "condition_search":
-            continue
-        module_obj = getattr(registry, module_name)
+    for module_name in REST_MODULE_PATHS:
+        module_obj = module_at(registry, module_name)
         for method_name, method in inspect.getmembers(module_obj, inspect.ismethod):
             if method_name.startswith("_"):
                 continue
@@ -252,23 +251,24 @@ def endpoint_index() -> Mapping[tuple[str, str], str]:
 
 @lru_cache(maxsize=1)
 def _module_classes() -> Mapping[type, str]:
-    """엔드포인트 모듈 클래스 → 모듈 이름 (``Account`` → ``"account"``).
+    """엔드포인트 모듈 클래스 → 모듈 경로 (``Account`` → ``"account"``,
+    ``USAccount`` → ``"us.account"``).
 
     :class:`_Recorder` 를 끼운 레지스트리로 모듈을 한 번씩 만들어 얻는다 (한 번만, 캐시).
 
     Returns:
-        ``MODULE_NAMES`` 의 모든 모듈 (조건검색 포함) 에 대한 읽기 전용 매핑.
+        ``REST_MODULE_PATHS`` 의 모든 모듈 (조건검색·미국주식 포함) 에 대한 읽기 전용 매핑.
     """
-    from kiwoom_client._registry import MODULE_NAMES, ModuleRegistry
+    from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
 
     registry: ModuleRegistry[Any] = ModuleRegistry()
     registry._client = _Recorder()
     registry._init_modules()
-    return MappingProxyType({type(getattr(registry, m)): m for m in MODULE_NAMES})
+    return MappingProxyType({type(module_at(registry, m)): m for m in REST_MODULE_PATHS})
 
 
 def for_method(module_name: str, method_name: str) -> TRSpec:
-    """``api.<module_name>.<method_name>`` 이 부르는 TR 의 명세."""
+    """``api.<module_name>.<method_name>`` 이 부르는 TR 의 명세 (미국주식은 ``"us.chart"`` 처럼)."""
     try:
         api_id = endpoint_index()[(module_name, method_name)]
     except KeyError:
@@ -285,11 +285,12 @@ def method_for(api_id: str) -> tuple[str, str] | None:
 
 
 def resolve(target: Any) -> TRSpec:
-    """api_id(``"ka10001"``), ``"stock_info.basic_stock_info"``, 또는 바운드 메서드
-    (``api.stock_info.basic_stock_info``) → TR 명세."""
+    """api_id(``"ka10001"``), ``"stock_info.basic_stock_info"``(미국주식은
+    ``"us.chart.daily_chart"``), 또는 바운드 메서드 (``api.stock_info.basic_stock_info``)
+    → TR 명세."""
     if isinstance(target, str):
         if "." in target:
-            module, _, method = target.removeprefix("api.").partition(".")
+            module, _, method = target.removeprefix("api.").rpartition(".")
             return for_method(module, method.removesuffix("()"))
         return get(target)
     name = getattr(target, "__name__", None)
@@ -298,6 +299,18 @@ def resolve(target: Any) -> TRSpec:
     if name and owner_module:
         return for_method(owner_module, name)
     raise KeyError(f"api_id·'모듈.메서드'·엔드포인트 메서드 중 하나여야 한다: {target!r}")
+
+
+def _call_args(field_ids: Any, placeholder: str) -> str:
+    """호출 예의 인자 문자열 — ``stk_cd="..."``. 파이썬 예약어 필드(미국주식 계좌 수익률 TR 의
+    ``from``)는 키워드 인자가 될 수 없어 끝에 ``**{"from": "..."}`` 로 모은다."""
+    import keyword
+
+    plain = [f"{fid}={placeholder}" for fid in field_ids if not keyword.iskeyword(fid)]
+    reserved = [f'"{fid}": {placeholder}' for fid in field_ids if keyword.iskeyword(fid)]
+    if reserved:
+        plain.append("**{" + ", ".join(reserved) + "}")
+    return ", ".join(plain)
 
 
 def describe(target: Any) -> str:
@@ -309,7 +322,7 @@ def describe(target: Any) -> str:
     where = method_for(tr.api_id)
     lines = [f"{tr.api_id} {tr.name} — {tr.method} {tr.url}"]
     if where is not None:
-        args = ", ".join(f'{fid}="..."' for fid in tr.required_fields)
+        args = _call_args(tr.required_fields, '"..."')
         lines.append(f"  api.{where[0]}.{where[1]}({args})")
     if tr.source != "official":
         lines.append(f"  (출처 {tr.source}: {tr.note})")

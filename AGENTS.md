@@ -6,7 +6,8 @@ Instructions for AI coding agents (Codex, Claude Code, Cursor, Copilot, …) tha
 someone's code, or **work on** this repository. Humans: see [README](README.md) and [CONTRIBUTING](CONTRIBUTING.md).
 
 kiwoom-client is a Python client for the Kiwoom Securities (키움증권) REST API and WebSocket —
-182 REST endpoints, 4 condition-search calls, 19 real-time types. It can place **real orders on a real
+182 domestic REST endpoints, 121 US-stock (미국주식, `api.us.*`, not yet verified against the live server)
+REST endpoints, 4 condition-search calls, 19 real-time types. It can place **real orders on a real
 brokerage account**, so the safety rules below come first.
 
 ## Writing code that uses kiwoom-client
@@ -14,7 +15,7 @@ brokerage account**, so the safety rules below come first.
 - `KiwoomAPI(app_key, app_secret, is_mock=False)` — **`is_mock` defaults to `False`, the live server.** Pass `is_mock=True` for paper trading (모의투자, mockapi.kiwoom.com). Live and paper keys are different; a key used against the wrong server is rejected (Kiwoom error 8030/8031, raised as `KiwoomServerMismatchError`).
 - `KiwoomAPI.from_env(is_mock=True)` reads `KIWOOM_APP_KEY` / `KIWOOM_APP_SECRET` / `KIWOOM_IS_MOCK` (the same variables as the MCP server). Never hard-code or print keys.
 - Keys saved by Kiwoom's official CLI (`kiwoomcli setup`, OS keychain): `KiwoomAPI.from_keychain(is_mock=True)` or `from_keychain(profile="<alias>")` — needs `pip install "kiwoom-client[keychain]"`, raises `KiwoomKeychainError` instead of guessing the live server.
-- `api.order.*` and `api.credit_order.*` place **real, irreversible orders** when `is_mock=False`. Nothing in the Python API blocks them; only the MCP server has an opt-in guard (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`). Do not run order code against a live account unless the user explicitly asks.
+- `api.order.*`, `api.credit_order.*` and `api.us.order.*` (US stocks) place **real, irreversible orders** when `is_mock=False`, and `api.us.currency_exchange.request_exchange` (ust31302) really exchanges currency. Nothing in the Python API blocks them; only the MCP server has an opt-in guard (`KIWOOM_MCP_ALLOW_LIVE_ORDERS`). Do not run order code against a live account unless the user explicitly asks.
 - `api.logout()` revokes the access token. Other processes sharing the same app key may lose their session — do not call it casually.
 - Every REST method has the same signature `(cont_yn="N", next_key="", **fields)`. Pass Kiwoom's own request field names as keyword arguments with **string** values (`stk_cd="005930"`, `ord_qty="10"`). Find the method for an api_id (`ka10081`) or a Korean TR name in the endpoint reference; look fields up with `kiwoom_client.spec.get("ka10081").required_fields` or Kiwoom's guide. Do not invent method names.
 - Coded fields have named constants in `kiwoom_client.codes` (`OrderType.LIMIT`, `Exchange.KRX`, …).

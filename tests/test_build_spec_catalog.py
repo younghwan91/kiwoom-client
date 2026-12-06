@@ -41,7 +41,7 @@ def test_convert_fields_links_list_children(build):
     ]
 
 
-def test_convert_keeps_only_domestic_and_oauth(build):
+def test_convert_keeps_domestic_oauth_and_us(build):
     def entry(api_id, menu, url):
         return {"meta": {"API ID": api_id, "API 명": api_id, "메뉴 위치": menu, "URL": url},
                 "request": {"body": []}, "response": {"body": []}}
@@ -50,9 +50,12 @@ def test_convert_keeps_only_domestic_and_oauth(build):
         "a": entry("ka10001", "국내주식 > 종목정보 > 주식기본정보(ka10001)", "/api/dostk/stkinfo"),
         "b": entry("usa10100", "미국주식 > 종목정보 > 종목 조회(usa10100)", "/api/us/stkinfo"),
         "c": entry("0B", "국내주식 > 실시간시세 > 주식체결(0B)", "/api/dostk/websocket"),
+        "d": entry("zz00001", "해외선물 > 시세 > 무엇(zz00001)", "/api/zz/x"),
     }}
     trs = build.convert(spec)
-    assert sorted(trs) == ["0B", "ka10001"]
+    assert sorted(trs) == ["0B", "ka10001", "usa10100"]
+    assert trs["usa10100"]["menu"] == ["미국주식", "종목정보"]
+    assert trs["usa10100"]["transport"] == "rest"
     assert trs["ka10001"]["menu"] == ["국내주식", "종목정보"]
     assert trs["0B"]["transport"] == "websocket"
 

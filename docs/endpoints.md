@@ -1,18 +1,19 @@
 ---
-seo_title: "키움 REST API 엔드포인트 전체 목록 — TR 182개·조건검색·실시간"
-description: "kiwoom-client 가 감싼 키움증권 REST API 182개(api_id·한글 TR 이름·파이썬 메서드·MCP 도구 이름), 조건검색 4종, 실시간 시세 19종을 코드에서 뽑은 표."
+seo_title: "키움 REST API 엔드포인트 전체 목록 — 국내 TR 182개·미국주식 121개·조건검색·실시간"
+description: "kiwoom-client 가 감싼 키움증권 REST API 국내주식 182개·미국주식 121개(api_id·한글 TR 이름·파이썬 메서드·MCP 도구 이름), 조건검색 4종, 실시간 시세 19종을 코드에서 뽑은 표."
 ---
 
 # 엔드포인트 전체 목록 (Endpoint reference)
 
 <!-- 자동 생성 파일 — 손으로 고치지 마세요. `python scripts/gen_docs.py` 로 다시 만듭니다. -->
 
-kiwoom-client 가 감싼 키움 REST API **182개**, 조건검색 **4종**, 실시간 시세 **19종**을 코드에서 그대로 뽑은 표입니다.
+kiwoom-client 가 감싼 키움 REST API 국내주식 **182개**·미국주식 **121개**, 조건검색 **4종**, 실시간 시세 **19종**을 코드에서 그대로 뽑은 표입니다.
 
 - **api_id** 는 키움 공식 가이드의 TR 코드(`ka10001` 등)와 같습니다. 이 페이지에서 `Ctrl+F` 로 api_id·한글 TR 이름·메서드 이름 어느 것으로든 찾을 수 있습니다.
 - 모든 REST 메서드는 시그니처가 같습니다: `(cont_yn="N", next_key="", **요청필드)`. 요청 필드는 키워드 인자로 그대로 넘기면 본문(JSON)이 됩니다 — api_id 를 누르면 그 TR 의 요청·응답 필드가 있는 [필드 레퍼런스](reference/index.md)로 갑니다 (원문: [키움 REST API 가이드](https://openapi.kiwoom.com/guide/apiguide)).
-- **MCP 도구 이름**은 `<모듈>_<메서드>` 입니다 (예: `stock_info_basic_stock_info`).
-- ⚠️ 표시는 **실주문**입니다. `is_mock=False`(기본값) 로 부르면 실계좌에서 체결됩니다.
+- **MCP 도구 이름**은 `<모듈>_<메서드>` 입니다 (예: `stock_info_basic_stock_info`). 미국주식(`api.us.*`)은 MCP 도구가 아닙니다.
+- ⚠️ 표시는 **실주문**(미국주식은 환전 신청 포함)입니다. `is_mock=False`(기본값) 로 부르면 실계좌에서 체결됩니다.
+- 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — not yet verified against the live server.
 
 ```python
 from kiwoom_client import KiwoomAPI
@@ -40,6 +41,16 @@ info = api.stock_info.basic_stock_info(stk_cd="005930")  # ka10001
 | [`api.condition_search`](#condition_search) | 조건검색 (Condition search) | 4 | WebSocket (`trnm`) |
 | [`api.elw`](#elw) | ELW | 11 | `/api/dostk/elw` |
 | [`api.etf`](#etf) | ETF | 9 | `/api/dostk/etf` |
+| [`api.us.account`](#us-account) | 미국주식 계좌 (US account) | 28 | `/api/us/acnt` |
+| [`api.us.stock_info`](#us-stock_info) | 미국주식 종목정보 (US stock info) | 33 | `/api/us/stkinfo` |
+| [`api.us.market`](#us-market) | 미국주식 시세 (US market) | 5 | `/api/us/mrkcond` |
+| [`api.us.chart`](#us-chart) | 미국주식 차트 (US chart) | 7 | `/api/us/chart` |
+| [`api.us.order`](#us-order) | 미국주식 주문 (US order) | 5 | `/api/us/ordr` |
+| [`api.us.ranking`](#us-ranking) | 미국주식 순위정보 (US ranking) | 35 | `/api/us/rkinfo` |
+| [`api.us.sector`](#us-sector) | 미국주식 업종 (US sector) | 2 | `/api/us/sect` |
+| [`api.us.investment_info`](#us-investment_info) | 미국주식 투자정보 (US investment info) | 1 | `/api/us/invtinfo` |
+| [`api.us.watchlist`](#us-watchlist) | 미국주식 관심종목 (US watchlist) | 2 | `/api/us/watchlist` |
+| [`api.us.currency_exchange`](#us-currency_exchange) | 미국주식 환전 (US currency exchange) | 3 | `/api/us/exchange` |
 | [`api.create_websocket()`](#realtime) | 실시간 시세 (Real-time) | 19 | WebSocket (`REG`) |
 
 <a id="account"></a>
@@ -367,6 +378,241 @@ URL: `POST /api/dostk/etf`
 | [`ka40009`](reference/etf.md#ka40009) | `api.etf.time_nav()` | ETF시간대별NAV요청 | ETF Time NAV |
 | [`ka40010`](reference/etf.md#ka40010) | `api.etf.time_trend()` | ETF시간대별추이요청 | ETF Time Trend |
 
+<a id="us-account"></a>
+
+## `api.us.account` — 미국주식 계좌 (US account)
+
+URL: `POST /api/us/acnt`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa21670`](reference/us_account.md#usa21670) | `api.us.account.daily_account_return()` | 미국주식 일별계좌수익률현황 | US Daily Account Return |
+| [`usa21680`](reference/us_account.md#usa21680) | `api.us.account.monthly_account_return()` | 미국주식 월별계좌수익률현황 | US Monthly Account Return |
+| [`usa21690`](reference/us_account.md#usa21690) | `api.us.account.yearly_account_return()` | 미국주식 연도별계좌수익률현황 | US Yearly Account Return |
+| [`usa21730`](reference/us_account.md#usa21730) | `api.us.account.daily_stock_return()` | 미국주식 일별종목수익률현황 | US Daily Return by Stock |
+| [`usa21731`](reference/us_account.md#usa21731) | `api.us.account.monthly_stock_return()` | 미국주식 월별종목수익률현황 | US Monthly Return by Stock |
+| [`usa21732`](reference/us_account.md#usa21732) | `api.us.account.yearly_stock_return()` | 미국주식 연도별종목수익률현황 | US Yearly Return by Stock |
+| [`ust21050`](reference/us_account.md#ust21050) | `api.us.account.unfilled_orders()` | 미국주식 원장 미체결 | US Ledger Unfilled Orders |
+| [`ust21070`](reference/us_account.md#ust21070) | `api.us.account.ledger_balance()` | 미국주식 원장잔고확인 | US Ledger Balance |
+| [`ust21100`](reference/us_account.md#ust21100) | `api.us.account.transaction_history()` | 미국주식 거래내역 | US Transaction History |
+| [`ust21110`](reference/us_account.md#ust21110) | `api.us.account.overseas_deposit()` | 해외주식 예수금 | Overseas Stock Deposit |
+| [`ust21111`](reference/us_account.md#ust21111) | `api.us.account.krw_withdrawable_amount()` | 원화출금가능 금액 조회(원화대용 포함) | KRW Withdrawable Amount (incl. KRW Collateral) |
+| [`ust21120`](reference/us_account.md#ust21120) | `api.us.account.deposit_valuation_by_currency()` | 통화별 예수금 및 증권 평가금현황 | Deposit and Securities Valuation by Currency |
+| [`ust21121`](reference/us_account.md#ust21121) | `api.us.account.ledger_valuation()` | 해외증권 원장 평가금액현황 | Overseas Securities Ledger Valuation |
+| [`ust21131`](reference/us_account.md#ust21131) | `api.us.account.valuation_on_date()` | 해외증권 특정일 평가금액 | Overseas Securities Valuation on a Date |
+| [`ust21132`](reference/us_account.md#ust21132) | `api.us.account.deposit_valuation_by_currency_on_date()` | 특정일 통화별 예수금 및 증권 평가금 | Deposit and Valuation by Currency on a Date |
+| [`ust21150`](reference/us_account.md#ust21150) | `api.us.account.daily_order_executions()` | 미국주식 일별 주문체결내역 | US Daily Order Executions |
+| [`ust21160`](reference/us_account.md#ust21160) | `api.us.account.deposit_detail()` | 미국주식 예수금 상세 | US Deposit Detail |
+| [`ust21170`](reference/us_account.md#ust21170) | `api.us.account.today_realized_pnl_by_stock()` | 미국주식 당일 종목별 실현손익 | US Today Realized P&L by Stock |
+| [`ust21180`](reference/us_account.md#ust21180) | `api.us.account.orders_by_period()` | 미국주식 기간별 주문내역 | US Orders by Period |
+| [`ust21510`](reference/us_account.md#ust21510) | `api.us.account.today_order_executions()` | 미국주식 당일 주문체결 확인 | US Today Order Executions |
+| [`ust21530`](reference/us_account.md#ust21530) | `api.us.account.realized_pnl()` | 미국주식 실현손익 | US Realized P&L |
+| [`ust21610`](reference/us_account.md#ust21610) | `api.us.account.today_trades()` | 미국주식 당일매매 | US Today Trades |
+| [`ust21620`](reference/us_account.md#ust21620) | `api.us.account.today_trades_summary()` | 미국주식 당일매매정리 | US Today Trades Summary |
+| [`ust21630`](reference/us_account.md#ust21630) | `api.us.account.today_realized_pnl()` | 미국주식 당일 실현손익 | US Today Realized P&L |
+| [`ust21640`](reference/us_account.md#ust21640) | `api.us.account.daily_realized_pnl_by_stock()` | 미국주식 일별 종목별 실현손익 | US Daily Realized P&L by Stock |
+| [`ust21650`](reference/us_account.md#ust21650) | `api.us.account.period_return()` | 미국주식 기간별 수익률 현황 | US Return by Period |
+| [`ust21660`](reference/us_account.md#ust21660) | `api.us.account.daily_realized_pnl()` | 미국주식 일별 실현손익 | US Daily Realized P&L |
+| [`ust21661`](reference/us_account.md#ust21661) | `api.us.account.monthly_realized_pnl()` | 미국주식 월별 실현손익 | US Monthly Realized P&L |
+
+<a id="us-stock_info"></a>
+
+## `api.us.stock_info` — 미국주식 종목정보 (US stock info)
+
+URL: `POST /api/us/stkinfo`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa10098`](reference/us_stock_info.md#usa10098) | `api.us.stock_info.exchange_list()` | 미국주식 거래소구분 조회 | US Exchange Codes |
+| [`usa10099`](reference/us_stock_info.md#usa10099) | `api.us.stock_info.stock_list()` | 미국주식 종목리스트 | US Stock List |
+| [`usa10100`](reference/us_stock_info.md#usa10100) | `api.us.stock_info.stock_lookup()` | 미국주식 종목 조회 | US Stock Lookup |
+| [`usa10101`](reference/us_stock_info.md#usa10101) | `api.us.stock_info.sector_list()` | 미국주식 업종리스트 | US Sector List |
+| [`usa10102`](reference/us_stock_info.md#usa10102) | `api.us.stock_info.index_list()` | 미국지수 리스트 | US Index List |
+| [`usa10104`](reference/us_stock_info.md#usa10104) | `api.us.stock_info.etf_etn_list()` | 미국 ETF,ETN 리스트 | US ETF/ETN List |
+| [`usa10105`](reference/us_stock_info.md#usa10105) | `api.us.stock_info.etf_category_list()` | 미국 ETF 카테고리 리스트 | US ETF Category List |
+| [`usa20520`](reference/us_stock_info.md#usa20520) | `api.us.stock_info.volume_surge()` | 미국주식 거래량급등락(주식/업종) | US Volume Surge/Drop (Stock/Sector) |
+| [`usa20521`](reference/us_stock_info.md#usa20521) | `api.us.stock_info.volume_surge_etf()` | 미국주식 거래량급등락(ETF) | US Volume Surge/Drop (ETF) |
+| [`usa20570`](reference/us_stock_info.md#usa20570) | `api.us.stock_info.price_band_stocks()` | 미국주식 가격대별주가(주식/업종) | US Stocks by Price Band (Stock/Sector) |
+| [`usa20571`](reference/us_stock_info.md#usa20571) | `api.us.stock_info.price_band_stocks_etf()` | 미국주식 가격대별주가(ETF) | US Stocks by Price Band (ETF) |
+| [`usa20930`](reference/us_stock_info.md#usa20930) | `api.us.stock_info.price_surge()` | 미국주식 가격급등락(주식/업종) | US Price Surge/Plunge (Stock/Sector) |
+| [`usa20931`](reference/us_stock_info.md#usa20931) | `api.us.stock_info.price_surge_etf()` | 미국주식 가격급등락(ETF) | US Price Surge/Plunge (ETF) |
+| [`usa20932`](reference/us_stock_info.md#usa20932) | `api.us.stock_info.price_surge_watchlist()` | 미국주식 가격급등락(관심종목) | US Price Surge/Plunge (Watchlist) |
+| [`usa20970`](reference/us_stock_info.md#usa20970) | `api.us.stock_info.near_high_low()` | 미국주식 고가/저가 접근(주식/업종) | US Near High/Low (Stock/Sector) |
+| [`usa20971`](reference/us_stock_info.md#usa20971) | `api.us.stock_info.near_high_low_etf()` | 미국주식 고가/저가 접근(ETF) | US Near High/Low (ETF) |
+| [`usa20972`](reference/us_stock_info.md#usa20972) | `api.us.stock_info.near_high_low_watchlist()` | 미국주식 고가/저가 접근(관심종목) | US Near High/Low (Watchlist) |
+| [`usa23400`](reference/us_stock_info.md#usa23400) | `api.us.stock_info.volume_renewal()` | 미국주식 거래량갱신(주식/업종) | US Volume Renewal (Stock/Sector) |
+| [`usa23401`](reference/us_stock_info.md#usa23401) | `api.us.stock_info.volume_renewal_etf()` | 미국주식 거래량갱신(ETF) | US Volume Renewal (ETF) |
+| [`usa23402`](reference/us_stock_info.md#usa23402) | `api.us.stock_info.volume_renewal_watchlist()` | 미국주식 거래량갱신(관심종목) | US Volume Renewal (Watchlist) |
+| [`usa24100`](reference/us_stock_info.md#usa24100) | `api.us.stock_info.new_high_low()` | 미국주식 신고가/신저가(주식/업종) | US New High/Low (Stock/Sector) |
+| [`usa24101`](reference/us_stock_info.md#usa24101) | `api.us.stock_info.new_high_low_etf()` | 미국주식 신고가/신저가(ETF) | US New High/Low (ETF) |
+| [`usa24140`](reference/us_stock_info.md#usa24140) | `api.us.stock_info.gap_up_down()` | 미국주식 갭상승/갭하락(주식/업종) | US Gap Up/Down (Stock/Sector) |
+| [`usa24141`](reference/us_stock_info.md#usa24141) | `api.us.stock_info.gap_up_down_etf()` | 미국주식 갭상승/갭하락(ETF) | US Gap Up/Down (ETF) |
+| [`usa24210`](reference/us_stock_info.md#usa24210) | `api.us.stock_info.remaining_ratio_surge()` | 미국주식 잔량률급증(주식/업종) | US Order Book Remaining Ratio Surge (Stock/Sector) |
+| [`usa24211`](reference/us_stock_info.md#usa24211) | `api.us.stock_info.remaining_ratio_surge_etf()` | 미국주식 잔량률급증(ETF) | US Order Book Remaining Ratio Surge (ETF) |
+| [`usa24220`](reference/us_stock_info.md#usa24220) | `api.us.stock_info.volume_profile_concentration()` | 미국주식 매물대집중(주식/업종) | US Volume Profile Concentration (Stock/Sector) |
+| [`usa24221`](reference/us_stock_info.md#usa24221) | `api.us.stock_info.volume_profile_concentration_etf()` | 미국주식 매물대집중(ETF) | US Volume Profile Concentration (ETF) |
+| [`usa26410`](reference/us_stock_info.md#usa26410) | `api.us.stock_info.yearly_change_by_stock()` | 미국주식 연도별 등락률(종목) | US Yearly Change Rate (Stock) |
+| [`usa26411`](reference/us_stock_info.md#usa26411) | `api.us.stock_info.yearly_stock_change_by_sector()` | 미국주식 연도별 업종별 종목등락률 | US Yearly Stock Change by Sector |
+| [`usa26412`](reference/us_stock_info.md#usa26412) | `api.us.stock_info.yearly_stock_change_by_etf_category()` | 미국주식 연도별 ETF 카테고리별 종목등락률 | US Yearly Stock Change by ETF Category |
+| [`usa26413`](reference/us_stock_info.md#usa26413) | `api.us.stock_info.yearly_change_by_sector()` | 미국주식 연도별 등락률(업종) | US Yearly Change Rate (Sector) |
+| [`usa26414`](reference/us_stock_info.md#usa26414) | `api.us.stock_info.yearly_change_by_etf()` | 미국주식 연도별 등락률(ETF) | US Yearly Change Rate (ETF) |
+
+<a id="us-market"></a>
+
+## `api.us.market` — 미국주식 시세 (US market)
+
+URL: `POST /api/us/mrkcond`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa20100`](reference/us_market.md#usa20100) | `api.us.market.current_price()` | 미국주식 현재가 종목정보 | US Current Price and Stock Info |
+| [`usa20101`](reference/us_market.md#usa20101) | `api.us.market.order_book()` | 미국주식 현재가 10호가 | US 10-Level Order Book |
+| [`usa20150`](reference/us_market.md#usa20150) | `api.us.market.trade_details()` | 미국주식 상세 체결내역 | US Detailed Trades |
+| [`usa20151`](reference/us_market.md#usa20151) | `api.us.market.daily_trades()` | 미국주식 일별 체결내역 | US Daily Trades |
+| [`usa20590`](reference/us_market.md#usa20590) | `api.us.market.daily_prices()` | 미국주식 일별주가 | US Daily Prices |
+
+<a id="us-chart"></a>
+
+## `api.us.chart` — 미국주식 차트 (US chart)
+
+URL: `POST /api/us/chart`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa06010`](reference/us_chart.md#usa06010) | `api.us.chart.tick_chart()` | 미국주식 틱 차트 | US Tick Chart |
+| [`usa06011`](reference/us_chart.md#usa06011) | `api.us.chart.minute_chart()` | 미국주식 분 차트 | US Minute Chart |
+| [`usa06012`](reference/us_chart.md#usa06012) | `api.us.chart.daily_chart()` | 미국주식 일 차트 | US Daily Chart |
+| [`usa06013`](reference/us_chart.md#usa06013) | `api.us.chart.weekly_chart()` | 미국주식 주 차트 | US Weekly Chart |
+| [`usa06014`](reference/us_chart.md#usa06014) | `api.us.chart.monthly_chart()` | 미국주식 월 차트 | US Monthly Chart |
+| [`usa06015`](reference/us_chart.md#usa06015) | `api.us.chart.yearly_chart()` | 미국주식 년 차트 | US Yearly Chart |
+| [`usa06016`](reference/us_chart.md#usa06016) | `api.us.chart.quarterly_chart()` | 미국주식 분기 차트 | US Quarterly Chart |
+
+<a id="us-order"></a>
+
+## `api.us.order` — 미국주식 주문 (US order)
+
+URL: `POST /api/us/ordr`
+
+> ⚠️ **실주문 모듈입니다.** `is_mock=False`(기본값)면 실계좌에 미국주식 주문이 나갑니다. 파이썬에서 직접 부르는 호출은 막지 않습니다.
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`ust20000`](reference/us_order.md#ust20000) | ⚠️ `api.us.order.buy_order()` | 미국주식 매수 주문 | US Stock Buy Order |
+| [`ust20001`](reference/us_order.md#ust20001) | ⚠️ `api.us.order.sell_order()` | 미국주식 매도 주문 | US Stock Sell Order |
+| [`ust20002`](reference/us_order.md#ust20002) | ⚠️ `api.us.order.modify_order()` | 미국주식 정정 주문 | US Stock Modify Order |
+| [`ust20003`](reference/us_order.md#ust20003) | ⚠️ `api.us.order.cancel_order()` | 미국주식 취소 주문 | US Stock Cancel Order |
+| [`ust31490`](reference/us_order.md#ust31490) | `api.us.order.orderable_quantity()` | 미국주식 주문가능수량(종목/증거금률별) | US Orderable Quantity (by Stock/Margin Rate) |
+
+<a id="us-ranking"></a>
+
+## `api.us.ranking` — 미국주식 순위정보 (US ranking)
+
+URL: `POST /api/us/rkinfo`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa01980`](reference/us_ranking.md#usa01980) | `api.us.ranking.realtime_lookup_rank()` | 미국주식 실시간 종목 조회 순위 | US Real-time Most Viewed Stocks |
+| [`usa01990`](reference/us_ranking.md#usa01990) | `api.us.ranking.top_watchlist_registrations()` | 미국주식 관심종목 등록 상위 | US Top Watchlist Registrations |
+| [`usa20510`](reference/us_ranking.md#usa20510) | `api.us.ranking.top_period_change()` | 미국주식 기간별 등락률상위(주식/업종) | US Top Change Rate by Period (Stock/Sector) |
+| [`usa20511`](reference/us_ranking.md#usa20511) | `api.us.ranking.top_period_change_etf()` | 미국주식 기간별 등락률상위(ETF) | US Top Change Rate by Period (ETF) |
+| [`usa20512`](reference/us_ranking.md#usa20512) | `api.us.ranking.top_period_change_watchlist()` | 미국주식 기간별 등락률상위(관심종목) | US Top Change Rate by Period (Watchlist) |
+| [`usa20530`](reference/us_ranking.md#usa20530) | `api.us.ranking.top_volume_today()` | 미국주식 당일 거래량 상위(주식/업종) | US Top Volume Today (Stock/Sector) |
+| [`usa20531`](reference/us_ranking.md#usa20531) | `api.us.ranking.top_volume_today_etf()` | 미국주식 당일 거래량 상위(ETF) | US Top Volume Today (ETF) |
+| [`usa20540`](reference/us_ranking.md#usa20540) | `api.us.ranking.top_trade_value_today()` | 미국주식 당일 거래대금 상위(주식/업종) | US Top Trading Value Today (Stock/Sector) |
+| [`usa20541`](reference/us_ranking.md#usa20541) | `api.us.ranking.top_trade_value_today_etf()` | 미국주식 당일 거래대금 상위(ETF) | US Top Trading Value Today (ETF) |
+| [`usa20550`](reference/us_ranking.md#usa20550) | `api.us.ranking.top_market_cap()` | 미국주식 시가총액상위(주식/업종) | US Top Market Cap (Stock/Sector) |
+| [`usa20551`](reference/us_ranking.md#usa20551) | `api.us.ranking.top_market_cap_etf()` | 미국주식 시가총액상위(ETF) | US Top Market Cap (ETF) |
+| [`usa20880`](reference/us_ranking.md#usa20880) | `api.us.ranking.kiwoom_top_traded()` | 키움 거래 상위 종목(미국주식) | Kiwoom Top Traded (US Stocks) |
+| [`usa20881`](reference/us_ranking.md#usa20881) | `api.us.ranking.kiwoom_top_traded_etf()` | 키움 거래 상위 종목(미국 ETF) | Kiwoom Top Traded (US ETF) |
+| [`usa20910`](reference/us_ranking.md#usa20910) | `api.us.ranking.top_change_vs_prev_close()` | 미국주식 전일대비 등락률상위(주식/업종) | US Top Change vs Prev Close (Stock/Sector) |
+| [`usa20911`](reference/us_ranking.md#usa20911) | `api.us.ranking.top_change_vs_prev_close_etf()` | 미국주식 전일대비 등락률상위(ETF) | US Top Change vs Prev Close (ETF) |
+| [`usa20920`](reference/us_ranking.md#usa20920) | `api.us.ranking.top_change_vs_open()` | 미국주식 시가대비 등락률상위(주식/업종) | US Top Change vs Open (Stock/Sector) |
+| [`usa20921`](reference/us_ranking.md#usa20921) | `api.us.ranking.top_change_vs_open_etf()` | 미국주식 시가대비 등락률상위(ETF) | US Top Change vs Open (ETF) |
+| [`usa20922`](reference/us_ranking.md#usa20922) | `api.us.ranking.top_change_vs_open_watchlist()` | 미국주식 시가대비 등락률상위(관심종목) | US Top Change vs Open (Watchlist) |
+| [`usa20940`](reference/us_ranking.md#usa20940) | `api.us.ranking.top_cumulative_change()` | 미국주식 누적 등락률 상위(주식/업종) | US Top Cumulative Change (Stock/Sector) |
+| [`usa20941`](reference/us_ranking.md#usa20941) | `api.us.ranking.top_cumulative_change_etf()` | 미국주식 누적 등락률 상위(ETF) | US Top Cumulative Change (ETF) |
+| [`usa20960`](reference/us_ranking.md#usa20960) | `api.us.ranking.top_prev_day_trading()` | 미국주식 전일 거래상위(주식/업종) | US Top Previous-Day Trading (Stock/Sector) |
+| [`usa20961`](reference/us_ranking.md#usa20961) | `api.us.ranking.top_prev_day_trading_etf()` | 미국주식 전일 거래상위(ETF) | US Top Previous-Day Trading (ETF) |
+| [`usa24110`](reference/us_ranking.md#usa24110) | `api.us.ranking.change_vs_high_low()` | 미국주식 최고최저가대비 상승하락(주식/업종) | US Rise/Fall vs High/Low (Stock/Sector) |
+| [`usa24111`](reference/us_ranking.md#usa24111) | `api.us.ranking.change_vs_high_low_etf()` | 미국주식 최고최저가대비 상승하락(ETF) | US Rise/Fall vs High/Low (ETF) |
+| [`usa24120`](reference/us_ranking.md#usa24120) | `api.us.ranking.rise_fall_on_date()` | 미국주식 특정일자 상승/하락 (주식/업종) | US Rise/Fall on a Date (Stock/Sector) |
+| [`usa24121`](reference/us_ranking.md#usa24121) | `api.us.ranking.rise_fall_on_date_etf()` | 미국주식 특정일자 상승/하락(ETF) | US Rise/Fall on a Date (ETF) |
+| [`usa24150`](reference/us_ranking.md#usa24150) | `api.us.ranking.top_turnover()` | 미국주식 회전율 상위(주식/업종) | US Top Turnover (Stock/Sector) |
+| [`usa24151`](reference/us_ranking.md#usa24151) | `api.us.ranking.top_turnover_etf()` | 미국주식 회전율 상위(ETF) | US Top Turnover (ETF) |
+| [`usa24160`](reference/us_ranking.md#usa24160) | `api.us.ranking.consecutive_rise_fall()` | 미국주식 연속상승/하락 순위(주식/업종) | US Consecutive Rise/Fall (Stock/Sector) |
+| [`usa24161`](reference/us_ranking.md#usa24161) | `api.us.ranking.consecutive_rise_fall_etf()` | 미국주식 연속상승/하락 순위(ETF) | US Consecutive Rise/Fall (ETF) |
+| [`usa24162`](reference/us_ranking.md#usa24162) | `api.us.ranking.consecutive_rise_fall_watchlist()` | 미국주식 연속상승/하락 순위(관심종목) | US Consecutive Rise/Fall (Watchlist) |
+| [`usa24200`](reference/us_ranking.md#usa24200) | `api.us.ranking.top_order_book_remaining()` | 미국주식 호가잔량상위(주식/업종) | US Top Order Book Remaining (Stock/Sector) |
+| [`usa24201`](reference/us_ranking.md#usa24201) | `api.us.ranking.top_order_book_remaining_etf()` | 미국주식 호가잔량상위(ETF) | US Top Order Book Remaining (ETF) |
+| [`usa24290`](reference/us_ranking.md#usa24290) | `api.us.ranking.top_day_session_disparity()` | 미국주식 주간거래 괴리율 상위(주식/업종) | US Top Day-Session Disparity (Stock/Sector) |
+| [`usa24291`](reference/us_ranking.md#usa24291) | `api.us.ranking.top_day_session_disparity_etf()` | 미국주식 주간거래 괴리율 상위(ETF) | US Top Day-Session Disparity (ETF) |
+
+<a id="us-sector"></a>
+
+## `api.us.sector` — 미국주식 업종 (US sector)
+
+URL: `POST /api/us/sect`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa23000`](reference/us_sector.md#usa23000) | `api.us.sector.sector_period_return()` | 미국주식 업종별 기간별 수익률 조회 | US Sector Return by Period |
+| [`usa23100`](reference/us_sector.md#usa23100) | `api.us.sector.sector_top_bottom_change()` | 미국주식 업종별 등락률 상위/하위 조회 | US Sector Top/Bottom Change Rate |
+
+<a id="us-investment_info"></a>
+
+## `api.us.investment_info` — 미국주식 투자정보 (US investment info)
+
+URL: `POST /api/us/invtinfo`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa24300`](reference/us_investment_info.md#usa24300) | `api.us.investment_info.research()` | 미국주식 리서치(미국주식/ETF) | US Stock/ETF Research |
+
+<a id="us-watchlist"></a>
+
+## `api.us.watchlist` — 미국주식 관심종목 (US watchlist)
+
+URL: `POST /api/us/watchlist`
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`usa20200`](reference/us_watchlist.md#usa20200) | `api.us.watchlist.group_list()` | 미국주식 관심종목 그룹 리스트 조회 | US Watchlist Group List |
+| [`usa20201`](reference/us_watchlist.md#usa20201) | `api.us.watchlist.group_detail()` | 미국주식 관심종목 그룹 상세 조회 | US Watchlist Group Detail |
+
+<a id="us-currency_exchange"></a>
+
+## `api.us.currency_exchange` — 미국주식 환전 (US currency exchange)
+
+URL: `POST /api/us/exchange`
+
+> ⚠️ `ust31302`(환전 신청)는 `is_mock=False`(기본값)면 실계좌에서 실제로 환전합니다.
+
+> 미국주식(`api.us.*`)은 **실서버 미검증**입니다 — 키움 공식 명세로 만들었고 실제 응답으로 확인하지 않았습니다. MCP 서버는 미국주식 엔드포인트를 도구로 내놓지 않습니다.
+
+| api_id | 메서드 | 이름 | English |
+|---|---|---|---|
+| [`ust31300`](reference/us_currency_exchange.md#ust31300) | `api.us.currency_exchange.estimated_exchange_amount()` | 환전 예상 금액 조회 | Estimated Exchange Amount |
+| [`ust31301`](reference/us_currency_exchange.md#ust31301) | `api.us.currency_exchange.exchange_rate()` | 환율 조회 | Exchange Rate |
+| [`ust31302`](reference/us_currency_exchange.md#ust31302) | ⚠️ `api.us.currency_exchange.request_exchange()` | 환전 신청 | Currency Exchange Request |
+
 <a id="realtime"></a>
 
 ## 실시간 시세 — `api.create_websocket()`
@@ -583,3 +829,124 @@ api_id 순으로 정렬한 같은 목록입니다.
 | [`kt50031`](reference/account.md#kt50031) | `api.account.gold_spot_order_execution()` | 금현물 주문체결조회 |
 | [`kt50032`](reference/account.md#kt50032) | `api.account.gold_spot_transaction_history()` | 금현물 거래내역조회 |
 | [`kt50075`](reference/account.md#kt50075) | `api.account.gold_spot_unfilled_orders()` | 금현물 미체결조회 |
+| [`usa01980`](reference/us_ranking.md#usa01980) | `api.us.ranking.realtime_lookup_rank()` | 미국주식 실시간 종목 조회 순위 |
+| [`usa01990`](reference/us_ranking.md#usa01990) | `api.us.ranking.top_watchlist_registrations()` | 미국주식 관심종목 등록 상위 |
+| [`usa06010`](reference/us_chart.md#usa06010) | `api.us.chart.tick_chart()` | 미국주식 틱 차트 |
+| [`usa06011`](reference/us_chart.md#usa06011) | `api.us.chart.minute_chart()` | 미국주식 분 차트 |
+| [`usa06012`](reference/us_chart.md#usa06012) | `api.us.chart.daily_chart()` | 미국주식 일 차트 |
+| [`usa06013`](reference/us_chart.md#usa06013) | `api.us.chart.weekly_chart()` | 미국주식 주 차트 |
+| [`usa06014`](reference/us_chart.md#usa06014) | `api.us.chart.monthly_chart()` | 미국주식 월 차트 |
+| [`usa06015`](reference/us_chart.md#usa06015) | `api.us.chart.yearly_chart()` | 미국주식 년 차트 |
+| [`usa06016`](reference/us_chart.md#usa06016) | `api.us.chart.quarterly_chart()` | 미국주식 분기 차트 |
+| [`usa10098`](reference/us_stock_info.md#usa10098) | `api.us.stock_info.exchange_list()` | 미국주식 거래소구분 조회 |
+| [`usa10099`](reference/us_stock_info.md#usa10099) | `api.us.stock_info.stock_list()` | 미국주식 종목리스트 |
+| [`usa10100`](reference/us_stock_info.md#usa10100) | `api.us.stock_info.stock_lookup()` | 미국주식 종목 조회 |
+| [`usa10101`](reference/us_stock_info.md#usa10101) | `api.us.stock_info.sector_list()` | 미국주식 업종리스트 |
+| [`usa10102`](reference/us_stock_info.md#usa10102) | `api.us.stock_info.index_list()` | 미국지수 리스트 |
+| [`usa10104`](reference/us_stock_info.md#usa10104) | `api.us.stock_info.etf_etn_list()` | 미국 ETF,ETN 리스트 |
+| [`usa10105`](reference/us_stock_info.md#usa10105) | `api.us.stock_info.etf_category_list()` | 미국 ETF 카테고리 리스트 |
+| [`usa20100`](reference/us_market.md#usa20100) | `api.us.market.current_price()` | 미국주식 현재가 종목정보 |
+| [`usa20101`](reference/us_market.md#usa20101) | `api.us.market.order_book()` | 미국주식 현재가 10호가 |
+| [`usa20150`](reference/us_market.md#usa20150) | `api.us.market.trade_details()` | 미국주식 상세 체결내역 |
+| [`usa20151`](reference/us_market.md#usa20151) | `api.us.market.daily_trades()` | 미국주식 일별 체결내역 |
+| [`usa20200`](reference/us_watchlist.md#usa20200) | `api.us.watchlist.group_list()` | 미국주식 관심종목 그룹 리스트 조회 |
+| [`usa20201`](reference/us_watchlist.md#usa20201) | `api.us.watchlist.group_detail()` | 미국주식 관심종목 그룹 상세 조회 |
+| [`usa20510`](reference/us_ranking.md#usa20510) | `api.us.ranking.top_period_change()` | 미국주식 기간별 등락률상위(주식/업종) |
+| [`usa20511`](reference/us_ranking.md#usa20511) | `api.us.ranking.top_period_change_etf()` | 미국주식 기간별 등락률상위(ETF) |
+| [`usa20512`](reference/us_ranking.md#usa20512) | `api.us.ranking.top_period_change_watchlist()` | 미국주식 기간별 등락률상위(관심종목) |
+| [`usa20520`](reference/us_stock_info.md#usa20520) | `api.us.stock_info.volume_surge()` | 미국주식 거래량급등락(주식/업종) |
+| [`usa20521`](reference/us_stock_info.md#usa20521) | `api.us.stock_info.volume_surge_etf()` | 미국주식 거래량급등락(ETF) |
+| [`usa20530`](reference/us_ranking.md#usa20530) | `api.us.ranking.top_volume_today()` | 미국주식 당일 거래량 상위(주식/업종) |
+| [`usa20531`](reference/us_ranking.md#usa20531) | `api.us.ranking.top_volume_today_etf()` | 미국주식 당일 거래량 상위(ETF) |
+| [`usa20540`](reference/us_ranking.md#usa20540) | `api.us.ranking.top_trade_value_today()` | 미국주식 당일 거래대금 상위(주식/업종) |
+| [`usa20541`](reference/us_ranking.md#usa20541) | `api.us.ranking.top_trade_value_today_etf()` | 미국주식 당일 거래대금 상위(ETF) |
+| [`usa20550`](reference/us_ranking.md#usa20550) | `api.us.ranking.top_market_cap()` | 미국주식 시가총액상위(주식/업종) |
+| [`usa20551`](reference/us_ranking.md#usa20551) | `api.us.ranking.top_market_cap_etf()` | 미국주식 시가총액상위(ETF) |
+| [`usa20570`](reference/us_stock_info.md#usa20570) | `api.us.stock_info.price_band_stocks()` | 미국주식 가격대별주가(주식/업종) |
+| [`usa20571`](reference/us_stock_info.md#usa20571) | `api.us.stock_info.price_band_stocks_etf()` | 미국주식 가격대별주가(ETF) |
+| [`usa20590`](reference/us_market.md#usa20590) | `api.us.market.daily_prices()` | 미국주식 일별주가 |
+| [`usa20880`](reference/us_ranking.md#usa20880) | `api.us.ranking.kiwoom_top_traded()` | 키움 거래 상위 종목(미국주식) |
+| [`usa20881`](reference/us_ranking.md#usa20881) | `api.us.ranking.kiwoom_top_traded_etf()` | 키움 거래 상위 종목(미국 ETF) |
+| [`usa20910`](reference/us_ranking.md#usa20910) | `api.us.ranking.top_change_vs_prev_close()` | 미국주식 전일대비 등락률상위(주식/업종) |
+| [`usa20911`](reference/us_ranking.md#usa20911) | `api.us.ranking.top_change_vs_prev_close_etf()` | 미국주식 전일대비 등락률상위(ETF) |
+| [`usa20920`](reference/us_ranking.md#usa20920) | `api.us.ranking.top_change_vs_open()` | 미국주식 시가대비 등락률상위(주식/업종) |
+| [`usa20921`](reference/us_ranking.md#usa20921) | `api.us.ranking.top_change_vs_open_etf()` | 미국주식 시가대비 등락률상위(ETF) |
+| [`usa20922`](reference/us_ranking.md#usa20922) | `api.us.ranking.top_change_vs_open_watchlist()` | 미국주식 시가대비 등락률상위(관심종목) |
+| [`usa20930`](reference/us_stock_info.md#usa20930) | `api.us.stock_info.price_surge()` | 미국주식 가격급등락(주식/업종) |
+| [`usa20931`](reference/us_stock_info.md#usa20931) | `api.us.stock_info.price_surge_etf()` | 미국주식 가격급등락(ETF) |
+| [`usa20932`](reference/us_stock_info.md#usa20932) | `api.us.stock_info.price_surge_watchlist()` | 미국주식 가격급등락(관심종목) |
+| [`usa20940`](reference/us_ranking.md#usa20940) | `api.us.ranking.top_cumulative_change()` | 미국주식 누적 등락률 상위(주식/업종) |
+| [`usa20941`](reference/us_ranking.md#usa20941) | `api.us.ranking.top_cumulative_change_etf()` | 미국주식 누적 등락률 상위(ETF) |
+| [`usa20960`](reference/us_ranking.md#usa20960) | `api.us.ranking.top_prev_day_trading()` | 미국주식 전일 거래상위(주식/업종) |
+| [`usa20961`](reference/us_ranking.md#usa20961) | `api.us.ranking.top_prev_day_trading_etf()` | 미국주식 전일 거래상위(ETF) |
+| [`usa20970`](reference/us_stock_info.md#usa20970) | `api.us.stock_info.near_high_low()` | 미국주식 고가/저가 접근(주식/업종) |
+| [`usa20971`](reference/us_stock_info.md#usa20971) | `api.us.stock_info.near_high_low_etf()` | 미국주식 고가/저가 접근(ETF) |
+| [`usa20972`](reference/us_stock_info.md#usa20972) | `api.us.stock_info.near_high_low_watchlist()` | 미국주식 고가/저가 접근(관심종목) |
+| [`usa21670`](reference/us_account.md#usa21670) | `api.us.account.daily_account_return()` | 미국주식 일별계좌수익률현황 |
+| [`usa21680`](reference/us_account.md#usa21680) | `api.us.account.monthly_account_return()` | 미국주식 월별계좌수익률현황 |
+| [`usa21690`](reference/us_account.md#usa21690) | `api.us.account.yearly_account_return()` | 미국주식 연도별계좌수익률현황 |
+| [`usa21730`](reference/us_account.md#usa21730) | `api.us.account.daily_stock_return()` | 미국주식 일별종목수익률현황 |
+| [`usa21731`](reference/us_account.md#usa21731) | `api.us.account.monthly_stock_return()` | 미국주식 월별종목수익률현황 |
+| [`usa21732`](reference/us_account.md#usa21732) | `api.us.account.yearly_stock_return()` | 미국주식 연도별종목수익률현황 |
+| [`usa23000`](reference/us_sector.md#usa23000) | `api.us.sector.sector_period_return()` | 미국주식 업종별 기간별 수익률 조회 |
+| [`usa23100`](reference/us_sector.md#usa23100) | `api.us.sector.sector_top_bottom_change()` | 미국주식 업종별 등락률 상위/하위 조회 |
+| [`usa23400`](reference/us_stock_info.md#usa23400) | `api.us.stock_info.volume_renewal()` | 미국주식 거래량갱신(주식/업종) |
+| [`usa23401`](reference/us_stock_info.md#usa23401) | `api.us.stock_info.volume_renewal_etf()` | 미국주식 거래량갱신(ETF) |
+| [`usa23402`](reference/us_stock_info.md#usa23402) | `api.us.stock_info.volume_renewal_watchlist()` | 미국주식 거래량갱신(관심종목) |
+| [`usa24100`](reference/us_stock_info.md#usa24100) | `api.us.stock_info.new_high_low()` | 미국주식 신고가/신저가(주식/업종) |
+| [`usa24101`](reference/us_stock_info.md#usa24101) | `api.us.stock_info.new_high_low_etf()` | 미국주식 신고가/신저가(ETF) |
+| [`usa24110`](reference/us_ranking.md#usa24110) | `api.us.ranking.change_vs_high_low()` | 미국주식 최고최저가대비 상승하락(주식/업종) |
+| [`usa24111`](reference/us_ranking.md#usa24111) | `api.us.ranking.change_vs_high_low_etf()` | 미국주식 최고최저가대비 상승하락(ETF) |
+| [`usa24120`](reference/us_ranking.md#usa24120) | `api.us.ranking.rise_fall_on_date()` | 미국주식 특정일자 상승/하락 (주식/업종) |
+| [`usa24121`](reference/us_ranking.md#usa24121) | `api.us.ranking.rise_fall_on_date_etf()` | 미국주식 특정일자 상승/하락(ETF) |
+| [`usa24140`](reference/us_stock_info.md#usa24140) | `api.us.stock_info.gap_up_down()` | 미국주식 갭상승/갭하락(주식/업종) |
+| [`usa24141`](reference/us_stock_info.md#usa24141) | `api.us.stock_info.gap_up_down_etf()` | 미국주식 갭상승/갭하락(ETF) |
+| [`usa24150`](reference/us_ranking.md#usa24150) | `api.us.ranking.top_turnover()` | 미국주식 회전율 상위(주식/업종) |
+| [`usa24151`](reference/us_ranking.md#usa24151) | `api.us.ranking.top_turnover_etf()` | 미국주식 회전율 상위(ETF) |
+| [`usa24160`](reference/us_ranking.md#usa24160) | `api.us.ranking.consecutive_rise_fall()` | 미국주식 연속상승/하락 순위(주식/업종) |
+| [`usa24161`](reference/us_ranking.md#usa24161) | `api.us.ranking.consecutive_rise_fall_etf()` | 미국주식 연속상승/하락 순위(ETF) |
+| [`usa24162`](reference/us_ranking.md#usa24162) | `api.us.ranking.consecutive_rise_fall_watchlist()` | 미국주식 연속상승/하락 순위(관심종목) |
+| [`usa24200`](reference/us_ranking.md#usa24200) | `api.us.ranking.top_order_book_remaining()` | 미국주식 호가잔량상위(주식/업종) |
+| [`usa24201`](reference/us_ranking.md#usa24201) | `api.us.ranking.top_order_book_remaining_etf()` | 미국주식 호가잔량상위(ETF) |
+| [`usa24210`](reference/us_stock_info.md#usa24210) | `api.us.stock_info.remaining_ratio_surge()` | 미국주식 잔량률급증(주식/업종) |
+| [`usa24211`](reference/us_stock_info.md#usa24211) | `api.us.stock_info.remaining_ratio_surge_etf()` | 미국주식 잔량률급증(ETF) |
+| [`usa24220`](reference/us_stock_info.md#usa24220) | `api.us.stock_info.volume_profile_concentration()` | 미국주식 매물대집중(주식/업종) |
+| [`usa24221`](reference/us_stock_info.md#usa24221) | `api.us.stock_info.volume_profile_concentration_etf()` | 미국주식 매물대집중(ETF) |
+| [`usa24290`](reference/us_ranking.md#usa24290) | `api.us.ranking.top_day_session_disparity()` | 미국주식 주간거래 괴리율 상위(주식/업종) |
+| [`usa24291`](reference/us_ranking.md#usa24291) | `api.us.ranking.top_day_session_disparity_etf()` | 미국주식 주간거래 괴리율 상위(ETF) |
+| [`usa24300`](reference/us_investment_info.md#usa24300) | `api.us.investment_info.research()` | 미국주식 리서치(미국주식/ETF) |
+| [`usa26410`](reference/us_stock_info.md#usa26410) | `api.us.stock_info.yearly_change_by_stock()` | 미국주식 연도별 등락률(종목) |
+| [`usa26411`](reference/us_stock_info.md#usa26411) | `api.us.stock_info.yearly_stock_change_by_sector()` | 미국주식 연도별 업종별 종목등락률 |
+| [`usa26412`](reference/us_stock_info.md#usa26412) | `api.us.stock_info.yearly_stock_change_by_etf_category()` | 미국주식 연도별 ETF 카테고리별 종목등락률 |
+| [`usa26413`](reference/us_stock_info.md#usa26413) | `api.us.stock_info.yearly_change_by_sector()` | 미국주식 연도별 등락률(업종) |
+| [`usa26414`](reference/us_stock_info.md#usa26414) | `api.us.stock_info.yearly_change_by_etf()` | 미국주식 연도별 등락률(ETF) |
+| [`ust20000`](reference/us_order.md#ust20000) | ⚠️ `api.us.order.buy_order()` | 미국주식 매수 주문 |
+| [`ust20001`](reference/us_order.md#ust20001) | ⚠️ `api.us.order.sell_order()` | 미국주식 매도 주문 |
+| [`ust20002`](reference/us_order.md#ust20002) | ⚠️ `api.us.order.modify_order()` | 미국주식 정정 주문 |
+| [`ust20003`](reference/us_order.md#ust20003) | ⚠️ `api.us.order.cancel_order()` | 미국주식 취소 주문 |
+| [`ust21050`](reference/us_account.md#ust21050) | `api.us.account.unfilled_orders()` | 미국주식 원장 미체결 |
+| [`ust21070`](reference/us_account.md#ust21070) | `api.us.account.ledger_balance()` | 미국주식 원장잔고확인 |
+| [`ust21100`](reference/us_account.md#ust21100) | `api.us.account.transaction_history()` | 미국주식 거래내역 |
+| [`ust21110`](reference/us_account.md#ust21110) | `api.us.account.overseas_deposit()` | 해외주식 예수금 |
+| [`ust21111`](reference/us_account.md#ust21111) | `api.us.account.krw_withdrawable_amount()` | 원화출금가능 금액 조회(원화대용 포함) |
+| [`ust21120`](reference/us_account.md#ust21120) | `api.us.account.deposit_valuation_by_currency()` | 통화별 예수금 및 증권 평가금현황 |
+| [`ust21121`](reference/us_account.md#ust21121) | `api.us.account.ledger_valuation()` | 해외증권 원장 평가금액현황 |
+| [`ust21131`](reference/us_account.md#ust21131) | `api.us.account.valuation_on_date()` | 해외증권 특정일 평가금액 |
+| [`ust21132`](reference/us_account.md#ust21132) | `api.us.account.deposit_valuation_by_currency_on_date()` | 특정일 통화별 예수금 및 증권 평가금 |
+| [`ust21150`](reference/us_account.md#ust21150) | `api.us.account.daily_order_executions()` | 미국주식 일별 주문체결내역 |
+| [`ust21160`](reference/us_account.md#ust21160) | `api.us.account.deposit_detail()` | 미국주식 예수금 상세 |
+| [`ust21170`](reference/us_account.md#ust21170) | `api.us.account.today_realized_pnl_by_stock()` | 미국주식 당일 종목별 실현손익 |
+| [`ust21180`](reference/us_account.md#ust21180) | `api.us.account.orders_by_period()` | 미국주식 기간별 주문내역 |
+| [`ust21510`](reference/us_account.md#ust21510) | `api.us.account.today_order_executions()` | 미국주식 당일 주문체결 확인 |
+| [`ust21530`](reference/us_account.md#ust21530) | `api.us.account.realized_pnl()` | 미국주식 실현손익 |
+| [`ust21610`](reference/us_account.md#ust21610) | `api.us.account.today_trades()` | 미국주식 당일매매 |
+| [`ust21620`](reference/us_account.md#ust21620) | `api.us.account.today_trades_summary()` | 미국주식 당일매매정리 |
+| [`ust21630`](reference/us_account.md#ust21630) | `api.us.account.today_realized_pnl()` | 미국주식 당일 실현손익 |
+| [`ust21640`](reference/us_account.md#ust21640) | `api.us.account.daily_realized_pnl_by_stock()` | 미국주식 일별 종목별 실현손익 |
+| [`ust21650`](reference/us_account.md#ust21650) | `api.us.account.period_return()` | 미국주식 기간별 수익률 현황 |
+| [`ust21660`](reference/us_account.md#ust21660) | `api.us.account.daily_realized_pnl()` | 미국주식 일별 실현손익 |
+| [`ust21661`](reference/us_account.md#ust21661) | `api.us.account.monthly_realized_pnl()` | 미국주식 월별 실현손익 |
+| [`ust31300`](reference/us_currency_exchange.md#ust31300) | `api.us.currency_exchange.estimated_exchange_amount()` | 환전 예상 금액 조회 |
+| [`ust31301`](reference/us_currency_exchange.md#ust31301) | `api.us.currency_exchange.exchange_rate()` | 환율 조회 |
+| [`ust31302`](reference/us_currency_exchange.md#ust31302) | ⚠️ `api.us.currency_exchange.request_exchange()` | 환전 신청 |
+| [`ust31490`](reference/us_order.md#ust31490) | `api.us.order.orderable_quantity()` | 미국주식 주문가능수량(종목/증거금률별) |

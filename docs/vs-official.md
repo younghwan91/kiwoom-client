@@ -27,14 +27,14 @@ description: "키움증권 공식 저장소 Kiwoom-REST-API(PyPI kwcli, CLI kiwo
 | 응답 가공 | 예제가 `pandas.DataFrame` 으로 출력 | `to_dataframe()`·`to_number()`·`to_ohlcv()` 를 라이브러리 함수로 제공 |
 | 키 저장 | `kiwoomcli setup` 이 OS 키체인에 저장 | 환경변수·`.env`, 그리고 `from_keychain()` 으로 공식 키체인 항목을 읽기 |
 | 키 없이 써 보기 | `kiwoom-spec-mcp` 로 API 스펙 검색·예제 코드 | `KiwoomAPI.demo()`·`kiwoom --demo`·`kiwoom-client-mcp --demo` — 가상 시세와 종이 거래 |
-| 다루는 API | 337개 (국내주식 206 · 미국주식 129 · OAuth 2) | 국내주식 REST 182개 · 조건검색 4종 · 실시간 19종. 미국주식: 지원 예정(진행 중) |
+| 다루는 API | 337개 (국내주식 206 · 미국주식 129 · OAuth 2) | 국내주식 REST 182개 · 조건검색 4종 · 실시간 19종 · 미국주식 REST 121개(`api.us.*`, 실서버 미검증, 미국 실시간은 아직) |
 | 예제 | 함수명 기반 예제 362개, Postman 컬렉션 | [쿡북](cookbook/index.md)·[튜토리얼](tutorials/condition-alert-bot.md), 문서 코드를 테스트가 실행 |
 | 라이선스 | Apache-2.0 (`LICENSE.md`·`NOTICE`, "키움" 상표는 제외) | MIT |
 
 ## 공식 SDK가 더 나은 경우
 
 - **키움증권이 직접 관리하는 도구**가 필요할 때. API 스펙의 정본에 가장 가깝습니다.
-- **미국주식 API** 가 지금 당장 필요할 때. kiwoom-client 의 미국주식 지원은 진행 중입니다.
+- **미국주식 실시간**이나 실서버로 검증된 미국주식 호출이 필요할 때. kiwoom-client 는 미국주식 REST 121개를 감쌌지만 실서버 검증 전이고 미국 실시간은 아직입니다.
 - **터미널에서 조회·주문까지** 하는 CLI 가 필요할 때. kiwoom-client 의 `kiwoom` CLI 는 조회 전용입니다.
 - **키를 파일에 두지 않는 것**이 중요할 때. 공식 CLI 는 처음부터 OS 키체인에 저장합니다. kiwoom-client 는 키를 저장하지 않고,
   공식 CLI 가 저장한 것을 읽을 수만 있습니다(아래).

@@ -1,14 +1,15 @@
 """The endpoint-module registry shared by the sync and async facades.
 
-Defining the 15 lazy module properties once, generic over the response type,
-keeps ``KiwoomAPI`` and ``AsyncKiwoomAPI`` from drifting apart while leaving
-both fully typed: ``api.account`` resolves to ``Account[dict]`` on the sync
-facade and ``Account[Awaitable[dict]]`` on the async one.
+Defining the lazy module properties (15 domestic, plus the US namespace ``us``)
+once, generic over the response type, keeps ``KiwoomAPI`` and ``AsyncKiwoomAPI``
+from drifting apart while leaving both fully typed: ``api.account`` resolves to
+``Account[dict]`` on the sync facade and ``Account[Awaitable[dict]]`` on the
+async one.
 """
 
 from __future__ import annotations
 
-from typing import Generic
+from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
 from kiwoom_client.domestic.account import Account
@@ -26,6 +27,7 @@ from kiwoom_client.domestic.short_selling import ShortSelling
 from kiwoom_client.domestic.slb import SLB
 from kiwoom_client.domestic.stock_info import StockInfo
 from kiwoom_client.domestic.theme import Theme
+from kiwoom_client.overseas import US_MODULE_NAMES, USStock
 
 #: Property name → module class, in the order they appear on the facades.
 MODULE_NAMES = (
@@ -45,6 +47,23 @@ MODULE_NAMES = (
     "elw",
     "etf",
 )
+
+#: Every REST endpoint module as a dotted path from the facade: the domestic modules
+#: (``"chart"``) then the US ones under ``api.us`` (``"us.chart"``). Condition search
+#: travels over the WebSocket and is left out. The MCP server registers tools from
+#: :data:`MODULE_NAMES` only, so the US modules are not MCP tools.
+REST_MODULE_PATHS: tuple[str, ...] = (
+    *(name for name in MODULE_NAMES if name != "condition_search"),
+    *(f"us.{name}" for name in US_MODULE_NAMES),
+)
+
+
+def module_at(registry: Any, path: str) -> Any:
+    """``module_at(api, "us.chart")`` → ``api.us.chart`` (one ``getattr`` per dotted part)."""
+    obj = registry
+    for part in path.split("."):
+        obj = getattr(obj, part)
+    return obj
 
 
 class ModuleRegistry(Generic[ResponseT]):
@@ -92,6 +111,7 @@ class ModuleRegistry(Generic[ResponseT]):
         self._condition_search: ConditionSearch | None = None
         self._elw: ELW[ResponseT] | None = None
         self._etf: ETF[ResponseT] | None = None
+        self._us: USStock[ResponseT] | None = None
 
     @property
     def account(self) -> Account[ResponseT]:
@@ -201,3 +221,14 @@ class ModuleRegistry(Generic[ResponseT]):
         if self._etf is None:
             self._etf = ETF(self._client)
         return self._etf
+
+    @property
+    def us(self) -> USStock[ResponseT]:
+        """미국주식 (US stock) endpoints — ``api.us.chart``, ``api.us.order``, ….
+
+        실서버 미검증 (not yet verified against the live server). ``api.us.order`` places
+        real US orders when ``is_mock=False``.
+        """
+        if self._us is None:
+            self._us = USStock(self._client)
+        return self._us
