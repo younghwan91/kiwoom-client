@@ -151,7 +151,7 @@ kiwoom chart 005930 --daily -n 10 # --weekly --monthly --yearly --minute --tick
 kiwoom balance --mock             # account evaluation balance (kt00018)
 kiwoom find 하이닉스 --mock
 kiwoom endpoints 체결             # find method ↔ TR (no keys needed)
-kiwoom --json quote 005930        # the raw response JSON
+kiwoom --json quote 005930        # the raw response JSON (= --format json)
 kiwoom --demo quote 005930        # synthetic data with no key (connects nowhere)
 ```
 
@@ -161,6 +161,50 @@ take precedence over `KIWOOM_IS_MOCK`.
 ("demo, synthetic data") banner as the first line (on stderr with `--json`). The prices are not real.
 **It only queries** — there are deliberately no commands for orders or token revocation. `python -m kiwoom_client`
 runs it too.
+
+### Any read-only TR — `kiwoom call`
+
+Calls any REST query TR the library wraps (domestic and US) by api_id or `module.method`. Fields are `key=value`.
+
+```bash
+kiwoom call ka10081 stk_cd=005930 base_dt=20260327 upd_stkpc_tp=1     # = chart.stock_daily_chart
+kiwoom call us.chart.daily_chart stex_tp=ND stk_cd=AAPL --mock
+kiwoom call ka10081 --help                                            # that TR's fields (no key needed)
+kiwoom call ka10081 stk_cd=005930 base_dt=20260327 upd_stkpc_tp=1 --all --format csv > daily.csv
+kiwoom --demo call kt00018 qry_tp=1 dmst_stex_tp=KRX                  # synthetic data, no key
+```
+
+- Fields are checked against the TR catalog before sending (`validate_params="error"`). An unknown field (with a
+  suggested name) or a missing required field stops the command before a token is even requested. See a TR's fields
+  with `kiwoom call <api_id> --help` (= `spec.describe`). The reserved-word field `from` works as `from=` or `from_=`.
+- `--all` follows continuation (`cont-yn`/`next-key`) to the end and joins the records (`api.request_all`).
+  `--max-pages N` caps the pages and implies `--all`. When a single call has more pages, the table output says so on
+  stderr.
+- **TRs that change state are refused.** It is an allowlist: only modules whose every method is a query (`account`,
+  `chart`, `stock_info`, `market`, `ranking`, `sector`, `foreign_institution`, `short_selling`, `slb`, `theme`, `elw`,
+  `etf`, and US `us.account`, `us.stock_info`, `us.market`, `us.chart`, `us.ranking`, `us.sector`, `us.investment_info`,
+  `us.watchlist`), plus three queries inside order modules (`us.order.orderable_quantity` ust31490 orderable quantity,
+  `us.currency_exchange.estimated_exchange_amount` ust31300 and `exchange_rate` ust31301). Everything else is refused:
+  `order` and `credit_order` (kt10000–kt10009, gold spot kt50000–kt50003), US orders (ust20000–ust20003), the currency
+  exchange request (ust31302), token issue and revocation (au10001, au10002), WebSocket TRs, unwrapped TRs and any
+  module added later. Even inside an allowlisted module, a TR sent to an order URL (`/ordr`, `/crdordr`) is refused.
+  Refusal happens before a client or token exists, so nothing is sent with `--live` or `--demo`. A new module stays
+  blocked until someone adds it on purpose, which is why an allowlist is safer than a denylist. A test computes the
+  state-changing TRs from the catalog and checks every one is refused.
+- Completion offers allowed targets only.
+
+### Output formats — `--format`
+
+Every command takes `--format table|json|jsonl|csv` (default `table`; `--json` is `--format json`).
+
+| Format | Output |
+|---|---|
+| `table` | Human-readable. `call` prints the response's single values (`field value`) and a record table, with numbers converted by `to_dataframe()` when pandas is installed (raw strings otherwise) |
+| `json` | The response unchanged (the record list with `--all`) |
+| `jsonl` | One line per record; a response without a record list is one line of its single values |
+| `csv` | A header and one line per record, values as Kiwoom's raw strings (`"+70000"`) |
+
+The `--demo` banner goes to the first line of stdout for `table` and to stderr otherwise, so the output stays parseable.
 
 ### Shell completion
 
@@ -174,7 +218,8 @@ kiwoom completion powershell | Out-String | Invoke-Expression     # PowerShell $
 ```
 
 It completes subcommands, options, choices (`--exchange KRX|NXT`) and the `--env-file` path, and after
-`kiwoom endpoints ` it completes api_ids (`ka10081`) and `module.method` names (`chart.stock_daily_chart`). The script is
+`kiwoom endpoints ` it completes api_ids (`ka10081`) and `module.method` names (`chart.stock_daily_chart`); after
+`kiwoom call ` it completes allowed query targets only. The script is
 built from the command definitions each time it is printed, so print it again after an upgrade to pick up new options.
 The MCP server has the same command: `kiwoom-client-mcp completion bash` (including `config` client names and `--toolsets`
 module names).

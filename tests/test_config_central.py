@@ -28,7 +28,15 @@ from kiwoom_client import (
     websocket,
 )
 from kiwoom_client.demo import DemoWebSocket
-from kiwoom_client.mcp import demo, guard, masking, modes, response_size, toolsets
+from kiwoom_client.mcp import (
+    demo,
+    guard,
+    masking,
+    modes,
+    response_size,
+    spec_only,
+    toolsets,
+)
 from kiwoom_client.mcp.orders import policy
 
 PROD_URL = "https://api.kiwoom.com"
@@ -226,6 +234,7 @@ OLD_ENV_NAMES = [
     (toolsets.ENV_VAR, "KIWOOM_MCP_TOOLSETS"),
     (modes.ENV_VAR, "KIWOOM_MCP_MODE"),
     (demo.ENV_VAR, "KIWOOM_MCP_DEMO"),
+    (spec_only.ENV_VAR, "KIWOOM_MCP_SPEC_ONLY"),
     (masking.ENV_VAR, "KIWOOM_MCP_MASK_ACCOUNTS"),
     (response_size.ENV_VAR, "KIWOOM_MCP_MAX_ROWS"),
     (policy.REQUIRE_CONFIRM_ENV, "KIWOOM_MCP_REQUIRE_CONFIRM"),
@@ -282,6 +291,7 @@ def test_registry_defaults_match_the_readers():
     assert modes.mode_from_env({}) == modes.DEFAULT_MODE
     assert config.env_var("KIWOOM_MCP_MODE").default == modes.DEFAULT_MODE
     assert demo.demo_from_env({}) is False
+    assert spec_only.spec_only_from_env({}) is False
     assert masking.mask_from_env({}) is True
     assert response_size.max_rows_from_env({}) is None
     window = config.env_var("KIWOOM_MCP_DUPLICATE_WINDOW").default

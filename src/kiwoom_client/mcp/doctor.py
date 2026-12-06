@@ -30,6 +30,8 @@ from kiwoom_client.mcp.modes import ENV_VAR as MODE_ENV_VAR
 from kiwoom_client.mcp.modes import parse_mode
 from kiwoom_client.mcp.response_size import ENV_VAR as MAX_ROWS_ENV_VAR
 from kiwoom_client.mcp.response_size import parse_max_rows
+from kiwoom_client.mcp.spec_only import ENV_VAR as SPEC_ONLY_ENV_VAR
+from kiwoom_client.mcp.spec_only import spec_only_from_env
 from kiwoom_client.mcp.toolsets import ENV_VAR as TOOLSETS_ENV_VAR
 from kiwoom_client.mcp.toolsets import parse_toolsets
 
@@ -44,6 +46,7 @@ ENV_VARS: tuple[str, ...] = (
     LIVE_ORDERS_ENV_VAR,
     READ_ONLY_ENV,
     DEMO_ENV_VAR,
+    SPEC_ONLY_ENV_VAR,
 )
 
 #: The ``mcp`` major version the server is written for (pyproject ``mcp>=2.0,<3``).
@@ -97,6 +100,7 @@ class Overrides:
         mode: Mode from ``--mode``/``--full``/``--discovery``.
         max_rows: Row limit from ``--max-rows``.
         demo: ``--demo`` given.
+        spec_only: ``--spec-only`` given.
     """
 
     mock: bool = False
@@ -105,6 +109,7 @@ class Overrides:
     mode: str | None = None
     max_rows: int | None = None
     demo: bool = False
+    spec_only: bool = False
 
 
 def _mcp_version() -> str | None:
@@ -198,6 +203,48 @@ def _tool_listing(
     return len(tools), len(json.dumps(tools, ensure_ascii=False))
 
 
+def _spec_only_listing() -> tuple[int, int]:
+    """(tool count, characters) of the spec-only server's ``tools/list``.
+
+    Returns:
+        ``(number of tools, length of the tool list as JSON)``.
+    """
+    from kiwoom_client.mcp.spec_tools import spec_tools
+
+    tools = [
+        t.to_mcp().model_dump(mode="json", by_alias=True, exclude_none=True) for t in spec_tools()
+    ]
+    return len(tools), len(json.dumps(tools, ensure_ascii=False))
+
+
+def _diagnose_spec_only(report: Report, env: Mapping[str, str], *, mcp_ok: bool) -> Report:
+    """The rest of :func:`diagnose` for spec-only mode: no key needed, nothing to authenticate.
+
+    Args:
+        report: Report so far (versions).
+        env: Environment to inspect.
+        mcp_ok: Whether a usable ``mcp`` package is installed.
+
+    Returns:
+        ``report`` with the spec-only findings added.
+    """
+    for name in ENV_VARS:
+        present = bool(env.get(name, "").strip())
+        report.add(INFO, f"{name}: {'설정됨' if present else '없음'}")
+    keys_present = any(env.get(name, "").strip() for name in (ENV_APP_KEY, ENV_APP_SECRET))
+    report.add(
+        OK,
+        "명세 전용 모드 — 키 불필요, 어디에도 연결하지 않음, 주문 도구 없음"
+        + (" (설정된 앱키는 쓰지 않음)" if keys_present else ""),
+    )
+    report.add(OK, "서버: 없음 (패키지 안 TR 카탈로그만 읽음)")
+    if mcp_ok:
+        count, size = _spec_only_listing()
+        report.add(OK, f"tools/list: 도구 {count}개, 약 {size / 1000:.1f} K 글자")
+    report.add(INFO, "인증: 명세 전용 모드라 확인하지 않습니다 (네트워크 호출 없음)")
+    return report
+
+
 async def _issue_token(app_key: str, app_secret: str, *, is_mock: bool) -> None:
     """Issue one access token and close the client — never logout/revoke.
 
@@ -227,8 +274,8 @@ def diagnose(
 ) -> Report:
     """Check the MCP setup: versions, variables, resolved settings and tool list.
 
-    Makes no network call unless ``check_auth`` is set (and not in demo mode
-    and keys are present); then one token is issued with ``issue_token``.
+    Makes no network call unless ``check_auth`` is set (and not in demo or
+    spec-only mode and keys are present); then one token is issued with ``issue_token``.
     Variable values are never reported, only whether they are set.
 
     Args:
@@ -255,6 +302,14 @@ def diagnose(
     else:
         mcp_ok = True
         report.add(OK, f"mcp {mcp_version}")
+
+    try:
+        spec_only = flags.spec_only or spec_only_from_env(env)
+    except ValueError as exc:
+        report.add(ERROR, str(exc))
+        spec_only = False
+    if spec_only:
+        return _diagnose_spec_only(report, env, mcp_ok=mcp_ok)
 
     keys_present = all(env.get(name, "").strip() for name in (ENV_APP_KEY, ENV_APP_SECRET))
     try:

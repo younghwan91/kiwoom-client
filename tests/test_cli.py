@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
+import re
 import subprocess
 import sys
 
 import pytest
 
-from kiwoom_client import cli
+from kiwoom_client import cli, spec
+from kiwoom_client.mcp.tools import GUARDED_MODULES
 
 MOCK = "https://mockapi.kiwoom.com"
 LIVE = "https://api.kiwoom.com"
@@ -195,10 +199,12 @@ class TestFindAndEndpoints:
 
 class TestSafety:
     def test_no_order_or_logout_subcommand(self):
+        # Adding a subcommand means extending this set on purpose. ``call`` is the only
+        # generic one, and TestCallRefusal pins that it cannot reach an order or logout.
         parser = cli.build_parser()
         sub = next(a for a in parser._actions if a.dest == "command")
         assert set(sub.choices) == {"quote", "chart", "balance", "find", "endpoints",
-                                    "completion"}
+                                    "call", "completion"}
 
     def test_missing_credentials_is_a_clean_error(self, monkeypatch, capsys):
         monkeypatch.delenv("KIWOOM_APP_KEY")
@@ -226,3 +232,286 @@ def test_python_dash_m_help():
     )
     assert result.returncode == 0
     assert "quote" in result.stdout and "endpoints" in result.stdout
+
+
+# --- kiwoom call -----------------------------------------------------------------
+
+DAILY_ARGS = ["stk_cd=005930", "base_dt=20260327", "upd_stkpc_tp=1"]
+
+# Catalog TR names that mark a state change: an order (매수/매도/정정/취소 주문),
+# a request (신청 — 환전 신청), a token issue (발급) or revocation (폐기).
+_MUTATING_NAME = re.compile(r"(매수|매도|정정|취소)\s*주문|신청|발급|폐기")
+_ORDER_URL = re.compile(r"/(?:crd)?ordr$")
+
+
+def _mutating_trs():
+    """State-changing REST TRs, computed from the catalog — not a hand-kept list.
+
+    Every TR of a module the MCP server guards (order, credit_order), every TR sent to an
+    order URL (/ordr, /crdordr — US orders included) except the orderable-quantity query
+    ust31490, every TR whose name says order/request/issue/revoke (환전 신청 ust31302,
+    토큰 발급 au10001, 토큰 폐기 au10002), and every auth TR.
+    """
+    index = spec.endpoint_index()
+    guarded = {a for (m, _), a in index.items() if m in GUARDED_MODULES}
+    out = set(guarded)
+    for api_id in spec.api_ids():
+        tr = spec.get(api_id)
+        if tr.transport != "rest":
+            continue
+        if (_ORDER_URL.search(tr.url) and api_id != "ust31490") or _MUTATING_NAME.search(tr.name):
+            out.add(api_id)
+        if api_id.startswith("au"):
+            out.add(api_id)
+    return sorted(out)
+
+
+MUTATING = _mutating_trs()
+
+
+def _allowed():
+    return sorted((m, n, a) for (m, n), a in spec.endpoint_index().items()
+                  if cli._read_only(m, n, a))
+
+
+@pytest.fixture
+def no_client(monkeypatch):
+    """Fail the test if a refused call ever builds a client (so no token, no request)."""
+    from kiwoom_client import KiwoomAPI
+
+    def boom(*args, **kwargs):
+        raise AssertionError("a client was built for a refused call")
+
+    monkeypatch.setattr(KiwoomAPI, "from_env", classmethod(boom))
+    monkeypatch.setattr(KiwoomAPI, "demo", classmethod(boom))
+
+
+class TestCallRefusal:
+    def test_the_computed_list_covers_the_known_mutators(self):
+        # Sanity check on the catalog-derived list itself.
+        expected = {"kt10000", "kt10001", "kt10002", "kt10003", "kt10006", "kt10007",
+                    "kt10008", "kt10009", "kt50000", "kt50001", "kt50002", "kt50003",
+                    "ust20000", "ust20001", "ust20002", "ust20003", "ust31302",
+                    "au10001", "au10002"}
+        assert expected <= set(MUTATING)
+        assert "ust31490" not in MUTATING
+
+    @pytest.mark.parametrize("api_id", MUTATING)
+    @pytest.mark.parametrize("server", [[], ["--demo"], ["--live"], ["--mock"]])
+    def test_every_mutating_tr_is_refused_by_api_id(self, api_id, server, no_client,
+                                                     httpx_mock, capsys):
+        assert cli.main([*server, "call", api_id, "stk_cd=005930"]) == 1
+        err = capsys.readouterr().err
+        assert api_id in err and ("거부" in err or "부를 수 없습니다" in err)
+        assert httpx_mock.get_requests() == []
+
+    @pytest.mark.parametrize(
+        "target", sorted(f"{m}.{n}" for (m, n), a in spec.endpoint_index().items()
+                         if a in MUTATING))
+    def test_every_mutating_method_is_refused_by_name(self, target, no_client, httpx_mock,
+                                                       capsys):
+        assert cli.main(["--demo", "call", target]) == 1
+        assert "거부" in capsys.readouterr().err
+        assert httpx_mock.get_requests() == []
+
+    @pytest.mark.parametrize("api_id", MUTATING)
+    def test_help_of_a_mutating_tr_is_refused_too(self, api_id, no_client, capsys):
+        assert cli.main(["call", api_id, "--help"]) == 1
+
+    def test_allowlist_holds_nothing_that_looks_mutating(self):
+        allowed = _allowed()
+        assert len(allowed) > 250
+        offenders = [(m, n, a, spec.get(a).name) for m, n, a in allowed
+                     if a in MUTATING or _MUTATING_NAME.search(spec.get(a).name)]
+        assert offenders == []
+
+    def test_everything_outside_the_allowlist_is_refused(self):
+        # Fail closed: every catalog id (REST, WebSocket, unwrapped) that is not allowed raises.
+        allowed_ids = {a for _, _, a in _allowed()}
+        for api_id in spec.api_ids():
+            if api_id in allowed_ids:
+                continue
+            with pytest.raises(cli.CallRefused):
+                cli.call_target(api_id)
+
+    def test_new_modules_are_refused_until_allowlisted(self):
+        from kiwoom_client._registry import REST_MODULE_PATHS
+
+        unlisted = set(REST_MODULE_PATHS) - cli.READ_ONLY_MODULES
+        assert unlisted == {"order", "credit_order", "us.order", "us.currency_exchange"}
+        assert not cli._read_only("future_module", "anything", "ka10001")
+
+    def test_order_url_is_refused_even_inside_an_allowlisted_module(self):
+        assert not cli._read_only("account", "pretend_order", "kt10000")
+
+    def test_read_only_exceptions_inside_mutating_modules(self):
+        assert cli.call_target("us.order.orderable_quantity")[2] == "ust31490"
+        assert cli.call_target("ust31300")[:2] == ("us.currency_exchange",
+                                                    "estimated_exchange_amount")
+        assert cli.call_target("api.us.currency_exchange.exchange_rate()")[2] == "ust31301"
+
+    def test_unknown_target(self, capsys):
+        assert cli.main(["call", "zz99999"]) == 1
+        assert cli.main(["call", "chart.no_such_method"]) == 1
+        assert "kiwoom endpoints" in capsys.readouterr().err
+
+
+class TestCall:
+    def test_by_api_id_validates_and_sends(self, httpx_mock, capsys):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY)
+        assert cli.main(["call", "ka10081", *DAILY_ARGS, "--json"]) == 0
+        assert json.loads(capsys.readouterr().out)["stk_cd"] == "005930"
+        request = httpx_mock.get_requests()[-1]
+        assert request.headers["api-id"] == "ka10081"
+        assert json.loads(request.content) == {
+            "stk_cd": "005930", "base_dt": "20260327", "upd_stkpc_tp": "1"}
+
+    def test_by_method_name(self, httpx_mock, capsys):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY)
+        assert cli.main(["call", "chart.stock_daily_chart", *DAILY_ARGS]) == 0
+        assert _api_ids(httpx_mock) == ["ka10081"]
+
+    def test_bad_fields_fail_before_any_request(self, no_client, httpx_mock, capsys):
+        assert cli.main(["call", "ka10081", "stk_cd=005930", "bse_dt=1"]) == 1
+        err = capsys.readouterr().err
+        assert "bse_dt" in err and "base_dt" in err and "kiwoom call ka10081 --help" in err
+        assert httpx_mock.get_requests() == []
+
+    @pytest.mark.parametrize("item", ["stk_cd", "=1", "stk_cd=1 stk_cd=2"])
+    def test_malformed_items(self, item, no_client, capsys):
+        assert cli.main(["call", "ka10001", *item.split()]) == 1
+
+    @pytest.mark.parametrize("spelling", ["from", "from_"])
+    def test_reserved_word_field(self, spelling):
+        # ``from`` is a Python keyword; both spellings are sent as ``from``.
+        body = cli._call_body("usa21670", [f"{spelling}=20261101", "to=20261130"])
+        assert body == {"from": "20261101", "to": "20261130"}
+
+    def test_help_shows_the_spec(self, no_client, capsys):
+        assert cli.main(["call", "ka10081", "--help"]) == 0
+        out = capsys.readouterr().out
+        assert out.startswith("kiwoom call ka10081 stk_cd=... base_dt=... upd_stkpc_tp=...")
+        assert spec.describe("ka10081") in out
+
+    def test_help_without_target(self, no_client, capsys):
+        assert cli.main(["call", "--help"]) == 0
+        assert "KEY=VALUE" in capsys.readouterr().out
+
+    def test_missing_target(self, no_client, capsys):
+        assert cli.main(["call"]) == 1
+
+    def test_all_pages_with_request_all(self, httpx_mock, capsys):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY,
+                                headers={"cont-yn": "Y", "next-key": "k2"})
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY)
+        assert cli.main(["call", "ka10081", *DAILY_ARGS, "--all", "--format", "jsonl"]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert len(lines) == 4 and json.loads(lines[0])["dt"] == "20260327"
+        second = httpx_mock.get_requests()[-1]
+        assert second.headers["cont-yn"] == "Y" and second.headers["next-key"] == "k2"
+
+    def test_max_pages_implies_all(self, httpx_mock, capsys):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY,
+                                headers={"cont-yn": "Y", "next-key": "k2"})
+        assert cli.main(["call", "ka10081", *DAILY_ARGS, "--max-pages", "1",
+                         "--format", "csv"]) == 0
+        assert len(capsys.readouterr().out.splitlines()) == 3  # header + 2 rows
+        assert _api_ids(httpx_mock) == ["ka10081"]
+
+    def test_max_pages_must_be_positive(self):
+        with pytest.raises(SystemExit):
+            cli.main(["call", "ka10081", "--max-pages", "0"])
+
+
+class TestCallDemo:
+    def test_domestic(self, monkeypatch, capsys):
+        monkeypatch.delenv("KIWOOM_APP_KEY")
+        assert cli.main(["--demo", "call", "ka10081", *DAILY_ARGS]) == 0
+        out = capsys.readouterr().out
+        assert out.splitlines()[0] == cli.DEMO_BANNER
+        assert "open_pric" in out
+
+    def test_us(self, monkeypatch, capsys):
+        monkeypatch.delenv("KIWOOM_APP_KEY")
+        assert cli.main(["--demo", "call", "us.chart.daily_chart", "stex_tp=ND",
+                         "--format", "json"]) == 0
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["return_code"] == 0
+        assert cli.DEMO_BANNER in captured.err
+
+    def test_all_pages(self, capsys):
+        assert cli.main(["--demo", "call", "ka10081", *DAILY_ARGS, "--max-pages", "2",
+                         "--format", "jsonl"]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert len(lines) > 1 and all(json.loads(line)["dt"] for line in lines)
+
+    def test_validation_is_on_in_demo(self, capsys):
+        assert cli.main(["--demo", "call", "ka10081", "stk_cd=005930"]) == 1
+        assert "base_dt" in capsys.readouterr().err
+
+
+class TestFormats:
+    def _quote(self, httpx_mock):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/stkinfo", json=BASIC)
+
+    def test_json_alias(self, httpx_mock, capsys):
+        self._quote(httpx_mock)
+        assert cli.main(["quote", "005930", "--format", "json"]) == 0
+        assert json.loads(capsys.readouterr().out).items() >= BASIC.items()
+
+    def test_json_conflicts_with_another_format(self, capsys):
+        assert cli.main(["--json", "quote", "005930", "--format", "csv"]) == 1
+        assert "--json" in capsys.readouterr().err
+
+    def test_scalar_response_as_csv_and_jsonl(self, httpx_mock, capsys):
+        self._quote(httpx_mock)
+        assert cli.main(["quote", "005930", "--format", "csv"]) == 0
+        rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
+        assert rows[0]["stk_nm"] == "삼성전자" and rows[0]["cur_prc"] == "-70500"
+
+    def test_records_as_csv(self, httpx_mock, capsys):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY)
+        assert cli.main(["call", "ka10081", *DAILY_ARGS, "--format", "csv"]) == 0
+        rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
+        assert [r["dt"] for r in rows] == ["20260327", "20260326"]
+
+    def test_endpoints_jsonl(self, capsys):
+        assert cli.main(["endpoints", "ka10081", "--format", "jsonl"]) == 0
+        rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        assert rows == [{"api_id": "ka10081", "method": "api.chart.stock_daily_chart",
+                         "name": spec.get("ka10081").name}]
+
+    def test_table_with_pandas(self, httpx_mock, capsys):
+        pytest.importorskip("pandas")
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY)
+        assert cli.main(["call", "ka10081", *DAILY_ARGS]) == 0
+        out = capsys.readouterr().out
+        assert "stk_cd" in out and "20260326" in out and "return_code" not in out
+
+    def test_table_without_pandas(self, httpx_mock, capsys, monkeypatch):
+        import kiwoom_client.parsing as parsing
+
+        def no_pandas(*args, **kwargs):
+            raise ImportError("pandas")
+
+        monkeypatch.setattr(parsing, "to_dataframe", no_pandas)
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json=CHART_DAILY)
+        assert cli.main(["call", "ka10081", *DAILY_ARGS]) == 0
+        out = capsys.readouterr().out.splitlines()
+        assert out[0].split() == ["field", "value"]
+        header = next(line for line in out if line.split()[:1] == ["dt"])
+        assert header.split()[:2] == ["dt", "open_pric"]
+
+    def test_empty_response_table(self, httpx_mock, capsys):
+        _token(httpx_mock)
+        httpx_mock.add_response(url=f"{MOCK}/api/dostk/chart", json={"return_code": 0})
+        assert cli.main(["call", "ka10081", *DAILY_ARGS]) == 0
+        assert "표시할 값이 없습니다" in capsys.readouterr().out

@@ -6,7 +6,8 @@ never turn on ``KIWOOM_MCP_ALLOW_LIVE_ORDERS``: enabling live orders stays a
 deliberate, manual edit.
 
 ``demo=True`` gives a snippet with no key at all: the server starts with
-``--demo`` (synthetic data, connects nowhere).
+``--demo`` (synthetic data, connects nowhere). ``spec_only=True`` likewise
+starts it with ``--spec-only`` (TR spec tools only, connects nowhere).
 """
 
 from __future__ import annotations
@@ -46,12 +47,13 @@ APP_SECRET_PLACEHOLDER = "YOUR_APP_SECRET"
 LAUNCHERS: tuple[str, ...] = ("uvx", "installed")
 
 
-def launch_command(launcher: str, *, demo: bool = False) -> list[str]:
+def launch_command(launcher: str, *, demo: bool = False, spec_only: bool = False) -> list[str]:
     """argv that starts the server, e.g. ``["uvx", "--from", ..., "kiwoom-client-mcp"]``.
 
     Args:
         launcher: One of :data:`LAUNCHERS`.
         demo: Whether to append ``--demo``.
+        spec_only: Whether to append ``--spec-only`` (wins over ``demo``).
 
     Returns:
         The command and its arguments.
@@ -59,7 +61,7 @@ def launch_command(launcher: str, *, demo: bool = False) -> list[str]:
     Raises:
         ValueError: for an unknown launcher.
     """
-    flags = ["--demo"] if demo else []
+    flags = ["--spec-only"] if spec_only else ["--demo"] if demo else []
     if launcher == "uvx":
         return ["uvx", "--from", "kiwoom-client[mcp]", "kiwoom-client-mcp", *flags]
     if launcher == "installed":
@@ -74,6 +76,7 @@ def server_env(
     discovery: bool = False,
     mode: str | None = None,
     demo: bool = False,
+    spec_only: bool = False,
 ) -> dict[str, str]:
     """Environment block for the snippet — placeholders only.
 
@@ -81,6 +84,8 @@ def server_env(
     ``None`` leaves it out so the server uses its default (smart).
     ``discovery=True`` is the older spelling of ``mode="discovery"``.
     ``demo=True`` leaves the key and server out (``--demo`` needs neither).
+    ``spec_only=True`` gives an empty block: no key, and the listing settings
+    don't apply to the spec-only server.
 
     Args:
         mock: Whether ``KIWOOM_IS_MOCK`` is ``true`` (ignored with ``demo``).
@@ -88,10 +93,13 @@ def server_env(
         discovery: Older spelling of ``mode="discovery"``; wins over ``mode``.
         mode: Value for ``KIWOOM_MCP_MODE``, or ``None``.
         demo: Whether the snippet is for demo mode.
+        spec_only: Whether the snippet is for spec-only mode.
 
     Returns:
         Environment variable name -> value, with placeholder keys.
     """
+    if spec_only:
+        return {}
     env: dict[str, str] = (
         {}
         if demo
@@ -179,6 +187,7 @@ def render(
     discovery: bool = False,
     mode: str | None = None,
     demo: bool = False,
+    spec_only: bool = False,
 ) -> Snippet:
     """Return the snippet for ``client`` (one of :data:`CLIENTS`).
 
@@ -191,6 +200,8 @@ def render(
         mode: Listing mode for ``KIWOOM_MCP_MODE``, or ``None``.
         demo: Whether to start the server with ``--demo`` (no keys); adds a
             demo-mode line to the note.
+        spec_only: Whether to start the server with ``--spec-only`` (no keys,
+            TR spec tools only); adds a spec-only line to the note.
 
     Returns:
         The snippet.
@@ -200,8 +211,15 @@ def render(
     """
     snippet = _render(
         client, mock=mock, toolsets=toolsets, launcher=launcher, discovery=discovery,
-        mode=mode, demo=demo,
+        mode=mode, demo=demo, spec_only=spec_only,
     )  # fmt: skip
+    if spec_only:
+        note = (
+            f"{snippet.note}\n명세 전용 모드: 키 없이 TR 검색·필드·코드 스니펫·오류코드 도구만 "
+            "제공하고 키움에 연결하지 않습니다(시세·계좌·주문 도구 없음). 실제로 조회하려면 "
+            "--spec-only 없이 다시 출력해 키를 넣으세요."
+        )
+        return Snippet(note=note, body=snippet.body)
     if demo:
         note = (
             f"{snippet.note}\n데모 모드: 키 없이 가상 데이터로 동작하고 키움에 연결하지 않습니다 "
@@ -220,6 +238,7 @@ def _render(
     discovery: bool,
     mode: str | None,
     demo: bool,
+    spec_only: bool = False,
 ) -> Snippet:
     """Build the per-client snippet for :func:`render` (no demo note).
 
@@ -231,6 +250,7 @@ def _render(
         discovery: Older spelling of ``mode="discovery"``.
         mode: Listing mode for ``KIWOOM_MCP_MODE``, or ``None``.
         demo: Whether to start the server with ``--demo``.
+        spec_only: Whether to start the server with ``--spec-only``.
 
     Returns:
         The snippet.
@@ -238,8 +258,11 @@ def _render(
     Raises:
         ValueError: for an unknown client or launcher.
     """
-    argv = launch_command(launcher, demo=demo)
-    env = server_env(mock=mock, toolsets=toolsets, discovery=discovery, mode=mode, demo=demo)
+    argv = launch_command(launcher, demo=demo, spec_only=spec_only)
+    env = server_env(
+        mock=mock, toolsets=toolsets, discovery=discovery, mode=mode, demo=demo,
+        spec_only=spec_only,
+    )  # fmt: skip
 
     if client == "claude-code":
         env_flags = "".join(f"-e {shlex.quote(f'{k}={v}')} " for k, v in env.items())

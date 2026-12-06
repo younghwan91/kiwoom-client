@@ -4,6 +4,7 @@
 
     kiwoom-client-mcp                      # stdio MCP 서버 실행 (기본)
     kiwoom-client-mcp --demo               # 키 없이 가상 데이터로 (연결 없음)
+    kiwoom-client-mcp --spec-only          # 키 없이 TR 명세 검색·코드 스니펫만 (연결 없음)
     kiwoom-client-mcp --mock --toolsets market,chart
     kiwoom-client-mcp config claude-code   # 클라이언트 설정 스니펫 출력
     kiwoom-client-mcp doctor               # 설정 점검 (키·네트워크 없이)
@@ -41,6 +42,8 @@ from kiwoom_client.mcp.modes import ENV_VAR as MODE_ENV_VAR
 from kiwoom_client.mcp.orders.policy import REQUIRE_CONFIRM_ENV, OrderPolicy
 from kiwoom_client.mcp.response_size import ENV_VAR as MAX_ROWS_ENV_VAR
 from kiwoom_client.mcp.response_size import max_rows_from_env, parse_max_rows
+from kiwoom_client.mcp.spec_only import ENV_VAR as SPEC_ONLY_ENV_VAR
+from kiwoom_client.mcp.spec_only import spec_only_from_env
 from kiwoom_client.mcp.toolsets import ENV_VAR as TOOLSETS_ENV_VAR
 from kiwoom_client.mcp.toolsets import TOOLSET_NAMES, parse_toolsets, toolsets_from_env
 
@@ -52,6 +55,9 @@ _EPILOG = f"""\
   {DEMO_ENV_VAR}=true              데모 모드 (--demo 와 같음): 키 불필요, 가상 데이터,
                                        어디에도 연결하지 않음, 주문은 메모리 안 종이 거래.
                                        auto = 앱키·시크릿이 없을 때만 데모
+  {SPEC_ONLY_ENV_VAR}=true         명세 전용 (--spec-only 와 같음): TR 검색·필드·코드 스니펫·
+                                       오류코드 도구만. 키·네트워크·주문 도구 없음, 키가 있어도
+                                       쓰지 않음. 데모보다 우선
   {TOOLSETS_ENV_VAR}=market,chart     노출할 모듈 (--toolsets 와 같음, 기본 전부)
   {MODE_ENV_VAR}=smart                기본. 고수준 도구 + 메타 도구 3개(search_tools 등)
   {MODE_ENV_VAR}=full                 TR 도구 ~180개 전부 노출 (--full 과 같음, 0.5.x 기본)
@@ -174,6 +180,15 @@ def build_parser() -> argparse.ArgumentParser:
             "주문은 메모리 안의 종이 거래. 키가 설정돼 있어도 쓰지 않는다"
         ),
     )
+    parser.add_argument(
+        "--spec-only",
+        action="store_true",
+        help=(
+            f"키 없이 TR 명세만 ({SPEC_ONLY_ENV_VAR}=true 와 같음): spec_search·spec_show·"
+            "spec_snippet·spec_error_code 도구와 kiwoom://tr/{api_id} 리소스. 연결·주문 도구 없음, "
+            "키가 있어도 쓰지 않는다. --demo·--toolsets·--full 등 다른 서버 옵션은 무시"
+        ),
+    )
     toolsets = parser.add_argument(
         "--toolsets",
         type=_toolsets_arg,
@@ -243,6 +258,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="키 없이 가상 데이터로 도는 --demo 설정 출력 (키 자리표시자 없음)",
     )
+    mode.add_argument(
+        "--spec-only",
+        dest="config_spec_only",
+        action="store_true",
+        help="키 없이 TR 명세만 답하는 --spec-only 설정 출력 (키 자리표시자 없음)",
+    )
     config_toolsets = config.add_argument(
         "--toolsets",
         dest="config_toolsets",
@@ -278,7 +299,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "서버를 띄우지 않고 설정을 점검합니다. 환경변수는 있는지만 보여 주고 값은 출력하지 "
             "않습니다. 기본은 네트워크 호출이 없습니다. 서버 옵션(--mock, --toolsets, --full, "
-            "--discovery, --max-rows)은 doctor 앞에 씁니다: kiwoom-client-mcp --mock doctor"
+            "--discovery, --max-rows, --demo, --spec-only)은 doctor 앞에 씁니다: "
+            "kiwoom-client-mcp --mock doctor"
         ),
     )
     doctor.add_argument(
@@ -308,6 +330,7 @@ def _doctor(args: argparse.Namespace) -> None:
         mode=args.mode,
         max_rows=args.max_rows,
         demo=args.demo,
+        spec_only=args.spec_only,
     )
     sys.exit(run(env=os.environ, flags=flags, check_auth=args.check_auth))
 
@@ -327,16 +350,57 @@ def _print_config(args: argparse.Namespace) -> None:
         launcher=args.launcher,
         mode=args.config_mode,
         demo=args.config_demo,
+        spec_only=args.config_spec_only,
     )
     print(snippet.note, file=sys.stderr)
     sys.stdout.write(snippet.body)
+
+
+def _run_spec_only(args: argparse.Namespace, *, keys_set: bool) -> None:
+    """Start the spec-only server: no key read, no client built, no connection.
+
+    Keys and ``--demo`` are ignored with a note on stderr (stdout is the MCP stream).
+
+    Args:
+        args: Parsed arguments.
+        keys_set: Whether an app key or secret is in the environment.
+
+    Raises:
+        SystemExit: 1 when the ``mcp`` package is missing.
+    """
+    if keys_set:
+        print(
+            "kiwoom-client-mcp: 명세 전용 모드라 설정된 앱키는 쓰지 않습니다 "
+            "(키움에 연결하지 않음).",
+            file=sys.stderr,
+        )
+    try:
+        demo_asked = args.demo or demo_from_env(have_keys=True)  # auto alone is no request
+    except ValueError:
+        demo_asked = True  # a bad value is moot here; spec-only doesn't read it
+    if demo_asked:
+        print(
+            f"kiwoom-client-mcp: 명세 전용 모드가 데모(--demo·{DEMO_ENV_VAR})보다 우선합니다.",
+            file=sys.stderr,
+        )
+    try:
+        from kiwoom_client.mcp.spec_tools import run_spec_only_server
+    except ImportError as exc:
+        print(
+            f"Error: MCP 서버에는 mcp 패키지가 필요합니다 ({exc}).\n"
+            "  pip install 'kiwoom-client[mcp]'\n"
+            "  또는 uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --spec-only",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    run_spec_only_server()
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Entry point for the ``kiwoom-client-mcp`` console script.
 
     Runs ``config`` or ``doctor``, or validates every setting and starts the
-    stdio server (demo mode needs no keys).
+    stdio server (demo and spec-only mode need no keys; spec-only ignores them).
 
     Args:
         argv: Command-line arguments; ``None`` reads ``sys.argv``.
@@ -360,6 +424,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     app_key = os.environ.get("KIWOOM_APP_KEY")
     app_secret = os.environ.get("KIWOOM_APP_SECRET")
     try:
+        spec_only = args.spec_only or spec_only_from_env()
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if spec_only:
+        _run_spec_only(args, keys_set=bool(app_key or app_secret))
+        return
+
+    try:
         demo = args.demo or demo_from_env(have_keys=bool(app_key and app_secret))
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -379,7 +452,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(
                 "Error: KIWOOM_APP_KEY and KIWOOM_APP_SECRET environment variables must be set.\n"
                 "설정 예시는 `kiwoom-client-mcp config claude-code` 로 볼 수 있습니다.\n"
-                "키 없이 가상 데이터로 체험하려면: kiwoom-client-mcp --demo",
+                "키 없이 가상 데이터로 체험하려면: kiwoom-client-mcp --demo\n"
+                "키 없이 TR 명세·코드 스니펫만 쓰려면: kiwoom-client-mcp --spec-only",
                 file=sys.stderr,
             )
             sys.exit(1)

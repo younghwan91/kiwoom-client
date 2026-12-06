@@ -149,6 +149,7 @@ ENV_MCP_READ_ONLY = "KIWOOM_MCP_READ_ONLY"
 ENV_MCP_TOOLSETS = "KIWOOM_MCP_TOOLSETS"
 ENV_MCP_MODE = "KIWOOM_MCP_MODE"
 ENV_MCP_DEMO = "KIWOOM_MCP_DEMO"
+ENV_MCP_SPEC_ONLY = "KIWOOM_MCP_SPEC_ONLY"
 ENV_MCP_MASK_ACCOUNTS = "KIWOOM_MCP_MASK_ACCOUNTS"
 ENV_MCP_MAX_ROWS = "KIWOOM_MCP_MAX_ROWS"
 
@@ -230,6 +231,12 @@ ENV_VARS: tuple[EnvVar, ...] = (
         "false",
         "kiwoom_client.mcp.demo:demo_from_env",
         "true 면 데모 백엔드 (키 불필요, 연결 없음). auto = 키가 없을 때만",
+    ),
+    EnvVar(
+        ENV_MCP_SPEC_ONLY,
+        "false",
+        "kiwoom_client.mcp.spec_only:spec_only_from_env",
+        "true 면 명세 전용 (TR 검색·필드·코드 스니펫·오류코드 도구만, 키·네트워크·주문 도구 없음)",
     ),
     EnvVar(
         ENV_MCP_MASK_ACCOUNTS,
