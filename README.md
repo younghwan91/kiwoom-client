@@ -73,7 +73,7 @@ claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_A
   -e KIWOOM_IS_MOCK=true -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp
 ```
 
-**키 없이 체험**(0.5.0 다음 릴리스부터): `--demo` 를 붙이면 계좌·앱키 없이 가상 시세·가상 계좌로 바로 동작합니다. 키움에 연결하지 않고 주문은 메모리 안의 종이 거래이며, 모든 응답에 가상 데이터 표시가 붙습니다(실제 시세가 아닙니다).
+**키 없이 체험**(0.6.0부터): `--demo` 를 붙이면 계좌·앱키 없이 가상 시세·가상 계좌로 바로 동작합니다. 키움에 연결하지 않고 주문은 메모리 안의 종이 거래이며, 모든 응답에 가상 데이터 표시가 붙습니다(실제 시세가 아닙니다).
 
 ```bash
 uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --demo                         # 서버만 띄워 보기

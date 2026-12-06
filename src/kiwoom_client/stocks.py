@@ -191,6 +191,30 @@ class StockCache:
                 out.append(record)
         return out
 
+    def markets_of(self, code: str) -> list[str]:
+        """Market codes ``code`` is listed under in what is already cached.
+
+        Both the market a listing was fetched for and each matching record's
+        own ``marketCode`` count. Nothing is fetched: a market never stored
+        contributes nothing.
+
+        Args:
+            code: Stock code (compared after stripping).
+
+        Returns:
+            The market codes, without duplicates, in the order found.
+        """
+        code = str(code).strip()
+        found: list[str] = []
+        for market, records in self._records.items():
+            for record in records:
+                if str(record.get("code", "")).strip() != code:
+                    continue
+                for value in (market, str(record.get("marketCode", "")).strip()):
+                    if value and value not in found:
+                        found.append(value)
+        return found
+
     def clear(self) -> None:
         """Drop every cached market."""
         self._records.clear()

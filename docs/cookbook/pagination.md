@@ -35,15 +35,17 @@ print(len(rows), "일")
 
 ## `request_all()` — 끝까지 한 번에
 
-멈출 조건이 "끝까지" 면 저수준 클라이언트의 `request_all()` 이 같은 일을 합니다. 리스트 키(`data_key`)를 주면
-페이지마다 그 리스트를 이어 붙인 하나의 리스트를 돌려줍니다. 안전장치로 `max_pages`(기본 100)에서 멈춥니다.
+멈출 조건이 "끝까지" 면 `api.request_all()` 이 같은 일을 합니다. 리스트 키(`data_key`)를 주면
+페이지마다 그 리스트를 이어 붙인 하나의 리스트를 돌려줍니다. 리스트 키가 없는 쪽(빈 마지막 쪽 등)은 아무것도 더하지 않습니다.
+안전장치로 `max_pages`(기본 100)에서 멈추는데, 그때 남은 쪽이 있으면 `kiwoom_client` 로거에 경고를 남깁니다.
+`strict=True` 를 주면 경고 대신 `KiwoomError` 를 냅니다. 모듈 메서드처럼 `validate_params` 검사도 거칩니다.
 
 ```python
 from kiwoom_client import KiwoomAPI, to_dataframe
 
 api = KiwoomAPI.from_env(is_mock=True)
 
-rows = api._client.request_all(
+rows = api.request_all(
     "/api/dostk/chart",           # URL — 엔드포인트 표의 모듈 URL
     "ka10081",                    # api_id
     {"stk_cd": "005930", "base_dt": "20260326", "upd_stkpc_tp": "1"},
@@ -69,7 +71,7 @@ from kiwoom_client import AsyncKiwoomAPI
 
 async def main():
     async with AsyncKiwoomAPI.from_env(is_mock=True) as api:
-        rows = await api._client.request_all(
+        rows = await api.request_all(
             "/api/dostk/chart", "ka10081",
             {"stk_cd": "005930", "base_dt": "20260326", "upd_stkpc_tp": "1"},
             data_key="stk_dt_pole_chart_qry",

@@ -91,16 +91,28 @@ class TestReadEnvFileEdges:
         with pytest.raises(OSError):
             read_env_file(tmp_path)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="a quoted value followed by ' # comment' keeps its quotes: the quote "
-        "check runs on the raw value before the comment is cut (_env.py:62-67). "
-        "The docstring only promises trailing comments on unquoted values, so this "
-        "is a known limitation rather than a contradiction",
-    )
     def test_quoted_value_with_trailing_comment(self, tmp_path):
         path = _env_file(tmp_path, 'KIWOOM_IS_MOCK="true" # mock server\n')
         assert read_env_file(path) == {"KIWOOM_IS_MOCK": "true"}
+
+    @pytest.mark.parametrize(
+        ("line", "expected"),
+        [
+            ("A='v'   # note", "v"),
+            ('A="a # b" # note', "a # b"),
+            ('A="v"\t# tab before the comment', "v"),
+            ('A="x" # a "quoted" comment', "x"),
+            ('A="v"# no space: not a comment', '"v"# no space: not a comment'),
+            ('A="a"b"', 'a"b'),  # first and last quote still match, as before
+            ("A='a' 'b'", "a' 'b"),
+        ],
+    )
+    def test_comment_after_closing_quote(self, tmp_path, line, expected):
+        assert read_env_file(_env_file(tmp_path, line + "\n")) == {"A": expected}
+
+    def test_quoted_comment_line_feeds_resolve_credentials(self, tmp_path):
+        path = _env_file(tmp_path, 'KIWOOM_IS_MOCK="true" # mock server\n')
+        assert resolve_credentials(path, environ=dict(KEYS)).is_mock is True
 
 
 class TestResolveCredentialsEdges:

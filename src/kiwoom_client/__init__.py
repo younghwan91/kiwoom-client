@@ -25,7 +25,9 @@ Asyncio:
 
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 from collections.abc import Awaitable, Sequence
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
@@ -206,6 +208,9 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         self._base_client.token_provider = self._auth
         self._is_mock = is_mock
         self._stock_cache = StockCache()
+        # Single-flight for stock_list: threads that find the cache cold wait
+        # for one ka10099 download instead of each fetching every page.
+        self._stock_lock = threading.Lock()
         #: Set by :meth:`demo` (``DemoBackend.attach``); None for a real client.
         self._demo_backend: Any = None
         self._init_modules()
@@ -352,7 +357,57 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         """
         if self._demo_backend is not None:
             return self._demo_backend.websocket()
-        return KiwoomWebSocket(self._auth.get_valid_token(), self._is_mock)
+        auth = self._auth
+        return KiwoomWebSocket(
+            auth.get_valid_token(), self._is_mock,
+            # Reconnects call this, so a socket outliving its token logs in again.
+            token_provider=lambda: asyncio.to_thread(auth.get_valid_token),
+        )
+
+    # --- 연속조회 (cont-yn/next-key, every page) ---
+
+    def request_all(
+        self,
+        resource_url: str,
+        api_id: str,
+        body: dict[str, Any] | None = None,
+        data_key: str | None = None,
+        max_pages: int = BaseClient.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Every page of a continuation query (연속조회), joined into one list.
+
+        Follows ``cont-yn``/``next-key`` like the low-level client's
+        ``request_all()``, but goes through ``validate_params`` the way the
+        endpoint methods do. Stopping at ``max_pages`` with pages left logs a
+        warning on the ``kiwoom_client`` logger (``strict=True`` raises).
+
+        Args:
+            resource_url: Endpoint path — the module URL in the endpoint
+                reference (e.g. ``/api/dostk/chart``).
+            api_id: TR code (e.g. ``ka10081``).
+            body: Request fields, sent unchanged on every page.
+            data_key: Response key of the list to join (e.g.
+                ``stk_dt_pole_chart_qry``). A page without it adds nothing;
+                without ``data_key`` each whole page dict is one item.
+            max_pages: Safety limit on the pages fetched.
+            strict: Raise instead of warning when ``max_pages`` cuts the
+                result short.
+
+        Returns:
+            The rows of every page, in order.
+
+        Raises:
+            KiwoomParamError: ``validate_params="error"`` and the body does not
+                match the TR catalog; nothing is sent.
+            KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
+        """
+        client: Any = self._client  # BaseClient, or the ValidatingClient around it
+        rows: list[dict[str, Any]] = client.request_all(
+            resource_url, api_id, body, data_key, max_pages, strict=strict
+        )
+        return rows
 
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) ---
 
@@ -370,12 +425,16 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
         refetches entries older than that. Records are the raw ka10099
         ``list`` items (``code``, ``name``, ``marketName``, ``state``, ...).
         """
-        for market in self._stock_cache.stale(markets, refresh, cache_ttl):
-            records = self._base_client.request_all(
-                STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market}, data_key=STOCK_LIST_KEY
-            )
-            self._stock_cache.store(market, records)
-        return self._stock_cache.records(markets)
+        # Stale check, download and store under one lock: concurrent callers
+        # on a cold cache re-check after the first download and hit the cache.
+        with self._stock_lock:
+            for market in self._stock_cache.stale(markets, refresh, cache_ttl):
+                records = self._base_client.request_all(
+                    STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market},
+                    data_key=STOCK_LIST_KEY,
+                )
+                self._stock_cache.store(market, records)
+            return self._stock_cache.records(markets)
 
     def find_stock(
         self,
@@ -473,6 +532,10 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         self._base_client.token_provider = self._auth
         self._is_mock = is_mock
         self._stock_cache = StockCache()
+        # Single-flight for stock_list (see KiwoomAPI). Since Python 3.10 an
+        # asyncio.Lock binds to the running loop on first contended use, not
+        # here, so creating it outside a loop is safe.
+        self._stock_lock = asyncio.Lock()
         #: Set by :meth:`demo` (``DemoBackend.attach``); None for a real client.
         self._demo_backend: Any = None
         self._init_modules()
@@ -585,7 +648,34 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         """
         if self._demo_backend is not None:
             return self._demo_backend.websocket()
-        return KiwoomWebSocket(await self._auth.get_valid_token(), self._is_mock)
+        return KiwoomWebSocket(
+            await self._auth.get_valid_token(), self._is_mock,
+            # Reconnects call this, so a socket outliving its token logs in again.
+            token_provider=self._auth.get_valid_token,
+        )
+
+    # --- 연속조회 — see KiwoomAPI ---
+
+    async def request_all(
+        self,
+        resource_url: str,
+        api_id: str,
+        body: dict[str, Any] | None = None,
+        data_key: str | None = None,
+        max_pages: int = AsyncBaseClient.DEFAULT_MAX_PAGES,
+        *,
+        strict: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Every page of a continuation query, joined — see :meth:`KiwoomAPI.request_all`.
+
+        Goes through ``validate_params``; stopping at ``max_pages`` with pages
+        left logs a warning (``strict=True`` raises).
+        """
+        client: Any = self._client  # AsyncBaseClient, or the ValidatingClient around it
+        rows: list[dict[str, Any]] = await client.request_all(
+            resource_url, api_id, body, data_key, max_pages, strict=strict
+        )
+        return rows
 
     # --- 종목 검색 (ka10099 종목정보 리스트, cached) — see KiwoomAPI ---
 
@@ -597,12 +687,16 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
         cache_ttl: float | None = None,
     ) -> list[dict[str, Any]]:
         """All listed stocks in ``markets``, cached — see :meth:`KiwoomAPI.stock_list`."""
-        for market in self._stock_cache.stale(markets, refresh, cache_ttl):
-            records = await self._base_client.request_all(
-                STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market}, data_key=STOCK_LIST_KEY
-            )
-            self._stock_cache.store(market, records)
-        return self._stock_cache.records(markets)
+        # One lock around check + fetch + store so concurrent tasks (e.g. MCP
+        # parallel tool calls) share a single ka10099 download per market.
+        async with self._stock_lock:
+            for market in self._stock_cache.stale(markets, refresh, cache_ttl):
+                records = await self._base_client.request_all(
+                    STOCK_LIST_URL, STOCK_LIST_API_ID, {"mrkt_tp": market},
+                    data_key=STOCK_LIST_KEY,
+                )
+                self._stock_cache.store(market, records)
+            return self._stock_cache.records(markets)
 
     async def find_stock(
         self,

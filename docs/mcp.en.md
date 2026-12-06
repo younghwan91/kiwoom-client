@@ -47,7 +47,7 @@ Get an app key and secret from the [Kiwoom REST API portal](https://openapi.kiwo
 
 ## Demo mode (try it without a key)
 
-Try it right away with no Kiwoom account or app key (from the release after 0.5.0). Start it with `--demo` (or `KIWOOM_MCP_DEMO=true`) and the server talks to a fake Kiwoom server inside the process.
+Try it right away with no Kiwoom account or app key (0.6.0 and later). Start it with `--demo` (or `KIWOOM_MCP_DEMO=true`) and the server talks to a fake Kiwoom server inside the process.
 
 ```bash
 uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp --demo                         # just start the server
@@ -72,7 +72,7 @@ In Python, `KiwoomAPI.demo()` / `AsyncKiwoomAPI.demo(seed=...)` and, on the comm
 
 ### Claude Desktop: one-click bundle (.mcpb)
 
-Download `kiwoom-client-<version>.mcpb` from [GitHub Releases](https://github.com/younghwan91/kiwoom-client/releases) and double-click it, or drop it on Claude Desktop's Settings → Extensions screen (bundles are attached from the release after 0.5.0). The install screen asks for:
+Download `kiwoom-client-<version>.mcpb` from [GitHub Releases](https://github.com/younghwan91/kiwoom-client/releases) and double-click it, or drop it on Claude Desktop's Settings → Extensions screen (bundles are attached from 0.6.0 on). The install screen asks for:
 
 | Field | Default | Notes |
 |---|---|---|
@@ -165,7 +165,7 @@ A regression test (`tests/test_mcp_order_safety_regression.py`) checks that ever
 
 `order_preview` sends nothing. Apart from a stock-list lookup (ka10099) when you give a name, it makes no network call. It returns:
 
-- the price snapped to the tick size (down for a buy, up for a sell)
+- the price snapped to the tick size (down for a buy, up for a sell); an ETF/ETN/ELW found in the cached stock listing is not snapped — its price goes as given and Kiwoom checks the tick
 - field checks
 - the estimated amount
 - warnings

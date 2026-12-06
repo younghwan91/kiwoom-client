@@ -16,7 +16,7 @@ from typing import Any
 from mcp import types
 
 from kiwoom_client.mcp.local_tools import LocalTool
-from kiwoom_client.mcp.order_preview import EXCHANGES, preview_any, resolve_stock
+from kiwoom_client.mcp.order_preview import EXCHANGES, instrument_of, preview_any, resolve_stock
 from kiwoom_client.mcp.orders.gate import (
     TOKEN_ARGUMENT,
     OrderCall,
@@ -130,7 +130,9 @@ async def build_call(api: Any, tool: str, arguments: dict[str, Any]) -> OrderCal
         The TR tool name and request body ``order_preview`` would show.
     """
     resolved = await resolve_stock(api, {**arguments, "action": _ACTIONS[tool]})
-    preview = preview_any(resolved, order_tools_enabled=True)
+    preview = preview_any(
+        resolved, order_tools_enabled=True, instrument=instrument_of(api, resolved)
+    )
     return OrderCall(preview["would_call"], preview["params"])
 
 

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 
 from kiwoom_client import AsyncKiwoomAPI, KiwoomAPI
@@ -107,22 +111,27 @@ class TestStockCache:
         assert cache.records(["0"]) == []
 
 
-def _mock_listing(httpx_mock, pages_by_market):
-    """Answer ka10099 per mrkt_tp; a list value means paginated pages."""
+def _listing_page(request, pages_by_market):
+    """The ka10099 page ``request`` asks for, with cont-yn/next-key headers."""
+    body = json.loads(request.content)
+    pages = pages_by_market[body["mrkt_tp"]]
+    idx = 1 if request.headers.get("cont-yn") == "Y" else 0
+    more = idx + 1 < len(pages)
+    headers = {"cont-yn": "Y" if more else "N", "next-key": "k" if more else ""}
+    return httpx.Response(200, json={"return_code": 0, "list": pages[idx]}, headers=headers)
+
+
+def _mock_token(httpx_mock):
     httpx_mock.add_response(url=TOKEN_URL, json={"token": "t", "expires_in": 3600},
                             is_reusable=True, is_optional=True)
 
-    def respond(request):
-        import httpx
 
-        body = json.loads(request.content)
-        pages = pages_by_market[body["mrkt_tp"]]
-        idx = 1 if request.headers.get("cont-yn") == "Y" else 0
-        more = idx + 1 < len(pages)
-        headers = {"cont-yn": "Y" if more else "N", "next-key": "k" if more else ""}
-        return httpx.Response(
-            200, json={"return_code": 0, "list": pages[idx]}, headers=headers
-        )
+def _mock_listing(httpx_mock, pages_by_market):
+    """Answer ka10099 per mrkt_tp; a list value means paginated pages."""
+    _mock_token(httpx_mock)
+
+    def respond(request):
+        return _listing_page(request, pages_by_market)
 
     httpx_mock.add_callback(respond, url=URL, is_reusable=True)
 
@@ -167,3 +176,44 @@ class TestFacade:
             assert await api.stock_code("삼성전자") == "005930"
             assert len(await api.stock_list()) == len(ALL)
             assert len(_ka10099_requests(httpx_mock)) == 2
+
+
+QUERIES = ["삼성전자", "SK하이닉스", "에코프로비엠", "삼성물산", "삼성SDI"]
+
+
+class TestSingleFlight:
+    """Concurrent lookups on a cold cache share one ka10099 download (#177)."""
+
+    async def test_async_gather_fetches_each_market_once(self, httpx_mock):
+        _mock_token(httpx_mock)
+        pages = {"0": [KOSPI], "10": [KOSDAQ]}
+
+        async def respond(request):
+            await asyncio.sleep(0.02)  # hand the loop to the other tasks mid-download
+            return _listing_page(request, pages)
+
+        httpx_mock.add_callback(respond, url=URL, is_reusable=True)
+        async with AsyncKiwoomAPI("k", "s", is_mock=True, rate_limit=None) as api:
+            hits = await asyncio.gather(*(api.find_stock(q) for q in QUERIES))
+            assert [h[0]["name"] for h in hits] == QUERIES
+            sent = sorted(json.loads(r.content)["mrkt_tp"] for r in _ka10099_requests(httpx_mock))
+            assert sent == ["0", "10"]
+
+            await api.stock_list(refresh=True)  # refresh still always refetches
+            assert len(_ka10099_requests(httpx_mock)) == 4
+
+    def test_threads_fetch_each_market_once(self, httpx_mock):
+        pages = {"0": [KOSPI], "10": [KOSDAQ]}
+        _mock_token(httpx_mock)
+
+        def respond(request):
+            time.sleep(0.05)  # widen the window in which other threads see a cold cache
+            return _listing_page(request, pages)
+
+        httpx_mock.add_callback(respond, url=URL, is_reusable=True)
+        with KiwoomAPI("k", "s", is_mock=True, rate_limit=None) as api:
+            with ThreadPoolExecutor(max_workers=len(QUERIES)) as pool:
+                codes = list(pool.map(api.stock_code, QUERIES))
+            assert codes == ["005930", "000660", "247540", "028260", "006400"]
+            sent = sorted(json.loads(r.content)["mrkt_tp"] for r in _ka10099_requests(httpx_mock))
+            assert sent == ["0", "10"]
