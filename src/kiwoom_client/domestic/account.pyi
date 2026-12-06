@@ -1,8 +1,44 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    AccountEvaluationResponse,
+    AccountNumberInquiryResponse,
+    AccountReturnRateResponse,
+    ComprehensiveTransactionHistoryResponse,
+    DailyBalanceReturnRateResponse,
+    DailyEstimatedDepositResponse,
+    DailyRealizedProfitResponse,
+    DailyReturnDetailResponse,
+    DepositDetailResponse,
+    EstimatedAssetResponse,
+    EvaluationBalanceDetailResponse,
+    FilledOrdersResponse,
+    FilledPositionResponse,
+    GoldSpotBalanceResponse,
+    GoldSpotDepositResponse,
+    GoldSpotOrderExecutionAllResponse,
+    GoldSpotOrderExecutionResponse,
+    GoldSpotTransactionHistoryResponse,
+    GoldSpotUnfilledOrdersResponse,
+    MarginDetailResponse,
+    NextDaySettlementResponse,
+    OrderableQtyByCreditResponse,
+    OrderableQtyByMarginResponse,
+    OrderExecutionDetailResponse,
+    OrderExecutionStatusResponse,
+    RealizedProfitByDateResponse,
+    RealizedProfitByPeriodResponse,
+    TodayAccountStatusResponse,
+    TodayRealizedProfitDetailResponse,
+    TodayTradingJournalResponse,
+    UnfilledOrdersResponse,
+    UnfilledSplitOrderDetailResponse,
+    WithdrawableAmountResponse,
+)
 
 class Account(Generic[ResponseT]):
     """Wraps all Account (계좌) endpoints under /api/dostk/acnt.
@@ -700,3 +736,719 @@ class Account(Generic[ResponseT]):
             exp_buy_unp: 예상매수단가 — 단위: 원
         """
         ...
+
+class _TypedAccount(Account[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def account_evaluation(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> AccountEvaluationResponse: ...
+
+    def account_number_inquiry(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> AccountNumberInquiryResponse: ...
+
+    def account_return_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> AccountReturnRateResponse: ...
+
+    def comprehensive_transaction_history(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        tp: str = ...,
+        stk_cd: str = ...,
+        crnc_cd: str = ...,
+        gds_tp: str = ...,
+        frgn_stex_code: str = ...,
+        dmst_stex_tp: str = ...,
+        qry_sort_tp: str = ...,
+        **kwargs: Any,
+    ) -> ComprehensiveTransactionHistoryResponse: ...
+
+    def daily_balance_return_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_dt: str = ...,
+        **kwargs: Any,
+    ) -> DailyBalanceReturnRateResponse: ...
+
+    def daily_estimated_deposit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        start_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> DailyEstimatedDepositResponse: ...
+
+    def daily_realized_profit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> DailyRealizedProfitResponse: ...
+
+    def daily_return_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        fr_dt: str = ...,
+        to_dt: str = ...,
+        **kwargs: Any,
+    ) -> DailyReturnDetailResponse: ...
+
+    def deposit_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> DepositDetailResponse: ...
+
+    def estimated_asset(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> EstimatedAssetResponse: ...
+
+    def evaluation_balance_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> EvaluationBalanceDetailResponse: ...
+
+    def filled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        qry_tp: str = ...,
+        sell_tp: str = ...,
+        ord_no: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> FilledOrdersResponse: ...
+
+    def filled_position(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> FilledPositionResponse: ...
+
+    def gold_spot_balance(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> GoldSpotBalanceResponse: ...
+
+    def gold_spot_deposit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> GoldSpotDepositResponse: ...
+
+    def gold_spot_order_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        stk_bond_tp: str = ...,
+        sell_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotOrderExecutionResponse: ...
+
+    def gold_spot_order_execution_all(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        mrkt_deal_tp: str = ...,
+        stk_bond_tp: str = ...,
+        slby_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotOrderExecutionAllResponse: ...
+
+    def gold_spot_transaction_history(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotTransactionHistoryResponse: ...
+
+    def gold_spot_unfilled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        mrkt_deal_tp: str = ...,
+        stk_bond_tp: str = ...,
+        sell_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> GoldSpotUnfilledOrdersResponse: ...
+
+    def margin_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> MarginDetailResponse: ...
+
+    def next_day_settlement(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dcd_seq: str = ...,
+        **kwargs: Any,
+    ) -> NextDaySettlementResponse: ...
+
+    def order_execution_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        stk_bond_tp: str = ...,
+        sell_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> OrderExecutionDetailResponse: ...
+
+    def order_execution_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        stk_bond_tp: str = ...,
+        mrkt_tp: str = ...,
+        sell_tp: str = ...,
+        qry_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> OrderExecutionStatusResponse: ...
+
+    def orderable_qty_by_credit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        uv: str = ...,
+        **kwargs: Any,
+    ) -> OrderableQtyByCreditResponse: ...
+
+    def orderable_qty_by_margin(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        uv: str = ...,
+        **kwargs: Any,
+    ) -> OrderableQtyByMarginResponse: ...
+
+    def realized_profit_by_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        **kwargs: Any,
+    ) -> RealizedProfitByDateResponse: ...
+
+    def realized_profit_by_period(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> RealizedProfitByPeriodResponse: ...
+
+    def today_account_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> TodayAccountStatusResponse: ...
+
+    def today_realized_profit_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> TodayRealizedProfitDetailResponse: ...
+
+    def today_trading_journal(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        ottks_tp: str = ...,
+        ch_crd_tp: str = ...,
+        **kwargs: Any,
+    ) -> TodayTradingJournalResponse: ...
+
+    def unfilled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        all_stk_tp: str = ...,
+        trde_tp: str = ...,
+        stk_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> UnfilledOrdersResponse: ...
+
+    def unfilled_split_order_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_no: str = ...,
+        **kwargs: Any,
+    ) -> UnfilledSplitOrderDetailResponse: ...
+
+    def withdrawable_amount(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        io_amt: str = ...,
+        stk_cd: str = ...,
+        trde_tp: str = ...,
+        trde_qty: str = ...,
+        uv: str = ...,
+        exp_buy_unp: str = ...,
+        **kwargs: Any,
+    ) -> WithdrawableAmountResponse: ...
+
+class _AsyncTypedAccount(Account[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def account_evaluation(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[AccountEvaluationResponse]: ...
+
+    def account_number_inquiry(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[AccountNumberInquiryResponse]: ...
+
+    def account_return_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[AccountReturnRateResponse]: ...
+
+    def comprehensive_transaction_history(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        tp: str = ...,
+        stk_cd: str = ...,
+        crnc_cd: str = ...,
+        gds_tp: str = ...,
+        frgn_stex_code: str = ...,
+        dmst_stex_tp: str = ...,
+        qry_sort_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ComprehensiveTransactionHistoryResponse]: ...
+
+    def daily_balance_return_rate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyBalanceReturnRateResponse]: ...
+
+    def daily_estimated_deposit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        start_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyEstimatedDepositResponse]: ...
+
+    def daily_realized_profit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyRealizedProfitResponse]: ...
+
+    def daily_return_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        fr_dt: str = ...,
+        to_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyReturnDetailResponse]: ...
+
+    def deposit_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DepositDetailResponse]: ...
+
+    def estimated_asset(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[EstimatedAssetResponse]: ...
+
+    def evaluation_balance_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[EvaluationBalanceDetailResponse]: ...
+
+    def filled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        qry_tp: str = ...,
+        sell_tp: str = ...,
+        ord_no: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[FilledOrdersResponse]: ...
+
+    def filled_position(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[FilledPositionResponse]: ...
+
+    def gold_spot_balance(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotBalanceResponse]: ...
+
+    def gold_spot_deposit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotDepositResponse]: ...
+
+    def gold_spot_order_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        stk_bond_tp: str = ...,
+        sell_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotOrderExecutionResponse]: ...
+
+    def gold_spot_order_execution_all(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        mrkt_deal_tp: str = ...,
+        stk_bond_tp: str = ...,
+        slby_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotOrderExecutionAllResponse]: ...
+
+    def gold_spot_transaction_history(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotTransactionHistoryResponse]: ...
+
+    def gold_spot_unfilled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        mrkt_deal_tp: str = ...,
+        stk_bond_tp: str = ...,
+        sell_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[GoldSpotUnfilledOrdersResponse]: ...
+
+    def margin_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[MarginDetailResponse]: ...
+
+    def next_day_settlement(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dcd_seq: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[NextDaySettlementResponse]: ...
+
+    def order_execution_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        qry_tp: str = ...,
+        stk_bond_tp: str = ...,
+        sell_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OrderExecutionDetailResponse]: ...
+
+    def order_execution_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_dt: str = ...,
+        stk_bond_tp: str = ...,
+        mrkt_tp: str = ...,
+        sell_tp: str = ...,
+        qry_tp: str = ...,
+        stk_cd: str = ...,
+        fr_ord_no: str = ...,
+        dmst_stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OrderExecutionStatusResponse]: ...
+
+    def orderable_qty_by_credit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OrderableQtyByCreditResponse]: ...
+
+    def orderable_qty_by_margin(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[OrderableQtyByMarginResponse]: ...
+
+    def realized_profit_by_date(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[RealizedProfitByDateResponse]: ...
+
+    def realized_profit_by_period(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[RealizedProfitByPeriodResponse]: ...
+
+    def today_account_status(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[TodayAccountStatusResponse]: ...
+
+    def today_realized_profit_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TodayRealizedProfitDetailResponse]: ...
+
+    def today_trading_journal(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        base_dt: str = ...,
+        ottks_tp: str = ...,
+        ch_crd_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TodayTradingJournalResponse]: ...
+
+    def unfilled_orders(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        all_stk_tp: str = ...,
+        trde_tp: str = ...,
+        stk_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[UnfilledOrdersResponse]: ...
+
+    def unfilled_split_order_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        ord_no: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[UnfilledSplitOrderDetailResponse]: ...
+
+    def withdrawable_amount(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        io_amt: str = ...,
+        stk_cd: str = ...,
+        trde_tp: str = ...,
+        trde_qty: str = ...,
+        uv: str = ...,
+        exp_buy_unp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[WithdrawableAmountResponse]: ...

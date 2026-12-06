@@ -67,6 +67,51 @@ def test_stub_matches_runtime_signature(module_name):
         assert all(d is not None for d in fn.args.kw_defaults), name
 
 
+@pytest.mark.parametrize("module_name", REST_MODULES)
+def test_typed_classes_mirror_the_default_class(module_name, build_stubs):
+    # TypedKiwoomAPI 용 _Typed<클래스>·_AsyncTyped<클래스> — 같은 메서드·인자, 반환만 TypedDict.
+    module_obj = _module_obj(module_name)
+    stub = Path(inspect.getfile(type(module_obj))).with_suffix(".pyi")
+    classes = {
+        n.name: n for n in ast.parse(stub.read_text(encoding="utf-8")).body
+        if isinstance(n, ast.ClassDef)
+    }
+    default = classes.pop(type(module_obj).__name__)
+    assert set(classes) == set(build_stubs.typed_class_names(module_name))
+
+    def signatures(cls: ast.ClassDef) -> dict[str, str]:
+        return {
+            n.name: ast.dump(n.args) for n in cls.body
+            if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
+        }
+
+    expected = signatures(default)
+    for name, cls in classes.items():
+        assert signatures(cls) == expected, name
+        for fn in cls.body:
+            if isinstance(fn, ast.FunctionDef):
+                returns = ast.unparse(fn.returns) if fn.returns else ""
+                assert returns.endswith("Response]" if "Async" in name else "Response"), returns
+
+
+def test_typed_facade_narrows_every_rest_module(build_stubs):
+    import kiwoom_client.typed as typed
+
+    stub = Path(typed.__file__).with_suffix(".pyi")
+    tree = ast.parse(stub.read_text(encoding="utf-8"))
+    props = {
+        cls.name: {
+            n.name for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        for cls in tree.body if isinstance(cls, ast.ClassDef)
+    }
+    domestic = {m for m in REST_MODULES if "." not in m}
+    us = {m.split(".", 1)[1] for m in REST_MODULES if m.startswith("us.")}
+    assert props["TypedKiwoomAPI"] == domestic | {"us", "__enter__"}
+    assert props["AsyncTypedKiwoomAPI"] == domestic | {"us", "__aenter__"}
+    assert props["_TypedUSStock"] == props["_AsyncTypedUSStock"] == us
+
+
 def test_mypy_sees_request_fields(tmp_path):
     api = pytest.importorskip("mypy.api")
     snippet = tmp_path / "snippet.py"

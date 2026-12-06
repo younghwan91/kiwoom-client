@@ -223,6 +223,10 @@ def _is_mock_true(call: ast.Call) -> bool:
     return False
 
 
+#: 실서버가 기본값인 클라이언트 클래스 — ``kiwoom_client.typed`` 의 하위 클래스도 같다.
+_CLIENT_CLASSES = {"KiwoomAPI", "AsyncKiwoomAPI", "TypedKiwoomAPI", "AsyncTypedKiwoomAPI"}
+
+
 @pytest.mark.parametrize(
     "block", [b for b in PY_BLOCKS if b.path.startswith(_MOCK_ONLY_PREFIXES)], ids=str
 )
@@ -233,14 +237,14 @@ def test_examples_construct_clients_in_mock_mode(block):
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
-            and node.func.id in {"KiwoomAPI", "AsyncKiwoomAPI"}
+            and node.func.id in _CLIENT_CLASSES
             and not _is_mock_true(node)
         ) or (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
             and node.func.attr in {"from_env", "from_keychain"}
             and isinstance(node.func.value, ast.Name)
-            and node.func.value.id in {"KiwoomAPI", "AsyncKiwoomAPI"}
+            and node.func.value.id in _CLIENT_CLASSES
             and not _is_mock_true(node)
         ):
             live.append(f"line {block.line + node.lineno - 1}")

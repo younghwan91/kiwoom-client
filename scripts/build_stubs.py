@@ -6,9 +6,14 @@
 런타임이 받는 철자 ``from_`` 으로 낸다. 필드는 모두
 선택(``= ...``)이다 — 필수 여부는 독스트링과 ``validate_params`` 가 알려 준다.
 
+반환 타입은 ``ResponseT`` 그대로다(``KiwoomAPI`` 는 ``dict[str, Any]``). 각 스텁 끝에는 스텁에만
+있는 ``_Typed<클래스>``·``_AsyncTyped<클래스>`` 를 더해 같은 시그니처에 응답 TypedDict
+(``spec/responses.py``, ``build_response_types.py``)를 돌려주게 하고, ``typed.pyi`` 가
+``TypedKiwoomAPI``·``AsyncTypedKiwoomAPI`` 의 모듈 속성을 그 클래스로 좁힌다.
+
 실행 (레포 루트):
 
-    uv run python scripts/build_stubs.py          # domestic/*.pyi·overseas/*.pyi 를 쓴다
+    uv run python scripts/build_stubs.py          # domestic·overseas/*.pyi, typed.pyi 를 쓴다
     uv run python scripts/build_stubs.py --check  # 다르면 1 (tests/test_stubs.py 도 같은 검사)
 """
 
@@ -20,10 +25,14 @@ import sys
 import textwrap
 import unicodedata
 from pathlib import Path
+from typing import Any
 
 from kiwoom_client import spec
 from kiwoom_client._keyword_fields import arg_name
 from kiwoom_client._registry import REST_MODULE_PATHS, ModuleRegistry, module_at
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_response_types import type_names
 
 HEADER = (
     "# 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.\n"
@@ -31,6 +40,10 @@ HEADER = (
 )
 
 _RESERVED = {"self", "cont_yn", "next_key", "kwargs"}
+
+_TYPED_DOC = (
+    '"""타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""'
+)
 
 
 def _width(text: str) -> int:
@@ -76,7 +89,7 @@ def _docstring(summary: str, tr: spec.TRSpec, indent: str) -> str:
     return textwrap.indent(f'"""{body}\n"""', indent)
 
 
-def _method_stub(method_name: str, summary: str, tr: spec.TRSpec) -> str:
+def _params(tr: spec.TRSpec) -> str:
     params = ["self", 'cont_yn: str = "N"', 'next_key: str = ""']
     names = [arg_name(f.id) for f in tr.request_fields]
     names = [n for n in names if n not in _RESERVED]
@@ -84,43 +97,141 @@ def _method_stub(method_name: str, summary: str, tr: spec.TRSpec) -> str:
         params.append("*")
         params += [f"{n}: str = ..." for n in names]
     params.append("**kwargs: Any")
-    args = "".join(f"        {p},\n" for p in params)
+    return "".join(f"        {p},\n" for p in params)
+
+
+def _method_stub(method_name: str, summary: str, tr: spec.TRSpec) -> str:
     return (
-        f"    def {method_name}(\n{args}    ) -> ResponseT:\n"
+        f"    def {method_name}(\n{_params(tr)}    ) -> ResponseT:\n"
         f"{_docstring(summary, tr, '        ')}\n"
         f"        ...\n"
     )
 
 
-def render_module(module_name: str) -> tuple[Path, str]:
-    registry: ModuleRegistry = ModuleRegistry()
+def _import(module: str, names: list[str]) -> str:
+    """ruff(isort) 와 같은 모양의 ``from module import ...`` — 이름은 대소문자 무시 정렬."""
+    names = sorted(names, key=str.lower)
+    line = f"from {module} import {', '.join(names)}\n"
+    if _width(line.rstrip("\n")) <= 100:
+        return line
+    return f"from {module} import (\n" + "".join(f"    {n},\n" for n in names) + ")\n"
+
+
+def _typed_class(name: str, base: str, methods: list[tuple[str, spec.TRSpec, str]]) -> str:
+    """``TypedKiwoomAPI`` 쪽 모듈 — 같은 시그니처에 반환 타입만 응답 TypedDict 다.
+
+    독스트링은 싣지 않는다(크기). IDE 는 부모 클래스 메서드의 독스트링을 보여 준다.
+    """
+    parts = [f"class {name}({base}):\n    {_TYPED_DOC}\n"]
+    for method_name, tr, returns in methods:
+        parts.append(f"\n    def {method_name}(\n{_params(tr)}    ) -> {returns}: ...\n")
+    return "".join(parts)
+
+
+def _module_class(module_name: str) -> tuple[Any, type]:
+    registry: ModuleRegistry[Any] = ModuleRegistry()
     registry._client = object()  # type: ignore[assignment]
     registry._init_modules()
     module_obj = module_at(registry, module_name)
-    cls = type(module_obj)
+    return module_obj, type(module_obj)
+
+
+def typed_class_names(module_name: str) -> tuple[str, str]:
+    """``"chart"`` → ``("_TypedChart", "_AsyncTypedChart")`` — 스텁에만 있는 클래스."""
+    cls_name = _module_class(module_name)[1].__name__
+    return f"_Typed{cls_name}", f"_AsyncTyped{cls_name}"
+
+
+def render_module(module_name: str) -> tuple[Path, str]:
+    module_obj, cls = _module_class(module_name)
     path = Path(inspect.getfile(cls)).with_suffix(".pyi")
 
-    parts = [
-        HEADER,
-        "from typing import Any, Generic\n\n",
-        "from kiwoom_client.base import ClientProtocol, ResponseT\n\n",
-        f"class {cls.__name__}(Generic[ResponseT]):\n",
-        textwrap.indent(f'"""{inspect.getdoc(cls)}\n"""', "    ") + "\n\n",
-        "    RESOURCE_URL: str\n\n",
-        "    def __init__(self, client: ClientProtocol[ResponseT]) -> None: ...\n",
-    ]
     index = spec.endpoint_index()
+    methods: list[tuple[str, str, spec.TRSpec]] = []
     for method_name, method in inspect.getmembers(module_obj, inspect.ismethod):
         if method_name.startswith("_"):
             continue
         tr = spec.get(index[(module_name, method_name)])
         summary = (inspect.getdoc(method) or tr.name).splitlines()[0]
+        methods.append((method_name, summary, tr))
+
+    response_names = [type_names(module_name, m)[0] for m, _, _ in methods]
+    parts = [
+        HEADER,
+        "from collections.abc import Awaitable\n",
+        "from typing import Any, Generic\n\n",
+        "from kiwoom_client.base import ClientProtocol, ResponseT\n",
+        _import("kiwoom_client.spec.responses", response_names) + "\n",
+        f"class {cls.__name__}(Generic[ResponseT]):\n",
+        textwrap.indent(f'"""{inspect.getdoc(cls)}\n"""', "    ") + "\n\n",
+        "    RESOURCE_URL: str\n\n",
+        "    def __init__(self, client: ClientProtocol[ResponseT]) -> None: ...\n",
+    ]
+    for method_name, summary, tr in methods:
         parts.append("\n" + _method_stub(method_name, summary, tr))
+
+    sync_name, async_name = typed_class_names(module_name)
+    sync = [(m, tr, type_names(module_name, m)[0]) for m, _, tr in methods]
+    parts.append("\n" + _typed_class(sync_name, f"{cls.__name__}[dict[str, Any]]", sync))
+    async_ = [(m, tr, f"Awaitable[{r}]") for m, tr, r in sync]
+    base = f"{cls.__name__}[Awaitable[dict[str, Any]]]"
+    parts.append("\n" + _typed_class(async_name, base, async_))
+    return path, "".join(parts)
+
+
+def render_typed() -> tuple[Path, str]:
+    """``kiwoom_client/typed.pyi`` — 모듈 속성을 위의 ``_Typed...`` 클래스로 좁힌다."""
+    import kiwoom_client.typed as typed_module
+
+    path = Path(inspect.getfile(typed_module)).with_suffix(".pyi")
+    imports: dict[str, list[str]] = {
+        "kiwoom_client": ["AsyncKiwoomAPI", "KiwoomAPI"],
+        "kiwoom_client.overseas": ["USStock"],
+    }
+    props: dict[str, list[tuple[str, str, str]]] = {"": [], "us.": []}
+    for module_name in REST_MODULE_PATHS:
+        sync_name, async_name = typed_class_names(module_name)
+        cls = _module_class(module_name)[1]
+        imports[cls.__module__] = [async_name, sync_name]
+        prefix = "us." if module_name.startswith("us.") else ""
+        props[prefix].append((module_name.removeprefix(prefix), sync_name, async_name))
+    props[""].append(("us", "_TypedUSStock", "_AsyncTypedUSStock"))
+
+    def prop_block(entries: list[tuple[str, str, str]], which: int) -> str:
+        return "".join(
+            f"    @property\n    def {e[0]}(self) -> {e[which]}: ...\n" for e in entries
+        )
+
+    sync_res = "dict[str, Any]"
+    async_res = "Awaitable[dict[str, Any]]"
+    parts = [
+        HEADER,
+        "from collections.abc import Awaitable\n",
+        "from typing import Any\n\n",
+        "from typing_extensions import Self\n\n",
+        *(_import(module, imports[module]) for module in sorted(imports)),
+        "\n",
+        "__all__ = [\"AsyncTypedKiwoomAPI\", \"TypedKiwoomAPI\"]\n\n",
+        f"class _TypedUSStock(USStock[{sync_res}]):\n",
+        prop_block(props["us."], 1),
+        f"\nclass _AsyncTypedUSStock(USStock[{async_res}]):\n",
+        prop_block(props["us."], 2),
+        "\nclass TypedKiwoomAPI(KiwoomAPI):\n",
+        textwrap.indent(f'"""{inspect.getdoc(typed_module.TypedKiwoomAPI)}\n"""', "    "),
+        "\n\n",
+        prop_block(props[""], 1),
+        "    def __enter__(self) -> Self: ...\n",
+        "\nclass AsyncTypedKiwoomAPI(AsyncKiwoomAPI):\n",
+        textwrap.indent(f'"""{inspect.getdoc(typed_module.AsyncTypedKiwoomAPI)}\n"""', "    "),
+        "\n\n",
+        prop_block(props[""], 2),
+        "    async def __aenter__(self) -> Self: ...\n",
+    ]
     return path, "".join(parts)
 
 
 def render_all() -> dict[Path, str]:
-    return dict(render_module(m) for m in REST_MODULE_PATHS)
+    return dict([*(render_module(m) for m in REST_MODULE_PATHS), render_typed()])
 
 
 def main(argv: list[str] | None = None) -> int:

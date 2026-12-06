@@ -93,6 +93,28 @@ price = to_number("+70000")   # 70000
 Stock codes (`"005930"`) and date fields stay strings. `to_dataframe()` needs pandas (`pip install 'kiwoom-client[pandas]'`).
 For chart responses, `to_ohlcv(resp)` gives an `open/high/low/close/volume` DataFrame indexed by date.
 
+### Typed response keys (`TypedKiwoomAPI`)
+
+Build the client as `kiwoom_client.typed.TypedKiwoomAPI` (`AsyncTypedKiwoomAPI` for asyncio) and your IDE completes
+response keys while mypy flags misspelled ones. At runtime it is exactly `KiwoomAPI` (an empty subclass; responses are
+still plain dicts) with no extra dependency. The types are TypedDicts in `kiwoom_client.spec.responses`, generated from
+the TR catalog with each field's description as its docstring.
+
+```python
+from kiwoom_client.typed import TypedKiwoomAPI
+
+api = TypedKiwoomAPI.from_env(is_mock=True)
+resp = api.chart.stock_daily_chart(stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1")
+for bar in resp.get("stk_dt_pole_chart_qry", []):   # list[StockDailyChartItem]
+    print(bar.get("dt"), bar.get("cur_prc"))          # str
+```
+
+`KiwoomAPI` keeps returning `dict[str, Any]`: a TypedDict can't be passed where `dict[str, Any]` is expected and
+reading a key missing from the catalog is a mypy error, so typed responses are opt-in to keep existing code checking
+cleanly. Every key is optional (`total=False`) because Kiwoom omits empty fields — read with `.get()` or check with
+`in` (pyright reports `resp["key"]` as `reportTypedDictNotRequiredAccess`). To type a single call, use
+`cast(StockDailyChartResponse, api.chart.stock_daily_chart(...))`.
+
 ### Real-time WebSocket
 
 ```python

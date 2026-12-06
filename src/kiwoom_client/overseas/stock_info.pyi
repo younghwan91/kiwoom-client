@@ -1,8 +1,44 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    USEtfCategoryListResponse,
+    USEtfEtnListResponse,
+    USExchangeListResponse,
+    USGapUpDownEtfResponse,
+    USGapUpDownResponse,
+    USIndexListResponse,
+    USNearHighLowEtfResponse,
+    USNearHighLowResponse,
+    USNearHighLowWatchlistResponse,
+    USNewHighLowEtfResponse,
+    USNewHighLowResponse,
+    USPriceBandStocksEtfResponse,
+    USPriceBandStocksResponse,
+    USPriceSurgeEtfResponse,
+    USPriceSurgeResponse,
+    USPriceSurgeWatchlistResponse,
+    USRemainingRatioSurgeEtfResponse,
+    USRemainingRatioSurgeResponse,
+    USSectorListResponse,
+    USStockListResponse,
+    USStockLookupResponse,
+    USVolumeProfileConcentrationEtfResponse,
+    USVolumeProfileConcentrationResponse,
+    USVolumeRenewalEtfResponse,
+    USVolumeRenewalResponse,
+    USVolumeRenewalWatchlistResponse,
+    USVolumeSurgeEtfResponse,
+    USVolumeSurgeResponse,
+    USYearlyChangeByEtfResponse,
+    USYearlyChangeBySectorResponse,
+    USYearlyChangeByStockResponse,
+    USYearlyStockChangeByEtfCategoryResponse,
+    USYearlyStockChangeBySectorResponse,
+)
 
 class USStockInfo(Generic[ResponseT]):
     """Wraps all US stock Stock info (미국주식 종목정보) endpoints under /api/us/stkinfo.
@@ -1012,3 +1048,955 @@ class USStockInfo(Generic[ResponseT]):
             srch_yr: 조회연도 — YYYY
         """
         ...
+
+class _TypedUSStockInfo(USStockInfo[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def etf_category_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        gubun: str = ...,
+        **kwargs: Any,
+    ) -> USEtfCategoryListResponse: ...
+
+    def etf_etn_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> USEtfEtnListResponse: ...
+
+    def exchange_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USExchangeListResponse: ...
+
+    def gap_up_down(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        sort_tp: str = ...,
+        updown_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> USGapUpDownResponse: ...
+
+    def gap_up_down_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        sort_tp: str = ...,
+        updown_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> USGapUpDownEtfResponse: ...
+
+    def index_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        index_qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> USIndexListResponse: ...
+
+    def near_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> USNearHighLowResponse: ...
+
+    def near_high_low_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> USNearHighLowEtfResponse: ...
+
+    def near_high_low_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> USNearHighLowWatchlistResponse: ...
+
+    def new_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        inds_cd: str = ...,
+        stk_cnd: str = ...,
+        ntl_tp: str = ...,
+        high_low_tp: str = ...,
+        dt: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USNewHighLowResponse: ...
+
+    def new_high_low_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        ntl_tp: str = ...,
+        high_low_tp: str = ...,
+        dt: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USNewHighLowEtfResponse: ...
+
+    def price_band_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        inds_cd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd1: str = ...,
+        pric_cnd2: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USPriceBandStocksResponse: ...
+
+    def price_band_stocks_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cnd: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd1: str = ...,
+        pric_cnd2: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USPriceBandStocksEtfResponse: ...
+
+    def price_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        inds_cd: str = ...,
+        stk_cnd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USPriceSurgeResponse: ...
+
+    def price_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USPriceSurgeEtfResponse: ...
+
+    def price_surge_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USPriceSurgeWatchlistResponse: ...
+
+    def remaining_ratio_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        rt_tp: str = ...,
+        stk_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USRemainingRatioSurgeResponse: ...
+
+    def remaining_ratio_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        rt_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USRemainingRatioSurgeEtfResponse: ...
+
+    def sector_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        gubun: str = ...,
+        **kwargs: Any,
+    ) -> USSectorListResponse: ...
+
+    def stock_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> USStockListResponse: ...
+
+    def stock_lookup(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USStockLookupResponse: ...
+
+    def volume_profile_concentration(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        dt: str = ...,
+        prps_cnctr_rt: str = ...,
+        cond: str = ...,
+        prpscnt: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeProfileConcentrationResponse: ...
+
+    def volume_profile_concentration_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        dt: str = ...,
+        prps_cnctr_rt: str = ...,
+        cond: str = ...,
+        prpscnt: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeProfileConcentrationEtfResponse: ...
+
+    def volume_renewal(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        trde_qty_tp: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeRenewalResponse: ...
+
+    def volume_renewal_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeRenewalEtfResponse: ...
+
+    def volume_renewal_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeRenewalWatchlistResponse: ...
+
+    def volume_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        tm: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeSurgeResponse: ...
+
+    def volume_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        tm: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> USVolumeSurgeEtfResponse: ...
+
+    def yearly_change_by_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyChangeByEtfResponse: ...
+
+    def yearly_change_by_sector(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyChangeBySectorResponse: ...
+
+    def yearly_change_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyChangeByStockResponse: ...
+
+    def yearly_stock_change_by_etf_category(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        srch_yr: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyStockChangeByEtfCategoryResponse: ...
+
+    def yearly_stock_change_by_sector(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        srch_yr: str = ...,
+        **kwargs: Any,
+    ) -> USYearlyStockChangeBySectorResponse: ...
+
+class _AsyncTypedUSStockInfo(USStockInfo[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def etf_category_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        gubun: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USEtfCategoryListResponse]: ...
+
+    def etf_etn_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USEtfEtnListResponse]: ...
+
+    def exchange_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USExchangeListResponse]: ...
+
+    def gap_up_down(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        sort_tp: str = ...,
+        updown_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USGapUpDownResponse]: ...
+
+    def gap_up_down_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        sort_tp: str = ...,
+        updown_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USGapUpDownEtfResponse]: ...
+
+    def index_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        index_qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USIndexListResponse]: ...
+
+    def near_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USNearHighLowResponse]: ...
+
+    def near_high_low_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USNearHighLowEtfResponse]: ...
+
+    def near_high_low_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd_st: str = ...,
+        pric_cnd_ed: str = ...,
+        trde_pric_cnd_st: str = ...,
+        trde_qty_cnd_fr: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USNearHighLowWatchlistResponse]: ...
+
+    def new_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        inds_cd: str = ...,
+        stk_cnd: str = ...,
+        ntl_tp: str = ...,
+        high_low_tp: str = ...,
+        dt: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USNewHighLowResponse]: ...
+
+    def new_high_low_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        ntl_tp: str = ...,
+        high_low_tp: str = ...,
+        dt: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USNewHighLowEtfResponse]: ...
+
+    def price_band_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        inds_cd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd1: str = ...,
+        pric_cnd2: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USPriceBandStocksResponse]: ...
+
+    def price_band_stocks_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cnd: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd1: str = ...,
+        pric_cnd2: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USPriceBandStocksEtfResponse]: ...
+
+    def price_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_tp: str = ...,
+        inds_cd: str = ...,
+        stk_cnd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USPriceSurgeResponse]: ...
+
+    def price_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USPriceSurgeEtfResponse]: ...
+
+    def price_surge_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USPriceSurgeWatchlistResponse]: ...
+
+    def remaining_ratio_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        rt_tp: str = ...,
+        stk_tp: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USRemainingRatioSurgeResponse]: ...
+
+    def remaining_ratio_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        rt_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        tm: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USRemainingRatioSurgeEtfResponse]: ...
+
+    def sector_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        gubun: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USSectorListResponse]: ...
+
+    def stock_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USStockListResponse]: ...
+
+    def stock_lookup(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USStockLookupResponse]: ...
+
+    def volume_profile_concentration(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        stk_tp: str = ...,
+        dt: str = ...,
+        prps_cnctr_rt: str = ...,
+        cond: str = ...,
+        prpscnt: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeProfileConcentrationResponse]: ...
+
+    def volume_profile_concentration_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        dt: str = ...,
+        prps_cnctr_rt: str = ...,
+        cond: str = ...,
+        prpscnt: str = ...,
+        trde_qty_tp: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeProfileConcentrationEtfResponse]: ...
+
+    def volume_renewal(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        trde_qty_tp: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeRenewalResponse]: ...
+
+    def volume_renewal_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeRenewalEtfResponse]: ...
+
+    def volume_renewal_watchlist(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        dt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeRenewalWatchlistResponse]: ...
+
+    def volume_surge(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        inds_cd: str = ...,
+        tm: str = ...,
+        stk_tp: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeSurgeResponse]: ...
+
+    def volume_surge_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        tm: str = ...,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        stk_cnd: str = ...,
+        pric_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USVolumeSurgeEtfResponse]: ...
+
+    def yearly_change_by_etf(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyChangeByEtfResponse]: ...
+
+    def yearly_change_by_sector(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyChangeBySectorResponse]: ...
+
+    def yearly_change_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyChangeByStockResponse]: ...
+
+    def yearly_stock_change_by_etf_category(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        etf_cat1: str = ...,
+        etf_cat2: str = ...,
+        srch_yr: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyStockChangeByEtfCategoryResponse]: ...
+
+    def yearly_stock_change_by_sector(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        inds_cd: str = ...,
+        srch_yr: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USYearlyStockChangeBySectorResponse]: ...

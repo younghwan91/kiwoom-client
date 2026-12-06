@@ -1,4 +1,8 @@
-"""spec/responses.py (scripts/build_response_types.py) — 카탈로그와 같고 mypy 가 읽는다."""
+"""spec/responses.py (scripts/build_response_types.py) — 카탈로그와 같고 mypy 가 읽는다.
+
+``TypedKiwoomAPI`` 는 이 TypedDict 를 반환 타입으로 쓰고, ``KiwoomAPI`` 는
+``dict[str, Any]`` 그대로다.
+"""
 
 from __future__ import annotations
 
@@ -10,10 +14,32 @@ from typing import get_type_hints
 
 import pytest
 
-from kiwoom_client import spec
+from kiwoom_client import AsyncKiwoomAPI, KiwoomAPI, spec
 from kiwoom_client.spec import responses
+from kiwoom_client.typed import AsyncTypedKiwoomAPI, TypedKiwoomAPI
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_response_types.py"
+
+#: 처음(0.6.0) 내보낸 이름 — 그대로 남아 있어야 ``cast(...)`` 쓰던 코드가 안 깨진다.
+_V060_NAMES = {
+    "AccountEvaluationItem",
+    "AccountEvaluationResponse",
+    "BasicStockInfoResponse",
+    "BuyOrderResponse",
+    "DepositDetailItem",
+    "DepositDetailResponse",
+    "EvaluationBalanceDetailItem",
+    "EvaluationBalanceDetailResponse",
+    "StockDailyChartItem",
+    "StockDailyChartResponse",
+    "StockMinuteChartItem",
+    "StockMinuteChartResponse",
+    "StockQuoteResponse",
+    "TopVolumeTodayItem",
+    "TopVolumeTodayResponse",
+    "UnfilledOrdersItem",
+    "UnfilledOrdersResponse",
+}
 
 
 @pytest.fixture(scope="module")
@@ -32,15 +58,30 @@ def test_responses_module_is_up_to_date(build):
     )
 
 
-def test_every_selected_tr_has_a_response_type(build):
-    for api_id in build.SELECTED:
-        _, method = spec.method_for(api_id) or ("", "")
-        name = build._camel(method) + "Response"
-        cls = getattr(responses, name)
-        hints = get_type_hints(cls)
-        assert hints["return_code"] is int
-        top = {f.id for f in spec.get(api_id).response if f.parent is None}
-        assert top <= set(hints), api_id
+def test_every_rest_endpoint_has_a_response_type(build):
+    endpoints = build.endpoints()
+    assert len(endpoints) == len(spec.endpoint_index())
+    for module_path, method, api_id in endpoints:
+        name, item_name = build.type_names(module_path, method)
+        hints = get_type_hints(getattr(responses, name))
+        assert hints["return_code"] is int, name
+        assert hints["cont-yn"] is str, name
+        tr = spec.get(api_id)
+        assert {f.id for f in tr.response if f.parent is None} <= set(hints), api_id
+        for f in tr.response:
+            if f.type == "list":
+                item = getattr(responses, item_name)
+                assert hints[f.id] == list[item], api_id
+                children = {c.id for c in tr.response if c.parent == f.id}
+                assert children == set(get_type_hints(item)), api_id
+
+
+def test_names_are_unique_and_v060_names_stay(build):
+    names = [build.type_names(m, meth)[0] for m, meth, _ in build.endpoints()]
+    assert len(names) == len(set(names))
+    assert set(responses.__all__) >= _V060_NAMES
+    # 국내와 메서드 이름이 겹치는 미국주식은 US 를 앞에 붙인다.
+    assert build.type_names("us.order", "buy_order") == ("USBuyOrderResponse", "USBuyOrderItem")
 
 
 def test_list_field_points_at_item_type():
@@ -50,26 +91,66 @@ def test_list_field_points_at_item_type():
 
 
 def test_non_identifier_keys_use_functional_syntax():
-    assert "250hgst" in get_type_hints(responses.BasicStockInfoResponse)
+    hints = get_type_hints(responses.BasicStockInfoResponse)
+    assert {"250hgst", "stk_cd", "next-key"} <= set(hints)
+    # 식별자 키는 클래스 문법이라 필드 설명이 독스트링으로 IDE 에 보인다 (설명은 카탈로그에서).
+    src = Path(responses.__file__).read_text(encoding="utf-8")
+    assert '    cur_prc: str\n    """현재가' in src
+
+
+def test_typed_facades_are_plain_subclasses():
+    # 런타임은 그대로 — 메서드도 응답도 KiwoomAPI 와 같다. 다른 것은 스텁(typed.pyi)뿐.
+    assert TypedKiwoomAPI.__mro__[1] is KiwoomAPI
+    assert AsyncTypedKiwoomAPI.__mro__[1] is AsyncKiwoomAPI
+    for cls in (TypedKiwoomAPI, AsyncTypedKiwoomAPI):
+        assert all(name.startswith("__") for name in vars(cls)), cls
+
+
+_SNIPPET = """\
+from typing import Any
+from kiwoom_client import KiwoomAPI, to_dataframe
+from kiwoom_client.typed import AsyncTypedKiwoomAPI, TypedKiwoomAPI
+
+def take(d: dict[str, Any]) -> None: ...
+
+def plain(api: KiwoomAPI) -> None:
+    resp = api.chart.stock_daily_chart(stk_cd='005930')
+    reveal_type(resp)
+    resp['not_in_catalog']
+    take(resp)
+
+def typed(api: TypedKiwoomAPI) -> None:
+    resp = api.chart.stock_daily_chart(stk_cd='005930', base_dt='20260326', upd_stkpc_tp='1')
+    reveal_type(resp['stk_dt_pole_chart_qry'][0]['cur_prc'])
+    reveal_type(resp['return_code'])
+    reveal_type(api.stock_info.basic_stock_info(stk_cd='005930')['250hgst'])
+    reveal_type(api.us.chart.daily_chart(stex_tp='NASD', stk_cd='AAPL'))
+    to_dataframe(resp)
+    resp['stk_dt_pole_chart_qry'][0]['cur_prcc']  # E: 오타 키
+
+async def typed_async(api: AsyncTypedKiwoomAPI) -> None:
+    resp = await api.chart.stock_daily_chart(stk_cd='005930')
+    reveal_type(resp)
+    async with api as again:
+        reveal_type(await again.order.buy_order(stk_cd='005930'))
+"""
 
 
 def test_mypy_reads_the_types(tmp_path):
     api = pytest.importorskip("mypy.api")
     snippet = tmp_path / "snippet.py"
-    snippet.write_text(
-        "from typing import cast\n"
-        "from kiwoom_client import KiwoomAPI\n"
-        "from kiwoom_client.spec.responses import StockDailyChartResponse\n"
-        "\n"
-        "def f(api: KiwoomAPI) -> None:\n"
-        "    resp = cast(StockDailyChartResponse, api.chart.stock_daily_chart(stk_cd='005930'))\n"
-        "    for bar in resp.get('stk_dt_pole_chart_qry', []):\n"
-        "        reveal_type(bar['cur_prc'])\n"
-        "        bar['no_such_field']\n",
-        encoding="utf-8",
-    )
+    snippet.write_text(_SNIPPET, encoding="utf-8")
     stdout, _, _ = api.run([str(snippet), "--no-error-summary", "--hide-error-context"])
+    revealed = re.findall(r":(\d+): note: Revealed type is \"(.*)\"", stdout)
+    by_line = dict(revealed)
+    # KiwoomAPI 는 그대로 dict[str, Any] — 모르는 키·dict 인자도 지금처럼 통과한다.
+    assert by_line["9"] == "dict[str, Any]", stdout
     # mypy 버전에 따라 "builtins.str" 또는 "str" 로 찍는다.
-    assert re.search(r'Revealed type is "(builtins\.)?str"', stdout), stdout
+    assert re.fullmatch(r"(builtins\.)?str", by_line["15"]), stdout
+    assert re.fullmatch(r"(builtins\.)?int", by_line["16"]), stdout
+    assert re.fullmatch(r"(builtins\.)?str", by_line["17"]), stdout
+    assert "USDailyChartResponse" in by_line["18"], stdout
+    assert "StockDailyChartResponse" in by_line["24"], stdout
+    assert "BuyOrderResponse" in by_line["26"], stdout
     errors = [ln for ln in stdout.splitlines() if ": error:" in ln]
-    assert len(errors) == 1 and "no_such_field" in errors[0], stdout
+    assert len(errors) == 1 and ":20:" in errors[0] and "cur_prcc" in errors[0], stdout

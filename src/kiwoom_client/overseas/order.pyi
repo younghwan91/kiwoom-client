@@ -1,8 +1,16 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    USBuyOrderResponse,
+    USCancelOrderResponse,
+    USModifyOrderResponse,
+    USOrderableQuantityResponse,
+    USSellOrderResponse,
+)
 
 class USOrder(Generic[ResponseT]):
     """Wraps all US stock Order (미국주식 주문) endpoints under /api/us/ordr.
@@ -143,3 +151,133 @@ class USOrder(Generic[ResponseT]):
                 36:VWAP시장가 37:TWAP시장가 35:STOP 34:STOP LIMIT
         """
         ...
+
+class _TypedUSOrder(USOrder[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> USBuyOrderResponse: ...
+
+    def cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        orig_ord_no: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> USCancelOrderResponse: ...
+
+    def modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        orig_ord_no: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        mdfy_uv: str = ...,
+        stop_pric: str = ...,
+        **kwargs: Any,
+    ) -> USModifyOrderResponse: ...
+
+    def orderable_quantity(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        uv: str = ...,
+        **kwargs: Any,
+    ) -> USOrderableQuantityResponse: ...
+
+    def sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        stex_tp: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        stop_pric: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> USSellOrderResponse: ...
+
+class _AsyncTypedUSOrder(USOrder[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def buy_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USBuyOrderResponse]: ...
+
+    def cancel_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        orig_ord_no: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USCancelOrderResponse]: ...
+
+    def modify_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        orig_ord_no: str = ...,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        mdfy_uv: str = ...,
+        stop_pric: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USModifyOrderResponse]: ...
+
+    def orderable_quantity(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stex_tp: str = ...,
+        stk_cd: str = ...,
+        uv: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USOrderableQuantityResponse]: ...
+
+    def sell_order(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        stex_tp: str = ...,
+        ord_qty: str = ...,
+        ord_uv: str = ...,
+        stop_pric: str = ...,
+        trde_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[USSellOrderResponse]: ...

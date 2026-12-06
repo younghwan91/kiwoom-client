@@ -1,8 +1,10 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import ThemeComponentStocksResponse, ThemeGroupListResponse
 
 class Theme(Generic[ResponseT]):
     """Wraps all Theme (테마) endpoints under /api/dostk/thme.
@@ -63,3 +65,59 @@ class Theme(Generic[ResponseT]):
             stex_tp: 거래소구분 (필수) — 1:KRX, 2:NXT 3.통합
         """
         ...
+
+class _TypedTheme(Theme[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def theme_component_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date_tp: str = ...,
+        thema_grp_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ThemeComponentStocksResponse: ...
+
+    def theme_group_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        stk_cd: str = ...,
+        date_tp: str = ...,
+        thema_nm: str = ...,
+        flu_pl_amt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ThemeGroupListResponse: ...
+
+class _AsyncTypedTheme(Theme[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def theme_component_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        date_tp: str = ...,
+        thema_grp_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ThemeComponentStocksResponse]: ...
+
+    def theme_group_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        stk_cd: str = ...,
+        date_tp: str = ...,
+        thema_nm: str = ...,
+        flu_pl_amt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ThemeGroupListResponse]: ...

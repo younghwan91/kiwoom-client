@@ -1,8 +1,42 @@
 # 자동 생성 — 고치지 말 것. scripts/build_stubs.py 가 spec/catalog.json 으로 만든다.
 # 런타임은 .py 그대로(**kwargs). 스텁은 요청 필드를 IDE·mypy 에 알려 줄 뿐이다.
+from collections.abc import Awaitable
 from typing import Any, Generic
 
 from kiwoom_client.base import ClientProtocol, ResponseT
+from kiwoom_client.spec.responses import (
+    BasicStockInfoResponse,
+    ChangeRateVsOpeningResponse,
+    CreditTradingTrendResponse,
+    DailyTradingByInvestorResponse,
+    DailyTransactionDetailResponse,
+    ExecutionInfoResponse,
+    HighLowPerResponse,
+    IndustryCodeListResponse,
+    InvestorInstitutionAggregateResponse,
+    InvestorInstitutionByStockResponse,
+    MarginLoanAvailableStocksResponse,
+    MarginLoanInquiryResponse,
+    MemberCompanyListResponse,
+    NearHighLowResponse,
+    NewHighLowResponse,
+    ProgramBuyTop50Response,
+    ProgramTradingByStockResponse,
+    RapidPriceChangeResponse,
+    RealtimeStockInquiryRankResponse,
+    StockInfoInquiryResponse,
+    StockInfoListResponse,
+    StockTradingAgentResponse,
+    TodayVsYesterdayExecutionResponse,
+    TodayVsYesterdayVolumeResponse,
+    TradingAgentInstantVolumeResponse,
+    TradingAgentSupplyDemandResponse,
+    TradingVolumeUpdateResponse,
+    UpperLowerLimitResponse,
+    ViTriggeredStocksResponse,
+    VolumeConcentrationResponse,
+    WatchlistStockInfoResponse,
+)
 
 class StockInfo(Generic[ResponseT]):
     """Wraps all Stock Info (종목정보) endpoints under /api/dostk/stkinfo.
@@ -780,3 +814,763 @@ class StockInfo(Generic[ResponseT]):
                 여러개의 종목코드 입력시 | 로 구분
         """
         ...
+
+class _TypedStockInfo(StockInfo[dict[str, Any]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def basic_stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> BasicStockInfoResponse: ...
+
+    def change_rate_vs_opening(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        sort_tp: str = ...,
+        trde_qty_cnd: str = ...,
+        mrkt_tp: str = ...,
+        updown_incls: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        flu_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ChangeRateVsOpeningResponse: ...
+
+    def credit_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        dt: str = ...,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> CreditTradingTrendResponse: ...
+
+    def daily_trading_by_investor(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        trde_tp: str = ...,
+        mrkt_tp: str = ...,
+        invsr_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> DailyTradingByInvestorResponse: ...
+
+    def daily_transaction_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        **kwargs: Any,
+    ) -> DailyTransactionDetailResponse: ...
+
+    def execution_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> ExecutionInfoResponse: ...
+
+    def high_low_per(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        pertp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> HighLowPerResponse: ...
+
+    def industry_code_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> IndustryCodeListResponse: ...
+
+    def investor_institution_aggregate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        unit_tp: str = ...,
+        **kwargs: Any,
+    ) -> InvestorInstitutionAggregateResponse: ...
+
+    def investor_institution_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        stk_cd: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        unit_tp: str = ...,
+        **kwargs: Any,
+    ) -> InvestorInstitutionByStockResponse: ...
+
+    def margin_loan_available_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        crd_stk_grde_tp: str = ...,
+        mrkt_deal_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> MarginLoanAvailableStocksResponse: ...
+
+    def margin_loan_inquiry(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> MarginLoanInquiryResponse: ...
+
+    def member_company_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> MemberCompanyListResponse: ...
+
+    def near_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        mrkt_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> NearHighLowResponse: ...
+
+    def new_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        ntl_tp: str = ...,
+        high_low_close_tp: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        crd_cnd: str = ...,
+        updown_incls: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> NewHighLowResponse: ...
+
+    def program_buy_top50(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        trde_upper_tp: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ProgramBuyTop50Response: ...
+
+    def program_trading_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ProgramTradingByStockResponse: ...
+
+    def rapid_price_change(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        pric_cnd: str = ...,
+        updown_incls: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> RapidPriceChangeResponse: ...
+
+    def realtime_stock_inquiry_rank(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> RealtimeStockInquiryRankResponse: ...
+
+    def stock_info_inquiry(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> StockInfoInquiryResponse: ...
+
+    def stock_info_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> StockInfoListResponse: ...
+
+    def stock_trading_agent(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> StockTradingAgentResponse: ...
+
+    def today_vs_yesterday_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tdy_pred: str = ...,
+        tic_min: str = ...,
+        tm: str = ...,
+        **kwargs: Any,
+    ) -> TodayVsYesterdayExecutionResponse: ...
+
+    def today_vs_yesterday_volume(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tdy_pred: str = ...,
+        **kwargs: Any,
+    ) -> TodayVsYesterdayVolumeResponse: ...
+
+    def trading_agent_instant_volume(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mmcm_cd: str = ...,
+        stk_cd: str = ...,
+        mrkt_tp: str = ...,
+        qty_tp: str = ...,
+        pric_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TradingAgentInstantVolumeResponse: ...
+
+    def trading_agent_supply_demand(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        qry_dt_tp: str = ...,
+        pot_tp: str = ...,
+        dt: str = ...,
+        sort_base: str = ...,
+        mmcm_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TradingAgentSupplyDemandResponse: ...
+
+    def trading_volume_update(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        cycle_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> TradingVolumeUpdateResponse: ...
+
+    def upper_lower_limit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        updown_tp: str = ...,
+        sort_tp: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        crd_cnd: str = ...,
+        trde_gold_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> UpperLowerLimitResponse: ...
+
+    def vi_triggered_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        bf_mkrt_tp: str = ...,
+        stk_cd: str = ...,
+        motn_tp: str = ...,
+        skip_stk: str = ...,
+        trde_qty_tp: str = ...,
+        min_trde_qty: str = ...,
+        max_trde_qty: str = ...,
+        trde_prica_tp: str = ...,
+        min_trde_prica: str = ...,
+        max_trde_prica: str = ...,
+        motn_drc: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> ViTriggeredStocksResponse: ...
+
+    def volume_concentration(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        prps_cnctr_rt: str = ...,
+        cur_prc_entry: str = ...,
+        prpscnt: str = ...,
+        cycle_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> VolumeConcentrationResponse: ...
+
+    def watchlist_stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> WatchlistStockInfoResponse: ...
+
+class _AsyncTypedStockInfo(StockInfo[Awaitable[dict[str, Any]]]):
+    """타입 검사 전용 — ``kiwoom_client.typed`` 의 메서드가 응답 TypedDict 를 돌려준다."""
+
+    def basic_stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[BasicStockInfoResponse]: ...
+
+    def change_rate_vs_opening(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        sort_tp: str = ...,
+        trde_qty_cnd: str = ...,
+        mrkt_tp: str = ...,
+        updown_incls: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        trde_prica_cnd: str = ...,
+        flu_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ChangeRateVsOpeningResponse]: ...
+
+    def credit_trading_trend(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        dt: str = ...,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[CreditTradingTrendResponse]: ...
+
+    def daily_trading_by_investor(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        trde_tp: str = ...,
+        mrkt_tp: str = ...,
+        invsr_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyTradingByInvestorResponse]: ...
+
+    def daily_transaction_detail(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[DailyTransactionDetailResponse]: ...
+
+    def execution_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ExecutionInfoResponse]: ...
+
+    def high_low_per(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        pertp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[HighLowPerResponse]: ...
+
+    def industry_code_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[IndustryCodeListResponse]: ...
+
+    def investor_institution_aggregate(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        unit_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[InvestorInstitutionAggregateResponse]: ...
+
+    def investor_institution_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        stk_cd: str = ...,
+        amt_qty_tp: str = ...,
+        trde_tp: str = ...,
+        unit_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[InvestorInstitutionByStockResponse]: ...
+
+    def margin_loan_available_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        crd_stk_grde_tp: str = ...,
+        mrkt_deal_tp: str = ...,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MarginLoanAvailableStocksResponse]: ...
+
+    def margin_loan_inquiry(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[MarginLoanInquiryResponse]: ...
+
+    def member_company_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        **kwargs: Any,
+    ) -> Awaitable[MemberCompanyListResponse]: ...
+
+    def near_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        high_low_tp: str = ...,
+        alacc_rt: str = ...,
+        mrkt_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[NearHighLowResponse]: ...
+
+    def new_high_low(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        ntl_tp: str = ...,
+        high_low_close_tp: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        crd_cnd: str = ...,
+        updown_incls: str = ...,
+        dt: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[NewHighLowResponse]: ...
+
+    def program_buy_top50(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        trde_upper_tp: str = ...,
+        amt_qty_tp: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramBuyTop50Response]: ...
+
+    def program_trading_by_stock(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        dt: str = ...,
+        mrkt_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ProgramTradingByStockResponse]: ...
+
+    def rapid_price_change(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        flu_tp: str = ...,
+        tm_tp: str = ...,
+        tm: str = ...,
+        trde_qty_tp: str = ...,
+        stk_cnd: str = ...,
+        crd_cnd: str = ...,
+        pric_cnd: str = ...,
+        updown_incls: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[RapidPriceChangeResponse]: ...
+
+    def realtime_stock_inquiry_rank(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        qry_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[RealtimeStockInquiryRankResponse]: ...
+
+    def stock_info_inquiry(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockInfoInquiryResponse]: ...
+
+    def stock_info_list(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockInfoListResponse]: ...
+
+    def stock_trading_agent(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[StockTradingAgentResponse]: ...
+
+    def today_vs_yesterday_execution(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tdy_pred: str = ...,
+        tic_min: str = ...,
+        tm: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TodayVsYesterdayExecutionResponse]: ...
+
+    def today_vs_yesterday_volume(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        tdy_pred: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TodayVsYesterdayVolumeResponse]: ...
+
+    def trading_agent_instant_volume(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mmcm_cd: str = ...,
+        stk_cd: str = ...,
+        mrkt_tp: str = ...,
+        qty_tp: str = ...,
+        pric_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TradingAgentInstantVolumeResponse]: ...
+
+    def trading_agent_supply_demand(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        strt_dt: str = ...,
+        end_dt: str = ...,
+        qry_dt_tp: str = ...,
+        pot_tp: str = ...,
+        dt: str = ...,
+        sort_base: str = ...,
+        mmcm_cd: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TradingAgentSupplyDemandResponse]: ...
+
+    def trading_volume_update(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        cycle_tp: str = ...,
+        trde_qty_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[TradingVolumeUpdateResponse]: ...
+
+    def upper_lower_limit(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        updown_tp: str = ...,
+        sort_tp: str = ...,
+        stk_cnd: str = ...,
+        trde_qty_tp: str = ...,
+        crd_cnd: str = ...,
+        trde_gold_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[UpperLowerLimitResponse]: ...
+
+    def vi_triggered_stocks(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        bf_mkrt_tp: str = ...,
+        stk_cd: str = ...,
+        motn_tp: str = ...,
+        skip_stk: str = ...,
+        trde_qty_tp: str = ...,
+        min_trde_qty: str = ...,
+        max_trde_qty: str = ...,
+        trde_prica_tp: str = ...,
+        min_trde_prica: str = ...,
+        max_trde_prica: str = ...,
+        motn_drc: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[ViTriggeredStocksResponse]: ...
+
+    def volume_concentration(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        mrkt_tp: str = ...,
+        prps_cnctr_rt: str = ...,
+        cur_prc_entry: str = ...,
+        prpscnt: str = ...,
+        cycle_tp: str = ...,
+        stex_tp: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[VolumeConcentrationResponse]: ...
+
+    def watchlist_stock_info(
+        self,
+        cont_yn: str = "N",
+        next_key: str = "",
+        *,
+        stk_cd: str = ...,
+        **kwargs: Any,
+    ) -> Awaitable[WatchlistStockInfoResponse]: ...
