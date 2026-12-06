@@ -26,6 +26,7 @@ Kiwoom Securities; everything else is labelled with its source. Report a broken 
 |---|---|
 | [README](https://github.com/younghwan91/kiwoom-client/blob/main/README.en.md) | Install, quick start, accounts and orders, asyncio, WebSocket, pagination, rate limits, MCP server |
 | [Endpoint reference](endpoints.md) | api_id, Korean TR name and URL for all 182 methods; condition search; real-time types |
+| [OpenAPI reference](openapi.md) · [openapi.json](openapi.json) | OpenAPI 3.1 document for 307 REST TRs — import into Postman or Insomnia |
 | [Why kiwoom-client](why.md) | Comparison with OpenAPI+, pykiwoom and other REST wrappers |
 | [examples/](https://github.com/younghwan91/kiwoom-client/tree/main/examples) | Example scripts against the mock server |
 | [llms.txt](https://raw.githubusercontent.com/younghwan91/kiwoom-client/main/llms.txt) · [llms-full.txt](https://raw.githubusercontent.com/younghwan91/kiwoom-client/main/llms-full.txt) | Summary and full API text to paste into AI coding tools |
