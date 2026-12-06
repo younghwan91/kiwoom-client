@@ -163,6 +163,14 @@ all_data = api.request_all(
 )
 ```
 
+Pass the endpoint method instead to get the rows lazily, one at a time — the list key comes from the TR catalog
+(`api.paginate()` yields whole pages; see the [pagination cookbook](cookbook/pagination.md)).
+
+```python
+for row in api.paginate_rows(api.chart.stock_daily_chart, stk_cd="005930", max_pages=10):
+    print(row["dt"], row["cur_prc"])
+```
+
 ### Rate limiting (measured)
 
 Kiwoom enforces **independent per-TR (api_id)** rate limits:
