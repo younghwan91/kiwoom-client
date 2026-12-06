@@ -156,7 +156,7 @@ class TestEvents:
     async def test_write_failure_never_blocks_an_order(self, httpx_mock, api, tmp_path, caplog):
         httpx_mock.add_response(url=ORDR, json={"return_code": 0, "ord_no": "1"})
         blocker = tmp_path / "not-a-dir"
-        blocker.write_text("x")
+        blocker.write_text("x", encoding="utf-8")
         app = _app(api, blocker / "audit.jsonl", require_confirm=False)
         await ok(app, "order_buy_order", {"params": BUY_PARAMS})
         assert len(order_requests(httpx_mock)) == 1
