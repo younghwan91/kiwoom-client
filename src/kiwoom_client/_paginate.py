@@ -139,7 +139,10 @@ def _sync_pages(
         cont_yn, next_key = nxt
     if more:
         _ClientCore._pages_left(
-            _label(method), max_pages, rows, strict,
+            _label(method),
+            max_pages,
+            rows,
+            strict,
             caller="paginate_rows" if key else "paginate",
         )
 
@@ -166,7 +169,10 @@ async def _async_pages(
         cont_yn, next_key = nxt
     if more:
         _ClientCore._pages_left(
-            _label(method), max_pages, rows, strict,
+            _label(method),
+            max_pages,
+            rows,
+            strict,
             caller="paginate_rows" if key else "paginate",
         )
 

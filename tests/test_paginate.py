@@ -34,8 +34,12 @@ EMPTY_PAGE = {"return_code": 0, "return_msg": "조회된 데이터가 없습니�
 
 def _bar(day: str, close: str = "70000") -> dict:
     return {
-        "dt": day, "open_pric": close, "high_pric": close, "low_pric": close,
-        "cur_prc": close, "trde_qty": "100",
+        "dt": day,
+        "open_pric": close,
+        "high_pric": close,
+        "low_pric": close,
+        "cur_prc": close,
+        "trde_qty": "100",
     }
 
 
@@ -49,7 +53,8 @@ def _api() -> KiwoomAPI:
 
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
     return [
-        r for r in caplog.records
+        r
+        for r in caplog.records
         if r.levelno == logging.WARNING and r.name.startswith("kiwoom_client")
     ]
 
@@ -58,8 +63,9 @@ class TestPaginate:
     def test_pages_follow_continuation(self, httpx_mock):
         httpx_mock.add_response(url=TOKEN_URL, json=TOKEN)
         httpx_mock.add_response(url=CHART_URL, headers=MORE, json=_page("20260326", "20260325"))
-        httpx_mock.add_response(url=CHART_URL, headers={"cont-yn": "Y", "next-key": "k2"},
-                                json=_page("20260324"))
+        httpx_mock.add_response(
+            url=CHART_URL, headers={"cont-yn": "Y", "next-key": "k2"}, json=_page("20260324")
+        )
         httpx_mock.add_response(url=CHART_URL, json=_page("20260323"))
         with _api() as api:
             pages = list(api.paginate(api.chart.stock_daily_chart, **FIELDS))
@@ -149,9 +155,7 @@ class TestPaginateRows:
         httpx_mock.add_response(url=TOKEN_URL, json=TOKEN)
         httpx_mock.add_response(url=CHART_URL, json=_page("20260326", key="other"))
         with _api() as api:
-            rows = list(
-                api.paginate_rows(api.chart.stock_daily_chart, data_key="other", **FIELDS)
-            )
+            rows = list(api.paginate_rows(api.chart.stock_daily_chart, data_key="other", **FIELDS))
         assert [r["dt"] for r in rows] == ["20260326"]
 
     def test_max_pages_warning_counts_rows(self, httpx_mock, caplog):
@@ -185,8 +189,7 @@ class TestPaginateRows:
         httpx_mock.add_response(url=TOKEN_URL, json=TOKEN)
         httpx_mock.add_response(url=CHART_URL, json=_page("20260326", key="b_list"))
         with _api() as api:
-            rows = list(api.paginate_rows(api.chart.stock_daily_chart, data_key="b_list",
-                                          **FIELDS))
+            rows = list(api.paginate_rows(api.chart.stock_daily_chart, data_key="b_list", **FIELDS))
         assert len(rows) == 1
 
     def test_non_endpoint_callable_needs_data_key(self):
@@ -234,13 +237,16 @@ class TestAsync:
     async def test_async_max_pages_warns(self, httpx_mock, caplog):
         httpx_mock.add_response(url=TOKEN_URL, json=TOKEN)
         httpx_mock.add_response(
-            url=US_CHART_URL, headers=MORE, json=_page("20260326", key="result_list"),
+            url=US_CHART_URL,
+            headers=MORE,
+            json=_page("20260326", key="result_list"),
             is_reusable=True,
         )
         with caplog.at_level(logging.WARNING, logger="kiwoom_client"):
             async with AsyncKiwoomAPI("k", "s", is_mock=True, rate_limit=None) as api:
                 rows = [
-                    r async for r in api.paginate_rows(
+                    r
+                    async for r in api.paginate_rows(
                         api.us.chart.daily_chart, max_pages=2, stk_cd="AAPL"
                     )
                 ]
