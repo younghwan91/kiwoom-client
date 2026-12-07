@@ -142,6 +142,36 @@ claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_A
   -e KIWOOM_IS_MOCK=true -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp
 ```
 
+<details>
+<summary>Claude Desktop · Cursor · Codex 설정 예시</summary>
+
+**Claude Desktop** — `claude_desktop_config.json` 의 `mcpServers` 에 병합합니다.
+
+```json
+{
+  "mcpServers": {
+    "kiwoom": {
+      "command": "uvx",
+      "args": ["--from", "kiwoom-client[mcp]", "kiwoom-client-mcp"],
+      "env": { "KIWOOM_APP_KEY": "YOUR_APP_KEY", "KIWOOM_APP_SECRET": "YOUR_APP_SECRET", "KIWOOM_IS_MOCK": "true" }
+    }
+  }
+}
+```
+
+**Cursor** — 같은 JSON 을 `~/.cursor/mcp.json` 또는 `<프로젝트>/.cursor/mcp.json` 에 넣습니다.
+
+**Codex** — `~/.codex/config.toml` 에 추가합니다.
+
+```toml
+[mcp_servers.kiwoom]
+command = "uvx"
+args = ["--from", "kiwoom-client[mcp]", "kiwoom-client-mcp"]
+env = { KIWOOM_APP_KEY = "YOUR_APP_KEY", KIWOOM_APP_SECRET = "YOUR_APP_SECRET", KIWOOM_IS_MOCK = "true" }
+```
+
+</details>
+
 ## 환경변수와 옵션
 
 | 환경변수 | CLI | 설명 | 기본값 |
@@ -193,6 +223,11 @@ kiwoom-client-mcp --profile paper
 - 가드는 MCP 서버 경로에만 있습니다. 파이썬에서 `KiwoomAPI`/`AsyncKiwoomAPI` 를 직접 쓰면 막지 않습니다.
 
 주문 도구에는 `destructiveHint=true` annotation 이 붙습니다. 그래서 클라이언트는 실행 전에 확인을 받을 수 있습니다. 조회 도구는 `readOnlyHint=true` 입니다.
+
+![예시 화면: MCP 클라이언트가 stock_info_basic_stock_info 도구로 삼성전자 시세를 조회하고, 실전투자 서버에서 매수를 요청하자 주문 도구가 등록돼 있지 않아 거절하는 대화](images/demo-mcp-ko-light.png#only-light)
+![예시 화면: MCP 클라이언트가 stock_info_basic_stock_info 도구로 삼성전자 시세를 조회하고, 실전투자 서버에서 매수를 요청하자 주문 도구가 등록돼 있지 않아 거절하는 대화](images/demo-mcp-ko-dark.png#only-dark)
+
+<small>실서버를 호출하지 않고 만든 예시 화면입니다(시세 값은 가상). 실전투자 서버에서는 `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true` 를 켜기 전까지 주문 도구가 등록되지 않습니다.</small>
 
 ### 서버가 강제하는 안전장치 한눈에
 

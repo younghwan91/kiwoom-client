@@ -4,6 +4,7 @@ New here? Start with the [README](https://github.com/younghwan91/kiwoom-client/b
 
 <!-- toc -->
 - [Usage](#usage)
+- [Key settings](#key-settings)
 - [Using as an MCP server](#using-as-an-mcp-server)
 - [Architecture](#architecture)
 - [API categories](#api-categories)
@@ -258,6 +259,53 @@ Stock search by name (`api.find_stock`), named codes (`OrderType.LIMIT`, `Exchan
 (`kiwoom quote 005930 --mock`), masked `repr`, DEBUG request tracing and `timeout=` are covered in
 [the convenience docs](https://younghwan91.github.io/kiwoom-client/en/convenience/).
 
+## Key settings
+
+Requires Python **3.10+**. Install optional extras as needed:
+
+```bash
+pip install 'kiwoom-client[pandas]'    # adds to_dataframe()
+pip install 'kiwoom-client[mcp]'       # adds the MCP server
+pip install 'kiwoom-client[keychain]'  # read keys saved by kiwoomcli setup
+uv add kiwoom-client                   # if you use uv
+```
+
+Keep a `.env` in your working folder (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) so scripts, the CLI, and the MCP server share the same keys:
+
+```bash
+kiwoom --demo quote 삼성전자                              # a quote on synthetic data, no key
+kiwoom --env-file .env --mock quote 삼성전자              # a quote with a mock-trading key (read-only CLI)
+uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp doctor  # check the MCP server config (does not start it)
+```
+
+| | Live | Mock |
+|---|---|---|
+| `is_mock` | `False` (default) | `True` |
+| REST URL | `https://api.kiwoom.com` | `https://mockapi.kiwoom.com` |
+| WebSocket URL | `wss://api.kiwoom.com:10000` | `wss://mockapi.kiwoom.com:10000` |
+
+Arguments of `KiwoomAPI(...)`, `AsyncKiwoomAPI(...)` and `from_env(...)`. The defaults work as they are.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `is_mock` | `False` | `True` for the mock-trading server. **The default is the live server** |
+| `rate_limit` · `rate_burst` | `1.0` · `2` | Requests per second and burst, per TR. `rate_limit=None` turns it off |
+| `max_retries` · `retry_backoff` | `3` · `1.1` | Retries on HTTP 429 / `return_code 5`, and the base wait in seconds (grows per attempt) |
+| `timeout` | `30` | HTTP timeout in seconds for API and token requests |
+| `expiry_margin` | `60` | Reissue the token this many seconds before it expires |
+| `token_cache` | none | JSON file (0600) to keep the token in, so the next run reuses it |
+| `validate_params` | `False` | `"warn"` or `"error"` checks request fields against the official spec before sending |
+
+| Environment variable | Meaning |
+|---|---|
+| `KIWOOM_APP_KEY` · `KIWOOM_APP_SECRET` | App key and secret (read by `from_env` and the MCP server) |
+| `KIWOOM_IS_MOCK` | `true` for mock trading. Left empty: the live server, with a warning |
+| `KIWOOM_TOKEN_CACHE` | `token_cache` for `from_env` |
+| `KIWOOM_PROFILES_FILE` | Path to named account [profiles](api-key.en.md#several-accounts-profiles) (default `~/.kiwoom-client/profiles.json`) |
+| `KIWOOM_MCP_*` | MCP server mode, toolsets, order limits, audit log — see the [MCP server docs](mcp.en.md) |
+
+The full list, and where each value is read, is in [ARCHITECTURE.md](https://github.com/younghwan91/kiwoom-client/blob/main/ARCHITECTURE.md) (Korean).
+
 ## Using as an MCP server
 
 MCP clients such as Claude Code, Claude Desktop, Cursor and Codex call this library as tools. Every REST endpoint across all 15 modules, the 4 condition-search calls, and helper tools (`stock_search` name→code, `stock_snapshot`, `account_summary`, and `order_preview`, which never sends) are exposed.
@@ -301,6 +349,25 @@ flowchart LR
     Auth -->|"Reuses access_token"| WS
     WS <-->|"REG / REMOVE / REAL, condition search"| WSS["Kiwoom Real-time WebSocket\nwss://.../api/dostk/websocket"]
 ```
+
+### Project layout
+
+```text
+src/kiwoom_client/
+├── __init__.py      KiwoomAPI · AsyncKiwoomAPI
+├── base.py          requests, retries, rate limiting, error mapping
+├── auth.py          token issue, refresh, cache
+├── websocket.py     real-time WebSocket
+├── parsing.py       to_dataframe · to_ohlcv
+├── domestic/        15 REST modules (one method per TR)
+├── overseas/        10 US-stock REST modules — api.us.<module>
+├── spec/            TR request/response field catalog and validation
+├── demo/            keyless synthetic server (demo mode)
+└── mcp/             MCP server, intent tools, order safety
+tests/  examples/  docs/  scripts/  mcpb/
+```
+
+The request path, module dependencies and external interfaces are in [ARCHITECTURE.md](https://github.com/younghwan91/kiwoom-client/blob/main/ARCHITECTURE.md) (Korean). The dev setup and test commands are in [CONTRIBUTING.md](https://github.com/younghwan91/kiwoom-client/blob/main/CONTRIBUTING.md).
 
 ## API categories
 
