@@ -97,8 +97,9 @@ uv run python scripts/build_stubs.py     # src/kiwoom_client/domestic/*.pyi
    (`feat(order): …`, `fix(auth): …`). 한국어·영어 모두 좋습니다.
 4. 새 동작에는 단위 테스트를 붙이고, 위 명령이 모두 통과하는지 확인합니다.
 5. PR 템플릿의 체크리스트를 채웁니다. 작고 한 가지 일만 하는 PR 이 빨리 머지됩니다.
-6. `CHANGELOG.md`([Keep a Changelog](https://keepachangelog.com/ko/1.1.0/))는 메인테이너가 릴리스 때 정리합니다.
-   PR 본문에 "CHANGELOG 한 줄" 후보를 적어 주시면 고맙습니다. 버전(`pyproject.toml`)은 바꾸지 마세요.
+6. `CHANGELOG.md` 는 직접 고치지 않고 `changes/<PR번호>.<added|changed|fixed|…>.md` 조각 파일 하나를 더합니다
+   ([`changes/README.md`](changes/README.md)). 병렬 PR 이 서로 충돌하지 않게 하려는 것이고, `src/` 를 바꾼 PR 에
+   조각이 없으면 CI 가 실패합니다. 메인테이너가 릴리스 때 모읍니다. 버전(`pyproject.toml`)은 바꾸지 마세요.
 
 ## 이슈 · 보안
 

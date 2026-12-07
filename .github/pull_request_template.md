@@ -8,6 +8,7 @@
 - [ ] `uv run --extra dev --extra mcp ruff check src tests examples`
 - [ ] `uv run --extra dev --extra mcp mypy`
 - [ ] 새 동작에 단위 테스트를 붙였다 (HTTP 는 pytest-httpx 목 — 실서버 호출 없음)
+- [ ] `changes/<PR번호>.<종류>.md` 조각을 더했다 (`CHANGELOG.md` 는 직접 고치지 않음 — 사용자에게 보이는 변화가 없으면 `skip-changelog` 라벨)
 
 ## 안전 · 호환성 체크
 
