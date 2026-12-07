@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
 ### Added
 
 - 이름 붙인 인증 프로필(여러 계좌) — 프로필 파일(`~/.kiwoom-client/profiles.json`, `KIWOOM_PROFILES_FILE`)이 이름마다 키 위치(`.env` 경로 또는 `kiwoomcli` 키체인 별칭)와 모의/실전만 적고, 키는 넣지 않습니다(비밀값처럼 보이는 필드는 거부). `KiwoomAPI.from_profile(name)`·`AsyncKiwoomAPI.from_profile(name)`, `kiwoom --profile NAME`, `kiwoom profiles list|add|remove`(키를 출력하지 않음), `kiwoom-client-mcp --profile NAME` 를 더했습니다. 서버는 프로필이 정하고 `is_mock`·`--mock`/`--live`·`KIWOOM_IS_MOCK`·`.env` 의 `KIWOOM_IS_MOCK`·kiwoomcli 별칭 서버는 같은지 검사만 합니다 — 다르면 바꾸지 않고 에러(`KiwoomProfileError`, `ValueError` 이기도)입니다. 프로필의 `.env` 만 읽어 셸의 `KIWOOM_APP_KEY` 가 섞이지 않습니다. 기본 프로필은 없어 이름을 주지 않으면 지금과 똑같이 동작합니다. 파일은 `0600`(윈도우는 토큰 캐시와 같은 현재 사용자 전용 ACL)으로 쓰고, POSIX 에서 다른 사용자가 고칠 수 있는 파일은 거부합니다. MCP 서버는 활성 프로필 이름과 모의/실전을 `instructions` 맨 앞·`order_preview`(`profile` 필드, `summary` 앞 `[프로필 이름 · 실전투자]`)·`doctor`·감사 로그의 모든 줄(`profile`·`server`)에 보이고, `confirm_token` 을 프로필에 묶어 다른 프로필로 띄운 서버에서는 거부합니다(프로필이 없으면 토큰 MAC 은 예전과 같음). 실주문 opt-in(`KIWOOM_MCP_ALLOW_LIVE_ORDERS`)은 그대로라 실전 프로필도 그것 없이는 주문 도구를 등록하지 않습니다. 문서 예제의 `from_profile(...)` 도 `is_mock=True` 를 넘기는지 테스트가 봅니다 (#201)
@@ -23,7 +25,7 @@
 - TR 카탈로그에 키움 공식 명세의 `미국주식` 메뉴 129개(REST 121·WebSocket 8)를 더했습니다. 국내 TR 과 같은 규칙으로 옮깁니다
 - `KiwoomAPI.from_keychain()` / `AsyncKiwoomAPI.from_keychain()` — 키움 공식 CLI 가 `kiwoomcli setup` 으로 OS 키체인(macOS 키체인·Windows 자격 증명 관리자·Linux Secret Service)에 저장한 앱키·시크릿을 읽어 클라이언트를 만듭니다. 새 선택 설치 `pip install "kiwoom-client[keychain]"`(keyring·platformdirs)가 필요하고, 기본 설치와 `from_env()` 동작은 그대로입니다. `profile=`(setup 때의 계좌 별칭)·`is_mock=`·공식 `settings.json` 의 현재 별칭 순으로 항목을 고르며, 정할 수 없거나 별칭의 서버와 `is_mock` 이 다르면 실전 서버로 짐작하지 않고 `KiwoomKeychainError` 를 냅니다. 키체인에 쓰거나 지우지 않고, 키·시크릿을 로그나 예외 메시지에 넣지 않습니다
 - 문서: 필드 레퍼런스 영어판 `docs/reference/*.en.md`(국내 15쪽·미국주식 `us_*` 10쪽·목차) — `/en/reference/...` 가 한국어 본문으로 대체되지 않고 hreflang(ko·en·x-default)·sitemap 에 영어판으로 실립니다. TR 제목은 메서드 독스트링의 영어명, 필드 표는 필드 id·영어명·한글명·필수·길이·설명입니다. 번역은 우리가 직접 옮긴 표 둘로 `scripts/reference_en/` 에 둡니다: 필드 id → 영어명 용어집(1,943개, 카탈로그의 필드 id 가 빠지면 테스트 실패)과 한국어 설명 원문 → 영어 표(510개, 원문이 바뀌면 그 칸은 한국어로 나가고 테스트는 경고만). `scripts/gen_docs.py` 가 한국어판과 함께 만들고 같은 신선도 검사를 받습니다 (#200)
-- 문서: [공식 SDK와 무엇이 다른가](docs/vs-official.md)(·영문)와 README(한·영) 요약 절 — 키움 공식 저장소(`kwcli`·`kiwoomcli`)와 설치·파이썬 버전·호출 방식·비동기·키 저장·다루는 API 를 비교하고, 공식 쪽이 나은 경우와 `fetch_page` 코드·`kiwoomcli setup` 키를 옮기는 방법을 적었습니다. 미국주식은 "지원 예정(진행 중)"으로 표기합니다
+- 문서: [공식 SDK와 무엇이 다른가](docs/vs-official.md)(·영문)와 README(한·영) 요약 절 — 키움 공식 저장소(`kwcli`·`kiwoomcli`)와 설치·파이썬 버전·호출 방식·비동기·키 저장·다루는 API 를 비교하고, 공식 쪽이 나은 경우와 `fetch_page` 코드·`kiwoomcli setup` 키를 옮기는 방법을 적었습니다.
 - 문서: [왜 kiwoom-client 인가](docs/why.md)(·영문)의 키움 공식 저장소 라이선스를 현재 `LICENSE.md`·`NOTICE` 에 맞춰 Apache-2.0 으로 고쳤습니다
 
 ### Changed
