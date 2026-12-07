@@ -43,6 +43,9 @@ uv run --extra dev --extra mcp mypy                      # files = src/kiwoom_cl
   `mcpb/manifest.json`·`server.json`(버전 둘·핀)·`.github/ISSUE_TEMPLATE/bug_report.yml` 의 placeholder 를 같이 올린다 —
   `mcpb-release.yml` 이 태그와 버전이 다르면 실패한다.
   태그 `v*` 푸시 → `publish.yml` 이 PyPI 에 올린다. 되돌릴 수 없으니 사용자가 배포를 지시했을 때만.
+  PyPI 성공 뒤 `mcp-registry.yml` 이 따라 돌고, `.mcpb` 는 GitHub Release 가 있어야 붙는다 — 태그 다음
+  `gh release create vX.Y.Z --verify-tag --notes-file <CHANGELOG 의 그 절>` 을 만든다(release 이벤트로 `mcpb-release.yml` 이 첨부).
+  업로드가 403 "New uploads are temporarily disabled" 면 PyPI 전역 장애(status.python.org) — 풀린 뒤 `gh run rerun <id> --failed`.
 - 공개 레포·공개 패키지다. 커밋·CHANGELOG·README 에 계좌번호·키·사내 정보를 넣지 않는다.
 
 ## 아직 미확정 (README 에 명시돼 있음)
