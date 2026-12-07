@@ -37,7 +37,11 @@ uv run --extra dev --extra mcp mypy                      # files = src/kiwoom_cl
 - 소비자: krx-quant-core(`kiwoom-client>=0.4.0`, **호가단위 표 `tick_size` 의 정본이 여기**), scalp-it, daytrade-it,
   quant-airflow Docker 이미지. 전부 하한만 걸어(`>=`) 다음 `uv lock`·이미지 재빌드 때 새 릴리스를 그대로 받는다 —
   `tick_size`·`request()`·토큰 갱신 동작을 바꾸면 코어 골든 테스트와 실매매 데몬이 같이 바뀐다.
-- 버전은 `pyproject.toml` 한 곳(`__version__` 은 설치 메타데이터에서 읽는다) + `CHANGELOG.md`(Keep a Changelog) — 예: c1a53cd.
+- 변경 이력: PR 은 `CHANGELOG.md` 대신 `changes/<PR번호>.<종류>.md` 조각을 더한다(병렬 PR 충돌 방지, #227 — `changes/README.md`).
+  릴리스 PR 에서 `python scripts/changelog.py release X.Y.Z` 가 조각을 `## [X.Y.Z] - 날짜` 로 모은다.
+- 버전은 `pyproject.toml`(`__version__` 은 설치 메타데이터에서 읽는다)과 `mcpb/pyproject.toml`(버전·`kiwoom-client[mcp]==` 핀)·
+  `mcpb/manifest.json`·`server.json`(버전 둘·핀)·`.github/ISSUE_TEMPLATE/bug_report.yml` 의 placeholder 를 같이 올린다 —
+  `mcpb-release.yml` 이 태그와 버전이 다르면 실패한다.
   태그 `v*` 푸시 → `publish.yml` 이 PyPI 에 올린다. 되돌릴 수 없으니 사용자가 배포를 지시했을 때만.
 - 공개 레포·공개 패키지다. 커밋·CHANGELOG·README 에 계좌번호·키·사내 정보를 넣지 않는다.
 
