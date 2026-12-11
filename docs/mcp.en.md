@@ -135,6 +135,43 @@ The snippet goes to stdout and the "where to put it" note goes to stderr, so `> 
 | `--discovery` | expose only three meta tools |
 | `--launcher installed` | use `kiwoom-client-mcp` from PATH instead of `uvx` |
 
+Claude Code example (printed verbatim):
+
+```bash
+claude mcp add kiwoom -e KIWOOM_APP_KEY=YOUR_APP_KEY -e KIWOOM_APP_SECRET=YOUR_APP_SECRET \
+  -e KIWOOM_IS_MOCK=true -- uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp
+```
+
+<details>
+<summary>Claude Desktop · Cursor · Codex config examples</summary>
+
+**Claude Desktop** — merge into `mcpServers` in `claude_desktop_config.json`.
+
+```json
+{
+  "mcpServers": {
+    "kiwoom": {
+      "command": "uvx",
+      "args": ["--from", "kiwoom-client[mcp]", "kiwoom-client-mcp"],
+      "env": { "KIWOOM_APP_KEY": "YOUR_APP_KEY", "KIWOOM_APP_SECRET": "YOUR_APP_SECRET", "KIWOOM_IS_MOCK": "true" }
+    }
+  }
+}
+```
+
+**Cursor** — the same JSON in `~/.cursor/mcp.json` or `<project>/.cursor/mcp.json`.
+
+**Codex** — add to `~/.codex/config.toml`.
+
+```toml
+[mcp_servers.kiwoom]
+command = "uvx"
+args = ["--from", "kiwoom-client[mcp]", "kiwoom-client-mcp"]
+env = { KIWOOM_APP_KEY = "YOUR_APP_KEY", KIWOOM_APP_SECRET = "YOUR_APP_SECRET", KIWOOM_IS_MOCK = "true" }
+```
+
+</details>
+
 ## Environment variables and options
 
 | Env var | CLI | Meaning | Default |
@@ -186,6 +223,11 @@ kiwoom-client-mcp --profile paper
 - The guard exists only on the MCP server path. Using `KiwoomAPI`/`AsyncKiwoomAPI` from Python is not gated.
 
 Order tools carry the `destructiveHint=true` annotation so clients can ask before running them. Lookup tools carry `readOnlyHint=true`.
+
+![Example: an MCP client quotes Samsung Electronics with the stock_info_basic_stock_info tool, then declines a buy on the live server because no order tools are registered](images/demo-mcp-en-light.png#only-light)
+![Example: an MCP client quotes Samsung Electronics with the stock_info_basic_stock_info tool, then declines a buy on the live server because no order tools are registered](images/demo-mcp-en-dark.png#only-dark)
+
+<small>Illustration made without calling the live server (prices are made up). On a live account, order tools are not registered until `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true`.</small>
 
 ### Server-enforced safeguards at a glance
 
