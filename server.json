@@ -8,19 +8,19 @@
     "source": "github"
   },
   "websiteUrl": "https://younghwan91.github.io/kiwoom-client/mcp/",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "kiwoom-client",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {
           "type": "named",
           "name": "--from",
-          "value": "kiwoom-client[mcp]==0.7.0"
+          "value": "kiwoom-client[mcp]==0.7.1"
         }
       ],
       "transport": {
