@@ -214,5 +214,31 @@ class TestFieldNames:
         }
 
     def test_unknown_api_id(self):
-        with pytest.raises(KeyError):
-            spec.field_names("zz99999")
+        for _ in range(2):  # a miss is not remembered: it raises every time
+            with pytest.raises(KeyError):
+                spec.field_names("zz99999")
+            with pytest.raises(KeyError):
+                spec.label("zz99999", {"10": "1"})
+
+    def test_field_names_is_the_callers_own_dict(self):
+        names = spec.field_names("0B")
+        names["10"] = "changed"
+        assert spec.field_names("0B")["10"] == "현재가"
+        assert spec.label("0B", {"10": "1"}) == {"현재가": "1"}
+
+    def test_label_builds_the_name_table_once_per_type(self, monkeypatch):
+        # A real-time callback labels every tick: the TR's response fields are
+        # walked for the first one only, not once per item.
+        lookups: list[str] = []
+        real_get = spec.get
+
+        def counting_get(api_id: str) -> spec.TRSpec:
+            lookups.append(api_id)
+            return real_get(api_id)
+
+        spec._field_names.cache_clear()
+        monkeypatch.setattr(spec, "get", counting_get)
+        for price in range(100):
+            assert spec.label("0B", {"10": str(price)}) == {"현재가": str(price)}
+            assert spec.label("0D", {"23": "1"}) == {"예상체결가": "1"}
+        assert lookups == ["0B", "0D"]
