@@ -60,6 +60,8 @@ The access token is issued on the first call and refreshed before it expires. Ge
 - **121 US-stock REST endpoints**: 10 modules as `api.us.<module>` (not yet verified live, not exposed as MCP tools). `api.us.order` and `ust31302` (currency exchange) execute live on a real account.
 - **MCP server · OpenAPI 3.1**: 15 domestic modules, condition search, intent tools, `--demo` / `--spec-only`, and a live-order opt-in guard, plus an [OpenAPI 3.1 reference](https://younghwan91.github.io/kiwoom-client/en/openapi/) for 307 REST TRs.
 
+Financial statements are handled by [fin-checkup](https://github.com/younghwan91/fin-checkup) — an MCP server that reads 17 financial ratios with their formulas, no DART API key needed.
+
 ## How it differs from the official SDK
 
 Kiwoom publishes the official repository [Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) and the CLI `kiwoomcli` (PyPI `kwcli`). Both call the same REST API, so you can use them side by side.
