@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache, lru_cache
 from importlib import resources
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
@@ -430,6 +430,16 @@ def field_names(api_id: str) -> dict[str, str]:
     list 안팎을 가리지 않고 모두 담는다 (같은 id 가 여러 번 나오면 처음 것).
     DataFrame 열 이름을 바꿀 때 ``df.rename(columns=spec.field_names("ka10081"))``.
     """
+    return dict(_field_names(api_id))
+
+
+@cache
+def _field_names(api_id: str) -> dict[str, str]:
+    """:func:`field_names` 의 표를 TR 마다 한 번만 만든다 (공유하는 표라 고치지 않는다).
+
+    실시간 콜백은 체결·호가 한 건마다 :func:`label` 을 부르므로, 건마다 응답 필드를
+    처음부터 다시 훑지 않게 한다.
+    """
     names: dict[str, str] = {}
     for f in get(api_id).response:
         if f.name:
@@ -447,7 +457,7 @@ def label(api_id: str, record: Mapping[str, Any]) -> dict[str, Any]:
 
     한글명이 겹치면 뒤에 오는 키를 ``"한글명(id)"`` 로 남겨 값을 잃지 않는다.
     """
-    names = field_names(api_id)
+    names = _field_names(api_id)
     out: dict[str, Any] = {}
     for key, value in record.items():
         new = names.get(key, key)
