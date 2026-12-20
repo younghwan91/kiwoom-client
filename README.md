@@ -62,6 +62,8 @@ print(info["stk_nm"])
 - **미국주식 REST 121개**: 10개 모듈(`api.us.<모듈>`)로 제공합니다(실서버 미검증, MCP 미노출). `api.us.order`와 환전 신청(`ust31302`)은 실계좌에서 실제로 주문·환전합니다.
 - **MCP 서버 · OpenAPI 3.1**: 15개 국내 모듈과 조건검색, 의도 도구, `--demo`·`--spec-only`, 실주문 opt-in 가드를 내장했고, 307개 TR의 [OpenAPI 3.1 레퍼런스](https://younghwan91.github.io/kiwoom-client/openapi/)를 제공합니다.
 
+재무제표 쪽은 [fin-checkup](https://github.com/younghwan91/fin-checkup) 이 맡습니다 — DART 키 없이 재무비율 17개를 계산식과 함께 읽는 MCP 서버입니다.
+
 ## 공식 SDK와 무엇이 다른가
 
 키움증권은 공식 저장소 [Kiwoom-REST-API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)와 CLI `kiwoomcli`(PyPI `kwcli`)를 냅니다. 같은 REST API를 호출하므로 함께 써도 됩니다.
