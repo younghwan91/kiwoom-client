@@ -7,7 +7,7 @@ import inspect
 import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, Protocol, TypeVar
+from typing import Any, NamedTuple, Protocol, TypeVar
 
 import httpx
 
@@ -196,8 +196,16 @@ class ClientProtocol(Protocol[ResponseT]):
         """
 
 
+class _Retry(NamedTuple):
+    """What :meth:`_ClientCore._settle` returns when the request must be sent again."""
+
+    #: Seconds to wait first (rate limit), or None: the token sent was
+    #: rejected, so reissue it and resend at once.
+    delay: float | None
+
+
 class _ClientCore:
-    """URL resolution, headers, and response checking shared by both clients."""
+    """URL resolution, headers, retry policy and response checking shared by both clients."""
 
     # Values come from kiwoom_client.config; these names stay as aliases.
     PROD_URL = SERVERS.rest_prod_url
@@ -359,6 +367,80 @@ class _ClientCore:
         data = resp.json()
         if not isinstance(data, dict):
             raise KiwoomAPIError(-1, f"JSON 객체가 아닌 응답입니다 ({type(data).__name__})")
+        return data
+
+    def _settle(
+        self,
+        resp: httpx.Response,
+        api_id: str,
+        resource_url: str,
+        attempt: int,
+        may_reissue: bool,
+    ) -> dict[str, Any] | _Retry:
+        """Decide what one HTTP reply means for ``request``'s retry loop.
+
+        The whole retry policy, without the waiting or the reissue itself —
+        those differ between the sync and async clients, which act on the
+        returned :class:`_Retry`.
+
+        Args:
+            resp: The reply to this attempt.
+            api_id: TR code, for the trace.
+            resource_url: Request path, for the trace.
+            attempt: 0-based attempt number; the last one never retries.
+            may_reissue: A token provider is attached and has not reissued
+                for this request yet.
+
+        Returns:
+            The payload (continuation headers folded in) when the request is
+            done, else a :class:`_Retry`.
+
+        Raises:
+            KiwoomAPIError: Non-zero ``return_code`` with nothing left to retry.
+            httpx.HTTPStatusError: Error status with nothing left to retry.
+        """
+        logger.debug(
+            "%s %s -> HTTP %s (attempt %d)", api_id, resource_url, resp.status_code, attempt + 1
+        )
+        retries_left = attempt < self._max_retries
+        can_reissue = may_reissue and retries_left
+        backoff = self._retry_backoff * (attempt + 1)
+
+        # HTTP 429: rate limit exceeded — back off and retry.
+        if resp.status_code == 429 and retries_left:
+            logger.debug("%s rate-limited (HTTP 429), retrying in %.1fs", api_id, backoff)
+            return _Retry(delay=backoff)
+
+        # HTTP 401: token expired — reissue once, then retry immediately.
+        if resp.status_code in self.TOKEN_ERROR_STATUSES and can_reissue:
+            logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
+            return _Retry(delay=None)
+
+        resp.raise_for_status()
+        data = self._json_object(resp)
+        # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
+        # in the JSON body -- request_all()/_accumulate() below reads
+        # data['cont-yn']/data['next-key'], so fold the headers in here.
+        # (Found 2026-09-12: request_all() silently stopped after page 1
+        # on every endpoint that actually needs continuation, since these
+        # keys were never in the body to begin with.)
+        if "cont-yn" not in data:
+            data["cont-yn"] = resp.headers.get("cont-yn", "N")
+        if "next-key" not in data:
+            data["next-key"] = resp.headers.get("next-key", "")
+
+        # return_code 5 also signals "허용된 요청 개수를 초과" — retry.
+        if data.get("return_code") == 5 and retries_left:
+            logger.debug("%s rate-limited (return_code 5), retrying in %.1fs", api_id, backoff)
+            return _Retry(delay=backoff)
+
+        # Expired token arrives here as a 200, not a 401.
+        if data.get("return_code") in self.TOKEN_ERROR_RETURN_CODES and can_reissue:
+            logger.debug("%s token rejected (return_code 3), reissuing", api_id)
+            return _Retry(delay=None)
+
+        logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
+        self._check_return_code(data, self.base_url)
         return data
 
     @staticmethod
@@ -588,72 +670,20 @@ class BaseClient(_ClientCore):
             if self._rate_limiter is not None:
                 self._rate_limiter.acquire(api_id)
             resp = self._client.post(resource_url, headers=headers, json=body or {})
-            logger.debug(
-                "%s %s -> HTTP %s (attempt %d)", api_id, resource_url, resp.status_code,
-                attempt + 1,
+            outcome = self._settle(
+                resp, api_id, resource_url, attempt,
+                may_reissue=self.token_provider is not None and not token_refreshed,
             )
-
-            # HTTP 429: rate limit exceeded — back off and retry.
-            if resp.status_code == 429 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (HTTP 429), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                time.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            # HTTP 401: token expired — reissue once, then retry immediately.
-            if (
-                resp.status_code in self.TOKEN_ERROR_STATUSES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
+            if isinstance(outcome, dict):
+                return outcome
+            if outcome.delay is None:
                 token_refreshed = True
-                logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
                 self._refresh(sent_token)
-                continue
+            else:
+                time.sleep(outcome.delay)
 
-            resp.raise_for_status()
-            data = self._json_object(resp)
-            # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
-            # in the JSON body -- request_all()/_accumulate() below reads
-            # data['cont-yn']/data['next-key'], so fold the headers in here.
-            # (Found 2026-09-12: request_all() silently stopped after page 1
-            # on every endpoint that actually needs continuation, since these
-            # keys were never in the body to begin with.)
-            if "cont-yn" not in data:
-                data["cont-yn"] = resp.headers.get("cont-yn", "N")
-            if "next-key" not in data:
-                data["next-key"] = resp.headers.get("next-key", "")
-
-            # return_code 5 also signals "허용된 요청 개수를 초과" — retry.
-            if data.get("return_code") == 5 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (return_code 5), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                time.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            # Expired token arrives here as a 200, not a 401.
-            if (
-                data.get("return_code") in self.TOKEN_ERROR_RETURN_CODES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
-                token_refreshed = True
-                logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                self._refresh(sent_token)
-                continue
-
-            logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
-            self._check_return_code(data, self.base_url)
-            return data
-
-        # Unreachable: the final attempt either returns, raises KiwoomAPIError,
-        # or raise_for_status() raises. Guard for type-checkers.
+        # Reached only with max_retries < 0 (no attempt at all): the final
+        # attempt always returns or raises inside _settle().
         raise RuntimeError("request retry loop exited unexpectedly")
 
     def request_all(
@@ -830,66 +860,17 @@ class AsyncBaseClient(_ClientCore):
             if self._rate_limiter is not None:
                 await self._rate_limiter.acquire(api_id)
             resp = await self._client.post(resource_url, headers=headers, json=body or {})
-            logger.debug(
-                "%s %s -> HTTP %s (attempt %d)", api_id, resource_url, resp.status_code,
-                attempt + 1,
+            outcome = self._settle(
+                resp, api_id, resource_url, attempt,
+                may_reissue=self.token_provider is not None and not token_refreshed,
             )
-
-            if resp.status_code == 429 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (HTTP 429), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                await asyncio.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            if (
-                resp.status_code in self.TOKEN_ERROR_STATUSES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
+            if isinstance(outcome, dict):
+                return outcome
+            if outcome.delay is None:
                 token_refreshed = True
-                logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
                 await self._refresh(sent_token)
-                continue
-
-            resp.raise_for_status()
-            data = self._json_object(resp)
-            # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
-            # in the JSON body -- request_all()/_accumulate() below reads
-            # data['cont-yn']/data['next-key'], so fold the headers in here.
-            # (Found 2026-09-12: request_all() silently stopped after page 1
-            # on every endpoint that actually needs continuation, since these
-            # keys were never in the body to begin with.)
-            if "cont-yn" not in data:
-                data["cont-yn"] = resp.headers.get("cont-yn", "N")
-            if "next-key" not in data:
-                data["next-key"] = resp.headers.get("next-key", "")
-
-            if data.get("return_code") == 5 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (return_code 5), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                await asyncio.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            # Expired token arrives here as a 200, not a 401.
-            if (
-                data.get("return_code") in self.TOKEN_ERROR_RETURN_CODES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
-                token_refreshed = True
-                logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                await self._refresh(sent_token)
-                continue
-
-            logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
-            self._check_return_code(data, self.base_url)
-            return data
+            else:
+                await asyncio.sleep(outcome.delay)
 
         raise RuntimeError("request retry loop exited unexpectedly")
 
