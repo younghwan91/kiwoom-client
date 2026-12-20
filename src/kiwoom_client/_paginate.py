@@ -9,21 +9,19 @@ and hand each page (or each row) over as it arrives, so a caller can stop early.
 
 Every page goes through the method, so the client underneath does what it
 always does — per-TR rate limiting, retries, token refresh, ``validate_params``.
-The continuation rule and the ``max_pages`` warning are the ones
-``request_all()`` uses (:meth:`_ClientCore._next_page`,
-:meth:`_ClientCore._pages_left`).
+The page loop itself is the one ``request_all()`` runs
+(:func:`kiwoom_client.base._iter_pages`), so the continuation rule and the
+``max_pages`` warning cannot differ between them.
 """
 
 from __future__ import annotations
 
 import inspect
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
-from typing import Any, TypeVar
+from typing import Any
 
 from kiwoom_client import spec
-from kiwoom_client.base import _ClientCore
-
-PageT = TypeVar("PageT", bound=Mapping[str, Any])
+from kiwoom_client.base import PageT, _aiter_pages, _iter_pages, _rows
 
 #: Keyword arguments the iterator sends itself, page by page.
 _CONTINUATION_ARGS = ("cont_yn", "next_key")
@@ -103,13 +101,6 @@ def _check_fields(fields: Mapping[str, Any]) -> None:
         )
 
 
-def _rows(page: Mapping[str, Any], key: str) -> list[Any]:
-    """The rows of one page — nothing when the key is missing or not a list
-    (an empty last page), the same rule as ``request_all(data_key=...)``."""
-    items = page.get(key)
-    return items if isinstance(items, list) else []
-
-
 def _sync_pages(
     method: Callable[..., PageT],
     fields: dict[str, Any],
@@ -118,10 +109,8 @@ def _sync_pages(
     key: str | None,
 ) -> Iterator[PageT]:
     """Call ``method`` page by page; warn (or raise) if ``max_pages`` leaves pages."""
-    cont_yn, next_key = "N", ""
-    rows = 0
-    more = False
-    for _ in range(max_pages):
+
+    def fetch(cont_yn: str, next_key: str) -> PageT:
         page = method(cont_yn=cont_yn, next_key=next_key, **fields)
         if inspect.isawaitable(page):
             if inspect.iscoroutine(page):
@@ -130,24 +119,12 @@ def _sync_pages(
                 f"{_label(method)} is an async method; iterate AsyncKiwoomAPI.paginate() "
                 "with `async for`"
             )
-        rows += len(_rows(page, key)) if key else 1
-        yield page
-        nxt = _ClientCore._next_page(page)
-        more = nxt is not None
-        if nxt is None:
-            return
-        cont_yn, next_key = nxt
-    if more:
-        _ClientCore._pages_left(
-            _label(method),
-            max_pages,
-            rows,
-            strict,
-            caller="paginate_rows" if key else "paginate",
-        )
+        return page
+
+    return _iter_pages(fetch, lambda: _label(method), max_pages, strict, key, _caller(key))
 
 
-async def _async_pages(
+def _async_pages(
     method: Callable[..., Awaitable[PageT]],
     fields: dict[str, Any],
     max_pages: int,
@@ -155,26 +132,15 @@ async def _async_pages(
     key: str | None,
 ) -> AsyncIterator[PageT]:
     """Async counterpart of :func:`_sync_pages`."""
-    cont_yn, next_key = "N", ""
-    rows = 0
-    more = False
-    for _ in range(max_pages):
-        page = await method(cont_yn=cont_yn, next_key=next_key, **fields)
-        rows += len(_rows(page, key)) if key else 1
-        yield page
-        nxt = _ClientCore._next_page(page)
-        more = nxt is not None
-        if nxt is None:
-            return
-        cont_yn, next_key = nxt
-    if more:
-        _ClientCore._pages_left(
-            _label(method),
-            max_pages,
-            rows,
-            strict,
-            caller="paginate_rows" if key else "paginate",
-        )
+    return _aiter_pages(
+        lambda cont_yn, next_key: method(cont_yn=cont_yn, next_key=next_key, **fields),
+        lambda: _label(method), max_pages, strict, key, _caller(key),
+    )  # fmt: skip
+
+
+def _caller(key: str | None) -> str:
+    """The public method name for the ``max_pages`` message."""
+    return "paginate_rows" if key else "paginate"
 
 
 def paginate(

@@ -6,8 +6,9 @@ import asyncio
 import inspect
 import logging
 import time
-from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, Protocol, TypeVar
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from functools import partial
+from typing import Any, NamedTuple, Protocol, TypeVar
 
 import httpx
 
@@ -26,6 +27,9 @@ logger = logging.getLogger(__name__)
 #: What a module method hands back — a dict for the sync client, an awaitable
 #: of one for the async client. Lets both share the 15 endpoint modules.
 ResponseT = TypeVar("ResponseT", covariant=True)
+
+#: One page of a continuation query, as the caller's endpoint method types it.
+PageT = TypeVar("PageT", bound=Mapping[str, Any])
 
 
 class KiwoomAPIError(KiwoomError):
@@ -196,8 +200,16 @@ class ClientProtocol(Protocol[ResponseT]):
         """
 
 
+class _Retry(NamedTuple):
+    """What :meth:`_ClientCore._settle` returns when the request must be sent again."""
+
+    #: Seconds to wait first (rate limit), or None: the token sent was
+    #: rejected, so reissue it and resend at once.
+    delay: float | None
+
+
 class _ClientCore:
-    """URL resolution, headers, and response checking shared by both clients."""
+    """URL resolution, headers, retry policy and response checking shared by both clients."""
 
     # Values come from kiwoom_client.config; these names stay as aliases.
     PROD_URL = SERVERS.rest_prod_url
@@ -361,6 +373,80 @@ class _ClientCore:
             raise KiwoomAPIError(-1, f"JSON 객체가 아닌 응답입니다 ({type(data).__name__})")
         return data
 
+    def _settle(
+        self,
+        resp: httpx.Response,
+        api_id: str,
+        resource_url: str,
+        attempt: int,
+        may_reissue: bool,
+    ) -> dict[str, Any] | _Retry:
+        """Decide what one HTTP reply means for ``request``'s retry loop.
+
+        The whole retry policy, without the waiting or the reissue itself —
+        those differ between the sync and async clients, which act on the
+        returned :class:`_Retry`.
+
+        Args:
+            resp: The reply to this attempt.
+            api_id: TR code, for the trace.
+            resource_url: Request path, for the trace.
+            attempt: 0-based attempt number; the last one never retries.
+            may_reissue: A token provider is attached and has not reissued
+                for this request yet.
+
+        Returns:
+            The payload (continuation headers folded in) when the request is
+            done, else a :class:`_Retry`.
+
+        Raises:
+            KiwoomAPIError: Non-zero ``return_code`` with nothing left to retry.
+            httpx.HTTPStatusError: Error status with nothing left to retry.
+        """
+        logger.debug(
+            "%s %s -> HTTP %s (attempt %d)", api_id, resource_url, resp.status_code, attempt + 1
+        )
+        retries_left = attempt < self._max_retries
+        can_reissue = may_reissue and retries_left
+        backoff = self._retry_backoff * (attempt + 1)
+
+        # HTTP 429: rate limit exceeded — back off and retry.
+        if resp.status_code == 429 and retries_left:
+            logger.debug("%s rate-limited (HTTP 429), retrying in %.1fs", api_id, backoff)
+            return _Retry(delay=backoff)
+
+        # HTTP 401: token expired — reissue once, then retry immediately.
+        if resp.status_code in self.TOKEN_ERROR_STATUSES and can_reissue:
+            logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
+            return _Retry(delay=None)
+
+        resp.raise_for_status()
+        data = self._json_object(resp)
+        # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
+        # in the JSON body -- _next_page() below reads
+        # data['cont-yn']/data['next-key'], so fold the headers in here.
+        # (Found 2026-09-12: request_all() silently stopped after page 1
+        # on every endpoint that actually needs continuation, since these
+        # keys were never in the body to begin with.)
+        if "cont-yn" not in data:
+            data["cont-yn"] = resp.headers.get("cont-yn", "N")
+        if "next-key" not in data:
+            data["next-key"] = resp.headers.get("next-key", "")
+
+        # return_code 5 also signals "허용된 요청 개수를 초과" — retry.
+        if data.get("return_code") == 5 and retries_left:
+            logger.debug("%s rate-limited (return_code 5), retrying in %.1fs", api_id, backoff)
+            return _Retry(delay=backoff)
+
+        # Expired token arrives here as a 200, not a 401.
+        if data.get("return_code") in self.TOKEN_ERROR_RETURN_CODES and can_reissue:
+            logger.debug("%s token rejected (return_code 3), reissuing", api_id)
+            return _Retry(delay=None)
+
+        logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
+        self._check_return_code(data, self.base_url)
+        return data
+
     @staticmethod
     def _takes_stale(refresh: Callable[..., Any]) -> bool:
         """True if a provider's ``refresh_token`` accepts ``stale=`` by keyword.
@@ -385,36 +471,6 @@ class _ClientCore:
         )
 
     @staticmethod
-    def _accumulate(
-        resp: dict[str, Any],
-        all_items: list[dict[str, Any]],
-        data_key: str | None,
-    ) -> tuple[str, str] | None:
-        """Collect one page and return the next (cont_yn, next_key), or None.
-
-        Args:
-            resp: One page's response (continuation keys already folded in).
-            all_items: Accumulator, extended in place. With ``data_key``, by
-                that key's list; a page where the key is missing or not a
-                list (an empty last page, say) adds nothing. Without
-                ``data_key``, by the whole page.
-            data_key: Response key holding the list items, or None.
-
-        Returns:
-            ``("Y", next_key)`` when the server says there is another page,
-            otherwise None.
-        """
-        if data_key:
-            # Never the page itself: that would mix a {"return_code": 0, ...}
-            # dict into the rows.
-            items = resp.get(data_key)
-            if isinstance(items, list):
-                all_items.extend(items)
-        else:
-            all_items.append(resp)
-        return _ClientCore._next_page(resp)
-
-    @staticmethod
     def _next_page(resp: Mapping[str, Any]) -> tuple[str, str] | None:
         """The ``(cont_yn, next_key)`` to send for the page after ``resp``, or None.
 
@@ -432,10 +488,8 @@ class _ClientCore:
         return "Y", resp_next
 
     @staticmethod
-    def _pages_left(
-        api_id: str, max_pages: int, rows: int, strict: bool, *, caller: str = "request_all"
-    ) -> None:
-        """``request_all`` stopped at ``max_pages`` with pages left: warn, or raise.
+    def _pages_left(api_id: str, max_pages: int, rows: int, strict: bool, *, caller: str) -> None:
+        """A page loop stopped at ``max_pages`` with pages left: warn, or raise.
 
         Args:
             api_id: TR code, for the message.
@@ -454,6 +508,100 @@ class _ClientCore:
         if strict:
             raise KiwoomError(message)
         logger.warning(message)
+
+
+def _rows(page: Mapping[str, Any], key: str) -> list[Any]:
+    """The rows of one page: the list under ``key``.
+
+    Args:
+        page: One page's response.
+        key: Response key holding the list items.
+
+    Returns:
+        The list, or nothing when the key is missing or not a list (an empty
+        last page) — never the page itself, which would mix a
+        ``{"return_code": 0, ...}`` dict into the rows.
+    """
+    items = page.get(key)
+    return items if isinstance(items, list) else []
+
+
+def _items(page: Mapping[str, Any], key: str | None) -> list[Any]:
+    """What one page adds to ``request_all``'s result, and to the row count.
+
+    Args:
+        page: One page's response.
+        key: Response key holding the list items, or None.
+
+    Returns:
+        The page's rows (:func:`_rows`), or the whole page as one item when
+        there is no ``key``.
+    """
+    return _rows(page, key) if key else [page]
+
+
+def _iter_pages(
+    fetch: Callable[[str, str], PageT],
+    label: Callable[[], str],
+    max_pages: int,
+    strict: bool,
+    key: str | None,
+    caller: str,
+) -> Iterator[PageT]:
+    """Fetch page after page, following ``cont-yn``/``next-key``.
+
+    The one continuation loop behind ``request_all`` and ``paginate``; the
+    async clients use :func:`_aiter_pages`, the same loop with ``await``.
+
+    Args:
+        fetch: Sends one page request, given ``(cont_yn, next_key)``.
+        label: The api_id for the cut-off message; called only for it.
+        max_pages: Safety limit on the pages fetched.
+        strict: Raise instead of warning when ``max_pages`` leaves pages.
+        key: Response key of the rows, to count them for the message; None
+            counts whole pages.
+        caller: Public method named in the message (``request_all``,
+            ``paginate``, ...).
+
+    Yields:
+        Each page as it arrives.
+
+    Raises:
+        KiwoomError: ``strict`` and pages were left after ``max_pages``.
+    """
+    nxt: tuple[str, str] | None = None
+    rows = 0
+    for _ in range(max_pages):
+        page = fetch(*(nxt or ("N", "")))
+        rows += len(_items(page, key))
+        yield page
+        nxt = _ClientCore._next_page(page)
+        if nxt is None:
+            return
+    if nxt is not None:
+        _ClientCore._pages_left(label(), max_pages, rows, strict, caller=caller)
+
+
+async def _aiter_pages(
+    fetch: Callable[[str, str], Awaitable[PageT]],
+    label: Callable[[], str],
+    max_pages: int,
+    strict: bool,
+    key: str | None,
+    caller: str,
+) -> AsyncIterator[PageT]:
+    """Async counterpart of :func:`_iter_pages` (same arguments)."""
+    nxt: tuple[str, str] | None = None
+    rows = 0
+    for _ in range(max_pages):
+        page = await fetch(*(nxt or ("N", "")))
+        rows += len(_items(page, key))
+        yield page
+        nxt = _ClientCore._next_page(page)
+        if nxt is None:
+            return
+    if nxt is not None:
+        _ClientCore._pages_left(label(), max_pages, rows, strict, caller=caller)
 
 
 class BaseClient(_ClientCore):
@@ -588,72 +736,20 @@ class BaseClient(_ClientCore):
             if self._rate_limiter is not None:
                 self._rate_limiter.acquire(api_id)
             resp = self._client.post(resource_url, headers=headers, json=body or {})
-            logger.debug(
-                "%s %s -> HTTP %s (attempt %d)", api_id, resource_url, resp.status_code,
-                attempt + 1,
+            outcome = self._settle(
+                resp, api_id, resource_url, attempt,
+                may_reissue=self.token_provider is not None and not token_refreshed,
             )
-
-            # HTTP 429: rate limit exceeded — back off and retry.
-            if resp.status_code == 429 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (HTTP 429), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                time.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            # HTTP 401: token expired — reissue once, then retry immediately.
-            if (
-                resp.status_code in self.TOKEN_ERROR_STATUSES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
+            if isinstance(outcome, dict):
+                return outcome
+            if outcome.delay is None:
                 token_refreshed = True
-                logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
                 self._refresh(sent_token)
-                continue
+            else:
+                time.sleep(outcome.delay)
 
-            resp.raise_for_status()
-            data = self._json_object(resp)
-            # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
-            # in the JSON body -- request_all()/_accumulate() below reads
-            # data['cont-yn']/data['next-key'], so fold the headers in here.
-            # (Found 2026-09-12: request_all() silently stopped after page 1
-            # on every endpoint that actually needs continuation, since these
-            # keys were never in the body to begin with.)
-            if "cont-yn" not in data:
-                data["cont-yn"] = resp.headers.get("cont-yn", "N")
-            if "next-key" not in data:
-                data["next-key"] = resp.headers.get("next-key", "")
-
-            # return_code 5 also signals "허용된 요청 개수를 초과" — retry.
-            if data.get("return_code") == 5 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (return_code 5), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                time.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            # Expired token arrives here as a 200, not a 401.
-            if (
-                data.get("return_code") in self.TOKEN_ERROR_RETURN_CODES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
-                token_refreshed = True
-                logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                self._refresh(sent_token)
-                continue
-
-            logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
-            self._check_return_code(data, self.base_url)
-            return data
-
-        # Unreachable: the final attempt either returns, raises KiwoomAPIError,
-        # or raise_for_status() raises. Guard for type-checkers.
+        # Reached only with max_retries < 0 (no attempt at all): the final
+        # attempt always returns or raises inside _settle().
         raise RuntimeError("request retry loop exited unexpectedly")
 
     def request_all(
@@ -691,19 +787,10 @@ class BaseClient(_ClientCore):
             KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
         """
         all_items: list[dict[str, Any]] = []
-        cont_yn = "N"
-        next_key = ""
-        nxt: tuple[str, str] | None = None
-
-        for _ in range(max_pages):
-            resp = self.request(resource_url, api_id, body, cont_yn, next_key)
-            nxt = self._accumulate(resp, all_items, data_key)
-            if nxt is None:
-                break
-            cont_yn, next_key = nxt
-
-        if nxt is not None:
-            self._pages_left(api_id, max_pages, len(all_items), strict)
+        fetch = partial(self.request, resource_url, api_id, body)
+        pages = _iter_pages(fetch, lambda: api_id, max_pages, strict, data_key, "request_all")
+        for page in pages:
+            all_items += _items(page, data_key)
         return all_items
 
 
@@ -830,66 +917,17 @@ class AsyncBaseClient(_ClientCore):
             if self._rate_limiter is not None:
                 await self._rate_limiter.acquire(api_id)
             resp = await self._client.post(resource_url, headers=headers, json=body or {})
-            logger.debug(
-                "%s %s -> HTTP %s (attempt %d)", api_id, resource_url, resp.status_code,
-                attempt + 1,
+            outcome = self._settle(
+                resp, api_id, resource_url, attempt,
+                may_reissue=self.token_provider is not None and not token_refreshed,
             )
-
-            if resp.status_code == 429 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (HTTP 429), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                await asyncio.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            if (
-                resp.status_code in self.TOKEN_ERROR_STATUSES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
+            if isinstance(outcome, dict):
+                return outcome
+            if outcome.delay is None:
                 token_refreshed = True
-                logger.debug("%s token rejected (HTTP 401), reissuing", api_id)
                 await self._refresh(sent_token)
-                continue
-
-            resp.raise_for_status()
-            data = self._json_object(resp)
-            # Kiwoom returns pagination continuation as RESPONSE HEADERS, not
-            # in the JSON body -- request_all()/_accumulate() below reads
-            # data['cont-yn']/data['next-key'], so fold the headers in here.
-            # (Found 2026-09-12: request_all() silently stopped after page 1
-            # on every endpoint that actually needs continuation, since these
-            # keys were never in the body to begin with.)
-            if "cont-yn" not in data:
-                data["cont-yn"] = resp.headers.get("cont-yn", "N")
-            if "next-key" not in data:
-                data["next-key"] = resp.headers.get("next-key", "")
-
-            if data.get("return_code") == 5 and attempt < self._max_retries:
-                logger.debug(
-                    "%s rate-limited (return_code 5), retrying in %.1fs",
-                    api_id, self._retry_backoff * (attempt + 1),
-                )
-                await asyncio.sleep(self._retry_backoff * (attempt + 1))
-                continue
-
-            # Expired token arrives here as a 200, not a 401.
-            if (
-                data.get("return_code") in self.TOKEN_ERROR_RETURN_CODES
-                and self.token_provider is not None
-                and not token_refreshed
-                and attempt < self._max_retries
-            ):
-                token_refreshed = True
-                logger.debug("%s token rejected (return_code 3), reissuing", api_id)
-                await self._refresh(sent_token)
-                continue
-
-            logger.debug("%s return_code=%s", api_id, data.get("return_code", 0))
-            self._check_return_code(data, self.base_url)
-            return data
+            else:
+                await asyncio.sleep(outcome.delay)
 
         raise RuntimeError("request retry loop exited unexpectedly")
 
@@ -923,17 +961,8 @@ class AsyncBaseClient(_ClientCore):
             KiwoomError: ``strict=True`` and pages were left after ``max_pages``.
         """
         all_items: list[dict[str, Any]] = []
-        cont_yn = "N"
-        next_key = ""
-        nxt: tuple[str, str] | None = None
-
-        for _ in range(max_pages):
-            resp = await self.request(resource_url, api_id, body, cont_yn, next_key)
-            nxt = self._accumulate(resp, all_items, data_key)
-            if nxt is None:
-                break
-            cont_yn, next_key = nxt
-
-        if nxt is not None:
-            self._pages_left(api_id, max_pages, len(all_items), strict)
+        fetch = partial(self.request, resource_url, api_id, body)
+        pages = _aiter_pages(fetch, lambda: api_id, max_pages, strict, data_key, "request_all")
+        async for page in pages:
+            all_items += _items(page, data_key)
         return all_items
