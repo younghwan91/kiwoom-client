@@ -210,3 +210,26 @@ class TestAsyncRateLimiterFakeClock:
         assert clock.sleeps == []
         await limiter.acquire("a")
         assert clock.sleeps == [pytest.approx(1.0)]
+
+
+class TestSyncAsyncSameBucket:
+    """The same call pattern gives the same waits from both limiters."""
+
+    #: Seconds to let pass before each acquire(): burst, exact refill, wait,
+    #: capped refill, wait, partial refill.
+    GAPS = (0, 0, 0.5, 0, 1_000, 0, 0, 0.125)
+    WAITS = (0.5, 0.5, 0.375)
+
+    def test_sync(self, clock):
+        limiter = RateLimiter(2, capacity=2)
+        for gap in self.GAPS:
+            clock.advance(gap)
+            limiter.acquire()
+        assert clock.sleeps == [pytest.approx(w) for w in self.WAITS]
+
+    async def test_async(self, clock):
+        limiter = AsyncRateLimiter(2, capacity=2)
+        for gap in self.GAPS:
+            clock.advance(gap)
+            await limiter.acquire()
+        assert clock.sleeps == [pytest.approx(w) for w in self.WAITS]

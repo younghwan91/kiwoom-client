@@ -38,7 +38,51 @@ def _check_rate(rate: float, capacity: float | None) -> None:
         raise ValueError(f"capacity (rate_burst) must be positive, got {capacity!r} — {hint}")
 
 
-class RateLimiter:
+class _TokenBucket:
+    """Token-bucket arithmetic shared by :class:`RateLimiter` and
+    :class:`AsyncRateLimiter` — no lock and no waiting, which is where they differ.
+    """
+
+    def __init__(self, rate: float, capacity: float | None = None) -> None:
+        """Start with a full bucket.
+
+        Args:
+            rate: Token refill rate in tokens/second.
+            capacity: Maximum tokens. Defaults to ``rate``.
+
+        Raises:
+            ValueError: If ``rate`` or ``capacity`` is not a positive finite number.
+        """
+        _check_rate(rate, capacity)
+        self.rate = rate
+        self.capacity = float(capacity) if capacity is not None else float(rate)
+        self._tokens = self.capacity
+        self._last_refill = time.monotonic()
+
+    def _take(self) -> float | None:
+        """Refill for the time that passed, then take a token if there is one.
+
+        Returns:
+            None when a token was taken; otherwise the seconds until the next
+            one — wait that long, then call :meth:`_waited`.
+        """
+        now = time.monotonic()
+        elapsed = now - self._last_refill
+        self._tokens = min(self.capacity, self._tokens + elapsed * self.rate)
+        self._last_refill = now
+
+        if self._tokens < 1:
+            return (1 - self._tokens) / self.rate
+        self._tokens -= 1
+        return None
+
+    def _waited(self) -> None:
+        """Spend the token that arrived during the wait :meth:`_take` asked for."""
+        self._tokens = 0
+        self._last_refill = time.monotonic()
+
+
+class RateLimiter(_TokenBucket):
     """Token-bucket rate limiter.
 
     Args:
@@ -47,28 +91,16 @@ class RateLimiter:
     """
 
     def __init__(self, rate: float, capacity: float | None = None) -> None:
-        _check_rate(rate, capacity)
-        self.rate = rate
-        self.capacity = float(capacity) if capacity is not None else float(rate)
-        self._tokens = self.capacity
-        self._last_refill = time.monotonic()
+        super().__init__(rate, capacity)
         self._lock = threading.Lock()
 
     def acquire(self) -> None:
         """Acquire a token, blocking until one is available."""
         with self._lock:
-            now = time.monotonic()
-            elapsed = now - self._last_refill
-            self._tokens = min(self.capacity, self._tokens + elapsed * self.rate)
-            self._last_refill = now
-
-            if self._tokens < 1:
-                sleep_time = (1 - self._tokens) / self.rate
-                time.sleep(sleep_time)
-                self._tokens = 0
-                self._last_refill = time.monotonic()
-            else:
-                self._tokens -= 1
+            wait = self._take()
+            if wait is not None:
+                time.sleep(wait)
+                self._waited()
 
 
 class PerKeyRateLimiter:
@@ -104,7 +136,7 @@ class PerKeyRateLimiter:
         bucket.acquire()
 
 
-class AsyncRateLimiter:
+class AsyncRateLimiter(_TokenBucket):
     """Token-bucket rate limiter for asyncio.
 
     Same algorithm as :class:`RateLimiter`, but it yields to the event loop
@@ -116,28 +148,16 @@ class AsyncRateLimiter:
     """
 
     def __init__(self, rate: float, capacity: float | None = None) -> None:
-        _check_rate(rate, capacity)
-        self.rate = rate
-        self.capacity = float(capacity) if capacity is not None else float(rate)
-        self._tokens = self.capacity
-        self._last_refill = time.monotonic()
+        super().__init__(rate, capacity)
         self._lock = asyncio.Lock()
 
     async def acquire(self) -> None:
         """Acquire a token, awaiting until one is available."""
         async with self._lock:
-            now = time.monotonic()
-            elapsed = now - self._last_refill
-            self._tokens = min(self.capacity, self._tokens + elapsed * self.rate)
-            self._last_refill = now
-
-            if self._tokens < 1:
-                sleep_time = (1 - self._tokens) / self.rate
-                await asyncio.sleep(sleep_time)
-                self._tokens = 0
-                self._last_refill = time.monotonic()
-            else:
-                self._tokens -= 1
+            wait = self._take()
+            if wait is not None:
+                await asyncio.sleep(wait)
+                self._waited()
 
 
 class AsyncPerKeyRateLimiter:
@@ -153,7 +173,6 @@ class AsyncPerKeyRateLimiter:
         self.rate = rate
         self.capacity = capacity
         self._buckets: dict[str, AsyncRateLimiter] = {}
-        self._lock = asyncio.Lock()
 
     async def acquire(self, key: str) -> None:
         """Acquire a token for ``key``, awaiting until one is available.
@@ -161,10 +180,9 @@ class AsyncPerKeyRateLimiter:
         Args:
             key: Bucket key (the api_id); a bucket is created on first use.
         """
-        async with self._lock:
-            bucket = self._buckets.get(key)
-            if bucket is None:
-                bucket = AsyncRateLimiter(self.rate, self.capacity)
-                self._buckets[key] = bucket
-        # Await (if needed) outside the manager lock; each bucket self-locks.
+        # No lock around the lookup: nothing awaits before the bucket is stored.
+        bucket = self._buckets.get(key)
+        if bucket is None:
+            bucket = AsyncRateLimiter(self.rate, self.capacity)
+            self._buckets[key] = bucket
         await bucket.acquire()
