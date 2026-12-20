@@ -92,6 +92,35 @@ class TestMaxPages:
         assert "ka10081" in record.getMessage()
         assert "max_pages=2" in record.getMessage()
 
+    def test_cut_off_message_counts_rows_or_whole_pages(self, httpx_mock, caplog):
+        httpx_mock.add_response(
+            url=CHART_URL, headers=MORE, json=_page("20260326", "20260325"), is_reusable=True
+        )
+        with caplog.at_level(logging.WARNING, logger="kiwoom_client"):
+            with _client() as client:
+                client.request_all(CHART_PATH, "ka10081", FIELDS, data_key=KEY, max_pages=2)
+                client.request_all(CHART_PATH, "ka10081", FIELDS, max_pages=3)
+        assert [r.getMessage() for r in _warnings(caplog)] == [
+            "request_all(ka10081): stopped at max_pages=2 with more pages left "
+            "(4 rows so far); raise max_pages to fetch the rest",
+            "request_all(ka10081): stopped at max_pages=3 with more pages left "
+            "(3 rows so far); raise max_pages to fetch the rest",
+        ]
+
+    async def test_async_cut_off_message_is_the_sync_one(self, httpx_mock, caplog):
+        httpx_mock.add_response(
+            url=CHART_URL, headers=MORE, json=_page("20260326", "20260325"), is_reusable=True
+        )
+        with caplog.at_level(logging.WARNING, logger="kiwoom_client"):
+            async with AsyncBaseClient("k", "s", is_mock=True, rate_limit=None) as client:
+                client.access_token = "t"
+                pages = await client.request_all(CHART_PATH, "ka10081", FIELDS, max_pages=2)
+        assert [page[KEY] for page in pages] == [[{"dt": "20260326"}, {"dt": "20260325"}]] * 2
+        assert [r.getMessage() for r in _warnings(caplog)] == [
+            "request_all(ka10081): stopped at max_pages=2 with more pages left "
+            "(2 rows so far); raise max_pages to fetch the rest",
+        ]
+
     def test_last_page_at_the_limit_does_not_warn(self, httpx_mock, caplog):
         httpx_mock.add_response(url=CHART_URL, headers=MORE, json=_page("20260326"))
         httpx_mock.add_response(url=CHART_URL, json=_page("20260325"))
