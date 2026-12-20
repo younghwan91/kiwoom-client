@@ -251,3 +251,100 @@ class TestAsyncErrorPaths:
             items = await client.request_all(PATH, "ka10099", data_key="list", max_pages=2)
         assert len(items) == 2
         assert len(httpx_mock.get_requests()) == 2
+
+
+class _AsyncProvider:
+    def __init__(self) -> None:
+        self.refresh_calls = 0
+
+    async def get_valid_token(self) -> str:
+        return "tok"
+
+    async def refresh_token(self) -> str:
+        self.refresh_calls += 1
+        return "tok"
+
+
+class TestRetrySequence:
+    """One request through every retry branch — the same trace from both clients."""
+
+    #: 429 -> back off, return_code 5 -> back off, 401 -> reissue, 401 again -> raise.
+    TRACE = (
+        "ka10001 /api/dostk/stkinfo -> HTTP 429 (attempt 1)",
+        "ka10001 rate-limited (HTTP 429), retrying in 1.5s",
+        "ka10001 /api/dostk/stkinfo -> HTTP 200 (attempt 2)",
+        "ka10001 rate-limited (return_code 5), retrying in 3.0s",
+        "ka10001 /api/dostk/stkinfo -> HTTP 401 (attempt 3)",
+        "ka10001 token rejected (HTTP 401), reissuing",
+        "ka10001 /api/dostk/stkinfo -> HTTP 401 (attempt 4)",
+    )
+
+    @staticmethod
+    def _replies(httpx_mock) -> None:
+        httpx_mock.add_response(url=URL, status_code=429)
+        httpx_mock.add_response(url=URL, json={"return_code": 5, "return_msg": "초과"})
+        httpx_mock.add_response(url=URL, status_code=401)
+        httpx_mock.add_response(url=URL, status_code=401)
+
+    @staticmethod
+    def _trace(caplog) -> tuple[str, ...]:
+        return tuple(r.getMessage() for r in caplog.records if r.name == "kiwoom_client.base")
+
+    def test_sync(self, httpx_mock, monkeypatch, caplog):
+        sleeps: list[float] = []
+        monkeypatch.setattr(base_module, "time", types.SimpleNamespace(sleep=sleeps.append))
+        self._replies(httpx_mock)
+        provider = _Provider()
+        with caplog.at_level("DEBUG", logger="kiwoom_client.base"):
+            with BaseClient("k", "s", is_mock=True, rate_limit=None, max_retries=5,
+                            retry_backoff=1.5, token_provider=provider) as client:
+                with pytest.raises(httpx.HTTPStatusError) as info:
+                    client.request(PATH, "ka10001")
+        assert info.value.response.status_code == 401
+        assert sleeps == [1.5, 3.0]
+        assert provider.refresh_calls == 1
+        assert len(httpx_mock.get_requests()) == 4
+        assert self._trace(caplog) == self.TRACE
+
+    async def test_async(self, httpx_mock, monkeypatch, caplog):
+        sleeps: list[float] = []
+
+        async def sleep(delay: float) -> None:
+            sleeps.append(delay)
+
+        monkeypatch.setattr(base_module, "asyncio", types.SimpleNamespace(sleep=sleep))
+        self._replies(httpx_mock)
+        provider = _AsyncProvider()
+        with caplog.at_level("DEBUG", logger="kiwoom_client.base"):
+            async with AsyncBaseClient("k", "s", is_mock=True, rate_limit=None, max_retries=5,
+                                       retry_backoff=1.5, token_provider=provider) as client:
+                with pytest.raises(httpx.HTTPStatusError) as info:
+                    await client.request(PATH, "ka10001")
+        assert info.value.response.status_code == 401
+        assert sleeps == [1.5, 3.0]
+        assert provider.refresh_calls == 1
+        assert len(httpx_mock.get_requests()) == 4
+        assert self._trace(caplog) == self.TRACE
+
+    async def test_async_return_code_3_reissues_once_then_raises(self, httpx_mock):
+        for _ in range(2):
+            httpx_mock.add_response(url=URL, json={"return_code": 3, "return_msg": "인증 실패"})
+        provider = _AsyncProvider()
+        async with AsyncBaseClient("k", "s", is_mock=True, rate_limit=None, retry_backoff=0,
+                                   token_provider=provider) as client:
+            with pytest.raises(KiwoomAPIError) as info:
+                await client.request(PATH, "ka10001")
+        assert info.value.code == 3
+        assert provider.refresh_calls == 1
+        assert len(httpx_mock.get_requests()) == 2
+
+    async def test_async_return_code_5_raises_when_retries_run_out(self, httpx_mock):
+        for _ in range(3):
+            httpx_mock.add_response(url=URL, json={"return_code": 5, "return_msg": "초과"})
+        async with AsyncBaseClient("k", "s", is_mock=True, rate_limit=None, max_retries=2,
+                                   retry_backoff=0) as client:
+            client.access_token = "t"
+            with pytest.raises(KiwoomAPIError) as info:
+                await client.request(PATH, "ka10001")
+        assert info.value.code == 5
+        assert len(httpx_mock.get_requests()) == 3
