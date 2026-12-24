@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from kiwoom_client.mcp.intents.common import fetch_rows
+from kiwoom_client.mcp.intents.common import fetch_rows_more
 from kiwoom_client.mcp.intents.normalize import mask_account, num, pct, pick, price, stock_code
 from kiwoom_client.mcp.intents.normalize import text as text_value
 from kiwoom_client.mcp.intents.registry import IntentContext, read_only_tool, register
@@ -134,12 +134,13 @@ async def fetch_portfolio(api: Any, exchange: str = "KRX") -> dict[str, Any]:
         exchange: ``dmst_stex_tp`` for the kt00018 lookup (``KRX`` or ``NXT``).
 
     Returns:
-        The result of :func:`build_portfolio`.
+        The result of :func:`build_portfolio`, plus ``more_available: True``
+        and a ``warning`` when holdings were left unread.
     """
 
-    async def balance() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    async def balance() -> tuple[dict[str, Any], list[dict[str, Any]], bool]:
         """Every kt00018 holding page, up to :data:`MAX_HOLDING_PAGES`."""
-        return await fetch_rows(
+        return await fetch_rows_more(
             api.account.evaluation_balance_detail,
             HOLDINGS_KEY,
             {"qry_tp": "1", "dmst_stex_tp": exchange},
@@ -147,12 +148,19 @@ async def fetch_portfolio(api: Any, exchange: str = "KRX") -> dict[str, Any]:
             max_pages=MAX_HOLDING_PAGES,
         )
 
-    (first, holdings), deposit, account = await asyncio.gather(
+    (first, holdings, more), deposit, account = await asyncio.gather(
         balance(),
         api.account.deposit_detail(qry_tp="3"),
         api.account.account_number_inquiry(),
     )
-    return build_portfolio(first, holdings, deposit, (account or {}).get("acctNo"))
+    portfolio = build_portfolio(first, holdings, deposit, (account or {}).get("acctNo"))
+    if more:
+        portfolio["more_available"] = True
+        portfolio["warning"] = (
+            f"보유 종목이 많아 {MAX_HOLDING_PAGES}쪽까지만 읽었습니다 — total_assets 와 비중은 "
+            "읽은 종목만으로 계산한 값입니다"
+        )
+    return portfolio
 
 
 @register
