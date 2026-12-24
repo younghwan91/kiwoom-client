@@ -58,7 +58,7 @@ print(info["stk_nm"])
 - **크로스 플랫폼 · sync/async**: REST 기반이라 Windows · macOS · Linux에서 COM/OCX 없이 동작하며, `KiwoomAPI`와 `AsyncKiwoomAPI`가 같은 엔드포인트를 제공합니다.
 - **자동 토큰 · 속도 제어**: 토큰 발급·만료 전 갱신·401 재발급과 TR별 Rate Limiter(1 req/s, 버스트 2)를 내장했습니다.
 - **연속조회 · 파싱 · 타입**: `paginate_rows()`·`request_all()`로 연속조회를 끝까지 받고, `to_dataframe()`·`to_ohlcv()`·`TypedKiwoomAPI`(303개 REST 응답 타입)를 지원합니다.
-- **실시간 WebSocket**: 국내 19종 구독과 조건검색(PING·재연결·구독 복원), 미국주식 실시간 4종(FE·FT·F4·F5)·조건검색(`create_websocket(market="us")`, 실서버 미검증)을 지원합니다.
+- **실시간 WebSocket**: 국내 19종 구독(PING·재연결·구독 복원)과 조건검색, 미국주식 실시간 4종(FE·FT·F4·F5)·조건검색(`create_websocket(market="us")`, 실서버 미검증)을 지원합니다.
 - **미국주식 REST 121개**: 10개 모듈(`api.us.<모듈>`)로 제공합니다(실서버 미검증, MCP 미노출). `api.us.order`와 환전 신청(`ust31302`)은 실계좌에서 실제로 주문·환전합니다.
 - **MCP 서버 · OpenAPI 3.1**: 15개 국내 모듈과 조건검색, 의도 도구, `--demo`·`--spec-only`, 실주문 opt-in 가드를 내장했고, 307개 TR의 [OpenAPI 3.1 레퍼런스](https://younghwan91.github.io/kiwoom-client/openapi/)를 제공합니다.
 

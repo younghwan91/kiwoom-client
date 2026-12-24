@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import threading
 import time
@@ -16,6 +17,8 @@ from kiwoom_client import _token_file
 from kiwoom_client._errors import KiwoomError, error_hint, parse_error_code
 from kiwoom_client._redact import mask_secret, token_state
 from kiwoom_client.config import TOKEN
+
+logger = logging.getLogger(__name__)
 
 #: Kiwoom's ``expires_dt`` is Korean wall time.
 _KST = timezone(timedelta(hours=9))
@@ -341,23 +344,16 @@ class _TokenCache:
     def _forget(self, token: str) -> None:
         """After revoking ``token``: drop it from memory and from ``token_cache``.
 
-        If ``token`` is not the one held in memory, the in-memory token is
-        kept and the cache entry is dropped only if it holds ``token``.
+        Each is dropped only if it holds ``token`` — the cache may already
+        carry a newer token another process issued.
 
         Args:
             token: The token that was revoked.
         """
         if token == self._token:
-            self._clear()
-        else:
-            self._drop_cached(token)
-
-    def _clear(self) -> None:
-        """Forget the token and its expiry, and drop it from ``token_cache``."""
-        self._token = None
-        self._expires_at = None
-        if self.token_cache is not None:
-            _token_file.drop(self.token_cache, self._cache_key())
+            self._token = None
+            self._expires_at = None
+        self._drop_cached(token)
 
     def _is_expiring(self) -> bool:
         """True if the token is within the margin of expiry.
@@ -463,6 +459,26 @@ def _revoke_request_body(app_key: str, app_secret: str, token: str) -> _RevokeRe
         ``{"appkey", "secretkey", "token"}``.
     """
     return {"appkey": app_key, "secretkey": app_secret, "token": token}
+
+
+def _warn_if_refused(data: dict[str, Any]) -> None:
+    """Log a warning when Kiwoom answered a revoke with an error.
+
+    The answer is HTTP 200 either way, so without this a refused revoke looks
+    like a successful one.
+
+    Args:
+        data: The revoke response body.
+    """
+    code = data.get("return_code")
+    if code in (None, 0, "0"):
+        return
+    message = data.get("return_msg")
+    hint = error_hint(parse_error_code(message), code)
+    logger.warning(
+        "토큰 폐기가 거부됐습니다: return_code=%s %s%s",
+        code, message or "", f" — {hint}" if hint else "",
+    )  # fmt: skip
 
 
 _JSON_HEADERS = {"Content-Type": "application/json;charset=UTF-8"}
@@ -571,6 +587,7 @@ class KiwoomAuth(_TokenCache):
 
         data = _json_object(resp, "토큰 폐기 실패", self.base_url)
         self._forget(token)
+        _warn_if_refused(data)
         return data
 
     # --- TokenProvider protocol ---
@@ -723,6 +740,7 @@ class AsyncKiwoomAuth(_TokenCache):
 
         data = _json_object(resp, "토큰 폐기 실패", self.base_url)
         self._forget(token)
+        _warn_if_refused(data)
         return data
 
     # --- AsyncTokenProvider protocol ---

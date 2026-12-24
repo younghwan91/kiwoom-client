@@ -69,6 +69,11 @@ async def main():
     if seq is None:
         raise SystemExit(f"조건식 {CONDITION_NAME!r} 이 없습니다")
 
+    async def search_again() -> None:  # 끊겼다 다시 붙으면 조건검색은 새로 보내야 한다
+        members.clear()
+        await ws.send(api.condition_search.condition_search_realtime(seq=seq))
+
+    ws.on_reconnect(search_again)
     await ws.send(api.condition_search.condition_search_realtime(seq=seq))
     try:
         await asyncio.sleep(300)  # 5분 동안 편입·이탈을 받는다
@@ -81,6 +86,7 @@ async def main():
 asyncio.run(main())
 ```
 
+- `listen()` 은 끊기면 다시 접속해 `subscribe()` 로 등록한 것만 복원합니다. 실시간 조건검색은 복원하지 않으니 `ws.on_reconnect()` 에서 다시 보내세요.
 - 다 쓴 실시간 조건검색은 `condition_search_cancel()` 로 해제하세요.
 - 편입 종목의 시세까지 받으려면 같은 소켓에서 `ws.subscribe("0B", ...)` 로 등록합니다. `jmcode`(`A005930`)처럼 접두어가 붙은 코드는 앞 1자리를 떼고 넘기세요 —
   [실시간 체결](realtime-trades.md).

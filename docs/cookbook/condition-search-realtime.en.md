@@ -72,6 +72,11 @@ async def main():
     if seq is None:
         raise SystemExit(f"no condition named {CONDITION_NAME!r}")
 
+    async def search_again() -> None:  # after a reconnect the search has to be sent again
+        members.clear()
+        await ws.send(api.condition_search.condition_search_realtime(seq=seq))
+
+    ws.on_reconnect(search_again)
     await ws.send(api.condition_search.condition_search_realtime(seq=seq))
     try:
         await asyncio.sleep(300)  # receive entries and exits for five minutes
@@ -84,6 +89,7 @@ async def main():
 asyncio.run(main())
 ```
 
+- After a drop, `listen()` reconnects and restores only what `subscribe()` registered. A real-time condition search is not restored, so send it again from `ws.on_reconnect()`.
 - Stop a real-time condition search you no longer need with `condition_search_cancel()`.
 - To also get quotes for the stocks that entered, register them on the same socket with `ws.subscribe("0B", ...)`.
   For prefixed codes like `jmcode` (`A005930`), drop the first character before passing them —

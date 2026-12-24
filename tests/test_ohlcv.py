@@ -7,7 +7,7 @@ import sys
 import pytest
 
 import kiwoom_client
-from kiwoom_client.parsing import to_dataframe, to_ohlcv
+from kiwoom_client.parsing import ohlcv_rows, to_dataframe, to_ohlcv
 
 pd = pytest.importorskip("pandas")
 
@@ -128,3 +128,28 @@ class TestToOhlcv:
 
 def test_top_level_export():
     assert kiwoom_client.to_ohlcv is to_ohlcv
+
+
+def _tick(stamp: str, price: int) -> dict[str, str]:
+    return {"cntr_tm": stamp, "cur_prc": f"+{price}", "trde_qty": "1",
+            "open_pric": f"+{price}", "high_pric": f"+{price}", "low_pric": f"+{price}"}
+
+
+#: 최신순: 01초에 105·104·103, 00초에 102·101 (숫자가 클수록 나중 체결).
+TICKS = [_tick("20260327090001", p) for p in (105, 104, 103)] + [
+    _tick("20260327090000", p) for p in (102, 101)
+]
+
+
+@pytest.mark.parametrize(
+    ("records", "expected"),
+    [
+        (TICKS, [101, 102, 103, 104, 105]),
+        (TICKS[:3], [103, 104, 105]),  # 한 초뿐이면 키움의 최신순으로 본다
+        (TICKS[::-1], [101, 102, 103, 104, 105]),  # 이미 오래된 순이면 그대로
+    ],
+)
+def test_ticks_sharing_a_second_come_out_oldest_first(records, expected):
+    response = {"stk_tic_chart_qry": records}
+    assert to_ohlcv(response)["close"].tolist() == expected
+    assert [row["close"] for row in ohlcv_rows(response)] == expected

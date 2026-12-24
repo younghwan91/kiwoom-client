@@ -179,6 +179,8 @@ await ws.send(api.condition_search.condition_search_realtime(seq="1"))
 await ws.listen()
 ```
 
+재연결은 `subscribe()` 로 등록한 실시간만 복원합니다. 실시간 조건검색은 `ws.on_reconnect(콜백)` 에서 다시 보내세요([예제](cookbook/condition-search-realtime.md)).
+
 > **검증 상태**: 실서버(api.kiwoom.com) 대상으로 LOGIN 핸드셰이크 · PING 프레임 · REG 등록 응답까지 확인했습니다.
 > 다만 **REAL 프레임의 항목 필드명(`item`/`values`)은 장 마감 중이라 아직 미확정**입니다. 장중 이상 동작을 만나면
 > [이슈](https://github.com/younghwan91/kiwoom-client/issues)로 알려주세요. 직접 확인하려면 `python tests/integration_ws_smoke.py --prod`.

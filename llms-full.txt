@@ -658,6 +658,28 @@ def on_message(callback: Callback) -> None
 
 Register a callback that receives every decoded frame.
 
+### `ws.on_reconnect`
+
+```
+def on_reconnect(callback: Callable[[], Any | Awaitable[Any]]) -> None
+```
+
+Register a callback run after ``listen()`` has reconnected.
+
+``subscribe()`` registrations are restored before it runs. Anything
+sent with :meth:`send` is not: a real-time condition search
+(``search_type="1"``) ends with the old connection, so send it again
+here — its first reply is the full result list once more::
+
+    async def search_again():
+        await ws.send(api.condition_search.condition_search_realtime(seq="1"))
+
+    ws.on_reconnect(search_again)
+
+Args:
+    callback: Sync or async function taking no arguments. An exception
+        is logged and does not stop ``listen()``.
+
 ### `ws.on_trnm`
 
 ```

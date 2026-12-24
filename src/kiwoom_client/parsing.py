@@ -454,7 +454,7 @@ def to_ohlcv(
         pd.to_datetime(stamps, format=fmt), name="date" if fmt == "%Y%m%d" else "datetime"
     )
     frame = pd.DataFrame(data, index=index, columns=columns + extra)
-    return frame.sort_index(kind="stable")
+    return frame.iloc[_oldest_first(stamps)]
 
 
 def _ohlcv_layout(
@@ -499,6 +499,25 @@ def _ohlcv_layout(
     if fmt is None:
         raise ValueError(f"{time_field} 형식을 알 수 없습니다: {stamps[:3]}")
     return source, stamps, fmt
+
+
+def _oldest_first(stamps: list[str]) -> list[int]:
+    """Row order that sorts ``stamps`` ascending, ties included.
+
+    Tick charts carry many rows per second. Kiwoom sends newest first, so
+    rows sharing a stamp are reversed too; rows that already come oldest
+    first keep their order.
+
+    Args:
+        stamps: Raw time stamps of one width, in response order; not empty.
+
+    Returns:
+        Indexes into ``stamps``.
+    """
+    order = list(range(len(stamps)))
+    if stamps[0] >= stamps[-1]:
+        order.reverse()
+    return sorted(order, key=lambda i: stamps[i])
 
 
 def _iso_stamp(stamp: str) -> str:
@@ -555,8 +574,7 @@ def ohlcv_rows(
         for name in extra:
             row[name] = to_number(record.get(name))
         rows.append(row)
-    order = sorted(range(len(rows)), key=lambda i: stamps[i])
-    return [rows[i] for i in order]
+    return [rows[i] for i in _oldest_first(stamps)]
 
 
 def _import_pandas() -> Any:

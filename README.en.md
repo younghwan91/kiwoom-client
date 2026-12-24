@@ -56,7 +56,7 @@ The access token is issued on the first call and refreshed before it expires. Ge
 - **Cross-platform · sync/async**: REST-based so it runs on Windows, macOS, and Linux without COM/OCX, with `KiwoomAPI` and `AsyncKiwoomAPI` sharing the same endpoints.
 - **Auto token and rate control**: Proactive token refresh, 401 reissue, and a per-TR rate limiter (1 req/s, burst 2) built in.
 - **Pagination, parsing, and types**: `paginate_rows()` and `request_all()` follow `cont-yn`/`next-key` to the end, alongside `to_dataframe()`, `to_ohlcv()`, and `TypedKiwoomAPI` (303 REST response types).
-- **Real-time WebSocket**: 19 domestic types and condition search (PING, reconnect, re-subscribe), plus US real-time (FE, FT, F4, F5) and US condition search via `create_websocket(market="us")` (not yet verified live).
+- **Real-time WebSocket**: 19 domestic types (PING, reconnect, re-subscribe) and condition search, plus US real-time (FE, FT, F4, F5) and US condition search via `create_websocket(market="us")` (not yet verified live).
 - **121 US-stock REST endpoints**: 10 modules as `api.us.<module>` (not yet verified live, not exposed as MCP tools). `api.us.order` and `ust31302` (currency exchange) execute live on a real account.
 - **MCP server · OpenAPI 3.1**: 15 domestic modules, condition search, intent tools, `--demo` / `--spec-only`, and a live-order opt-in guard, plus an [OpenAPI 3.1 reference](https://younghwan91.github.io/kiwoom-client/en/openapi/) for 307 REST TRs.
 
