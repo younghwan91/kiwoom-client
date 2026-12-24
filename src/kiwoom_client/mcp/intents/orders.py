@@ -203,7 +203,8 @@ async def get_orders(
     want = row_count(count, default=DEFAULT_ROWS, maximum=MAX_ROWS)
     code = (await resolve_stock(api, stock)).code if str(stock or "").strip() else ""
     day = date_arg(date_value, "date")
-    if day and day != today_kst():
+    past = bool(day) and day != today_kst()
+    if past:
         method_name, source, key = _HISTORY
         params = {
             "ord_dt": day,
@@ -225,7 +226,9 @@ async def get_orders(
             params["stk_cd"] = code
     method = getattr(api.account, method_name)
     _first, records, more = await fetch_rows_more(method, key, params, want=want)
-    rows = [_order_row(r, fields, open_=status == "open") for r in records[:want]]
+    # Only today's open orders can be cancelled: no cancel arguments for a past day.
+    can_cancel = status == "open" and not past
+    rows = [_order_row(r, fields, open_=can_cancel) for r in records[:want]]
     return {
         "status": status,
         "date": date(day) if day else None,

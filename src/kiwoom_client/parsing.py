@@ -27,7 +27,9 @@ __all__ = [
     "to_ohlcv",
 ]
 
-_NUMERIC = re.compile(r"^[+-]?\d+(\.\d+)?$")
+# "--44900" is -44900: Kiwoom puts a second minus on some falling values (47
+# times in the official response examples, e.g. ka10044 avg_pric_pre).
+_NUMERIC = re.compile(r"^(?:--|[+-])?\d+(\.\d+)?$")
 
 # Field-name suffixes whose values are identifiers or dates, not quantities.
 # Matched against the whole name too, so a bare "dt" or "cd" is covered.
@@ -49,13 +51,16 @@ _TEXTUAL_NAMES = frozenset(
 )
 
 # Fields the suffixes above miss that still carry codes, serial numbers or
-# clock times, not quantities. An unpadded value under them is converted as
-# before ("1" -> 1); a zero-padded one ("00", "0012345", "090102") stays a
-# string. tests/test_parsing.py checks this against the TR catalog.
+# clock times, not quantities. A short unpadded value under them is converted
+# as before ("1" -> 1); a zero-padded one ("00", "0012345", "090102") and one of
+# six digits or more (stock code "373220", time "152028") stay strings, so a
+# column never mixes "005930" with 373220. tests/test_parsing.py checks the
+# names against the TR catalog.
 # - type/class codes: trde_tp="00", WebSocket type="00", stk_cls, elwrght_type,
 #   profa_100tp
 # - numbered codes: stk_cd_1, buy_trde_ori_cd_1
 _CODE_PATTERN = re.compile(r"(?:^|_)\d*(?:tp|type|cls)$|_(?:cd|code|no)_?\d+$")
+_LONG_CODE = re.compile(r"^\s*\d{6,}\s*$")
 _CODE_NAMES = frozenset(
     {
         # REST and WebSocket fields named 코드·번호·구분·분류·일자 (catalog),
@@ -76,6 +81,7 @@ _CODE_NAMES = frozenset(
         "marketcode",
         "regday",
         "seq",
+        "tm_n",
         "upsizename",
         # Real-time FIDs: 거래원코드, 구분, 주문·체결·계좌·화면·터미널 번호, 종목코드
         "146", "147", "148", "149", "150", "156", "157", "158", "159", "160",
@@ -114,8 +120,8 @@ def is_textual_key(key: str) -> bool:
 def _is_code_key(key: str) -> bool:
     """True if a field name the textual suffixes miss still holds a code or time.
 
-    Only the zero-padding decision uses this: :func:`normalize` keeps a padded
-    value under such a key as a string, and converts an unpadded one.
+    :func:`normalize` keeps a value under such a key as a string when it is
+    zero-padded or has six digits or more, and converts a shorter one.
 
     Args:
         key: A response field name, matched case-insensitively.
@@ -133,7 +139,8 @@ def _is_code_key(key: str) -> bool:
 def to_number(value: Any, *, padded: bool = False) -> Any:
     """Convert a Kiwoom numeric string to int/float, leaving anything else.
 
-    Handles a leading ``+``/``-``, comma grouping and surrounding whitespace.
+    Handles a leading ``+``/``-`` (and Kiwoom's ``--``, a negative number),
+    comma grouping and surrounding whitespace.
     Blank strings become None. Strings with a meaningful leading zero
     (``"005930"``) and any non-numeric text are returned unchanged, unless
     ``padded`` is set.
@@ -166,6 +173,8 @@ def to_number(value: Any, *, padded: bool = False) -> Any:
     if not padded and len(digits) > 1 and digits[0] == "0" and digits[1] != ".":
         return value
 
+    if candidate.startswith("--"):
+        candidate = candidate[1:]
     if "." in candidate:
         return float(candidate)
     return int(candidate)
@@ -180,10 +189,11 @@ def normalize(
     The field name decides how a value is read. Identifier and date fields
     (``stk_cd``, ``ord_no``, ``base_dt`` ...) stay strings. Code and time
     fields the name suffixes miss (``trde_tp``, WebSocket ``type``/``item``,
-    real-time FIDs such as ``9203`` or ``908``) keep a zero-padded value as a
-    string. Any other field is a quantity, so a zero-padded amount becomes a
-    number (``"000000070000"`` -> 70000). A value with no field name (a bare
-    string or list) is read like :func:`to_number` with its defaults.
+    real-time FIDs such as ``9203`` or ``908``) keep a zero-padded value and one
+    of six digits or more as a string. Any other field is a quantity, so a
+    zero-padded amount becomes a number (``"000000070000"`` -> 70000). A value
+    with no field name (a bare string or list) is read like :func:`to_number`
+    with its defaults.
 
     Args:
         data: A response dict, a list of records, or a single value.
@@ -214,7 +224,11 @@ def normalize(
         if key is None:
             return to_number(node)
         padded = _rule(key)
-        return node if padded is None else to_number(node, padded=padded)
+        if padded is None:
+            return node
+        if not padded and isinstance(node, str) and _LONG_CODE.match(node):
+            return node
+        return to_number(node, padded=padded)
 
     return _walk(data)
 

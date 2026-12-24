@@ -1,0 +1,1 @@
+- `--44900` 처럼 빼기 부호가 두 번 붙은 값을 음수로 읽습니다. 전에는 `normalize`·`to_dataframe` 에서 글자로 남고, `investor_flow` 합계에서는 말없이 빠졌습니다. 값이 없는 날이 있으면 이제 `missing_days` 로 알려 줍니다

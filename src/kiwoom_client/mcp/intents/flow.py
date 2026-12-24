@@ -57,7 +57,7 @@ def summarize_flow(rows: list[dict[str, Any]]) -> dict[str, Any]:
     Returns:
         ``days``, ``from``/``to`` (when there are rows), and for each investor
         group with numeric values its ``net_total``, ``buy_days`` and
-        ``sell_days``.
+        ``sell_days`` (and ``missing_days`` when some days had no value).
     """
     summary: dict[str, Any] = {"days": len(rows)}
     if rows:
@@ -71,6 +71,8 @@ def summarize_flow(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 "buy_days": sum(1 for v in values if v > 0),
                 "sell_days": sum(1 for v in values if v < 0),
             }
+            if len(values) < len(rows):  # the total is partial: say so
+                summary[name]["missing_days"] = len(rows) - len(values)
     return summary
 
 
