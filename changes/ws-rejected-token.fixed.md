@@ -1,1 +1,1 @@
-- WebSocket 이 LOGIN 에서 토큰을 거부당하면(`return_code` 3, 또는 메시지의 8003·8005·8103) 끊김 한 번에 한 번만 토큰을 새로 받아 다시 로그인합니다. 지금까지는 다른 곳에서 폐기된 토큰을 기록된 만료 시각까지 계속 보내 실시간 수신이 돌아오지 않았습니다. `create_websocket()` 으로 만든 소켓에 적용되고, 직접 만들 때는 `KiwoomWebSocket(token_refresher=...)` 로 켭니다
+- WebSocket 이 LOGIN 에서 토큰을 거부당하면(`return_code` 3, 또는 메시지의 8003·8005·8103) 끊김 한 번에 한 번만 토큰을 새로 받아 다시 로그인합니다. 지금까지는 다른 곳에서 폐기된 토큰을 기록된 만료 시각까지 계속 보내 실시간 수신이 돌아오지 않았습니다. `create_websocket()` 으로 만든 소켓에 적용되고, 직접 만들 때는 `KiwoomWebSocket(token_refresher=...)` 로 켭니다 (#242)
