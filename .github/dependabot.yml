@@ -4,6 +4,7 @@ updates:
   # 워크플로의 actions/* 와 SHA 고정한 서드파티 액션(astral-sh/setup-uv 등).
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -19,6 +20,7 @@ updates:
   # (지금처럼 하한만 건 범위에서는 사실상 상한을 걸었을 때만 PR 이 온다).
   - package-ecosystem: pip
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
