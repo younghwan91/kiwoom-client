@@ -37,7 +37,7 @@ from typing import Any, Literal
 import websockets
 from websockets.asyncio.client import ClientConnection
 
-from kiwoom_client._errors import KiwoomError
+from kiwoom_client._errors import KiwoomError, parse_error_code
 from kiwoom_client.config import SERVERS, WEBSOCKET
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,13 @@ Callback = Callable[[dict[str, Any]], Any | Awaitable[Any]]
 
 #: Async callable returning a currently-valid access token.
 TokenGetter = Callable[[], Awaitable[str]]
+
+#: Async callable given the token the server refused; returns a new one.
+TokenRefresher = Callable[[str], Awaitable[str]]
+
+#: Codes in a LOGIN refusal that mean "this token is no good" (REST treats the
+#: same ones, and ``return_code`` 3, as a rejected token).
+_TOKEN_REJECTED_CODES = frozenset({8003, 8005, 8103})
 
 #: Which Kiwoom WebSocket to open: domestic (``/api/dostk/websocket``) or US
 #: stocks (``/api/us/websocket``).
@@ -181,6 +188,9 @@ def _with_named_values(callback: Callback) -> Callback:
 class KiwoomWebSocketError(KiwoomError):
     """WebSocket login or protocol failure."""
 
+    #: True when the server refused LOGIN because of the token itself.
+    token_rejected: bool = False
+
 
 class KiwoomWebSocket:
     """WebSocket client for real-time market data from Kiwoom.
@@ -203,6 +213,13 @@ class KiwoomWebSocket:
             ``"us"`` opens the US-stock socket ``/api/us/websocket`` (same
             hosts, port 10000), whose items are :func:`us_item` maps.
             Ignored for the URL when ``ws_url`` is given. 실서버 미검증 for ``"us"``.
+        token_refresher: Async callable that takes the refused token and
+            returns a new one. Used at most once per :meth:`connect` or
+            outage, and only when the server refuses LOGIN because of the
+            token (``return_code`` 3, or 8003/8005/8103 in the message) —
+            ``token_provider`` alone keeps returning a token that was revoked
+            elsewhere until its recorded expiry. ``api.create_websocket()``
+            passes the client's token refresh.
     """
 
     # Values come from kiwoom_client.config; these names stay as aliases.
@@ -228,6 +245,7 @@ class KiwoomWebSocket:
         max_reconnect_delay: float = DEFAULT_MAX_RECONNECT_DELAY,
         login_timeout: float | None = DEFAULT_LOGIN_TIMEOUT,
         market: Market = "domestic",
+        token_refresher: TokenRefresher | None = None,
     ) -> None:
         if market not in ("domestic", "us"):
             raise ValueError(f"market 은 'domestic' 또는 'us' 입니다 (받은 값 {market!r}).")
@@ -241,12 +259,14 @@ class KiwoomWebSocket:
             self.ws_url = self.MOCK_WS_URL if is_mock else self.PROD_WS_URL
         self.reconnect_delay = reconnect_delay
         self.token_provider = token_provider
+        self.token_refresher = token_refresher
         self.max_reconnect_delay = max_reconnect_delay
         self.login_timeout = login_timeout
         self._ws: ClientConnection | None = None
         self._callbacks: dict[str, list[Callback]] = {}
         self._trnm_callbacks: dict[str, list[Callback]] = {}
         self._message_callbacks: list[Callback] = []
+        self._reconnect_callbacks: list[Callable[[], Any | Awaitable[Any]]] = []
         # Registered (grp_no, type, item key) -> the item as subscribed, kept
         # so a reconnect can restore them. A dict keeps insertion order, so
         # the REG frames a reconnect resends come out in the order they were
@@ -255,7 +275,12 @@ class KiwoomWebSocket:
         self._registered: dict[tuple[str, str, str], Item] = {}
         # Reconnect attempts since a frame last arrived; drives the backoff.
         self._reconnect_attempts = 0
+        # A refused token was already replaced since the last connect()/frame.
+        self._token_refreshed = False
         self._running = False
+        # Bumped by disconnect(), so a listen() still sleeping in its backoff
+        # does not come back to life when connect()/listen() are called again.
+        self._generation = 0
 
     def __repr__(self) -> str:
         """URL, connection state, subscription count and token state.
@@ -277,6 +302,7 @@ class KiwoomWebSocket:
             KiwoomWebSocketError: If the server rejects the token or does not
                 answer LOGIN within ``login_timeout`` seconds.
         """
+        self._token_refreshed = False
         try:
             await self._open()
         except BaseException:
@@ -285,21 +311,55 @@ class KiwoomWebSocket:
         self._reconnect_attempts = 0
         logger.info("WebSocket connected to %s", self.ws_url)
 
-    async def _open(self) -> None:
+    async def _open(self, generation: int | None = None) -> None:
         """Refresh the token if a provider is set, connect and log in.
 
-        A socket whose LOGIN fails is closed before the error propagates.
+        When the server refuses the token itself, ``token_refresher`` replaces
+        it and LOGIN is tried once more — once per connect() or outage.
+
+        Args:
+            generation: For a reconnect, the listener's generation: once
+                :meth:`disconnect` has run, the new socket is dropped instead
+                of replacing whatever ``connect()`` opened since.
 
         Raises:
             KiwoomWebSocketError: If the LOGIN handshake fails.
         """
         if self.token_provider is not None:
             self.access_token = await self.token_provider()
-        self._ws = await websockets.connect(self.ws_url)
+        try:
+            await self._dial(generation)
+        except KiwoomWebSocketError as exc:
+            if not exc.token_rejected or self.token_refresher is None or self._token_refreshed:
+                raise
+            logger.warning("WebSocket LOGIN refused the token. Reissuing it once...")
+            self._token_refreshed = True
+            self.access_token = await self.token_refresher(self.access_token)
+            await self._dial(generation)
+
+    async def _dial(self, generation: int | None) -> None:
+        """Connect and log in with the current token.
+
+        A socket whose LOGIN fails is closed before the error propagates.
+
+        Args:
+            generation: See :meth:`_open`.
+
+        Raises:
+            KiwoomWebSocketError: If the LOGIN handshake fails, or
+                :meth:`disconnect` ran while a reconnect was connecting.
+        """
+        ws = await websockets.connect(self.ws_url)
+        if generation is not None and generation != self._generation:
+            with contextlib.suppress(Exception):
+                await ws.close()
+            raise KiwoomWebSocketError("재연결 중 disconnect() 가 호출됐습니다.")
+        self._ws = ws
         try:
             await self._login()
         except BaseException:
-            await self._close_quietly()
+            with contextlib.suppress(Exception):
+                await ws.close()
             raise
 
     async def _close_quietly(self) -> None:
@@ -317,13 +377,14 @@ class KiwoomWebSocket:
                 the reply is not a JSON object, the first frame is not a
                 LOGIN reply, or its ``return_code`` is not 0.
         """
-        assert self._ws is not None
-        await self._ws.send(json.dumps({"trnm": "LOGIN", "token": self.access_token}))
+        ws = self._ws
+        assert ws is not None
+        await ws.send(json.dumps({"trnm": "LOGIN", "token": self.access_token}))
 
         # The login reply is the first frame back; anything else means the
         # handshake changed, so surface it instead of guessing.
         try:
-            raw = await asyncio.wait_for(self._ws.recv(), self.login_timeout)
+            raw = await asyncio.wait_for(ws.recv(), self.login_timeout)
         except asyncio.TimeoutError as exc:
             raise KiwoomWebSocketError(
                 f"LOGIN 응답을 {self.login_timeout}초 안에 받지 못했습니다."
@@ -349,15 +410,22 @@ class KiwoomWebSocket:
             raise KiwoomWebSocketError(f"LOGIN 응답 대신 {data.get('trnm')!r} 수신: {data}")
         if data.get("return_code", 0) != 0:
             msg = data.get("return_msg", "알 수 없는 오류")
-            raise KiwoomWebSocketError(f"WebSocket 로그인 실패: {msg}")
+            error = KiwoomWebSocketError(f"WebSocket 로그인 실패: {msg}")
+            error.token_rejected = (
+                str(data["return_code"]) == "3" or parse_error_code(msg) in _TOKEN_REJECTED_CODES
+            )
+            raise error
         logger.info("WebSocket login succeeded")
 
     async def disconnect(self) -> None:
         """Close the connection and stop the listener."""
         self._running = False
-        if self._ws:
-            await self._ws.close()
-            self._ws = None
+        self._generation += 1
+        ws = self._ws
+        if ws:
+            await ws.close()
+            if self._ws is ws:
+                self._ws = None
             logger.info("WebSocket disconnected")
 
     async def __aenter__(self) -> KiwoomWebSocket:
@@ -412,6 +480,25 @@ class KiwoomWebSocket:
     def on_message(self, callback: Callback) -> None:
         """Register a callback that receives every decoded frame."""
         self._message_callbacks.append(callback)
+
+    def on_reconnect(self, callback: Callable[[], Any | Awaitable[Any]]) -> None:
+        """Register a callback run after ``listen()`` has reconnected.
+
+        ``subscribe()`` registrations are restored before it runs. Anything
+        sent with :meth:`send` is not: a real-time condition search
+        (``search_type="1"``) ends with the old connection, so send it again
+        here — its first reply is the full result list once more::
+
+            async def search_again():
+                await ws.send(api.condition_search.condition_search_realtime(seq="1"))
+
+            ws.on_reconnect(search_again)
+
+        Args:
+            callback: Sync or async function taking no arguments. An exception
+                is logged and does not stop ``listen()``.
+        """
+        self._reconnect_callbacks.append(callback)
 
     # --- subscriptions ---
 
@@ -575,17 +662,19 @@ class KiwoomWebSocket:
             raise RuntimeError("WebSocket not connected. Call connect() first.")
 
         self._running = True
-        while self._running:
+        generation = self._generation
+        while self._is_current(generation):
             try:
                 raw = await self._ws.recv()
             except websockets.ConnectionClosed:
-                if not self._running or not await self._reconnect():
+                if not self._is_current(generation) or not await self._reconnect():
                     break
                 continue
 
             # A frame arrived, so the connection works: the next drop starts
             # the backoff from the beginning again.
             self._reconnect_attempts = 0
+            self._token_refreshed = False
             try:
                 data = json.loads(raw)
             except (TypeError, ValueError):
@@ -596,6 +685,10 @@ class KiwoomWebSocket:
                 continue
 
             await self._dispatch(data)
+
+    def _is_current(self, generation: int) -> bool:
+        """True while the ``listen()`` that began at ``generation`` should run."""
+        return self._running and generation == self._generation
 
     def _backoff_delay(self, attempt: int) -> float:
         """Seconds to wait before reconnect attempt ``attempt`` (0-based).
@@ -629,16 +722,17 @@ class KiwoomWebSocket:
             True once reconnected, False if stopped first.
         """
         logger.warning("WebSocket connection lost. Reconnecting...")
+        generation = self._generation
         await self._close_quietly()
         failures = 0
-        while self._running:
+        while self._is_current(generation):
             delay = self._backoff_delay(self._reconnect_attempts)
             self._reconnect_attempts += 1
             await asyncio.sleep(delay)
-            if not self._running:
+            if not self._is_current(generation):
                 break
             try:
-                await self._open()
+                await self._open(generation)
                 # Registrations do not survive a new connection. A drop while
                 # resending them is one more failed attempt, not the end of
                 # listen().
@@ -646,6 +740,8 @@ class KiwoomWebSocket:
                 for payload in payloads:
                     await self.send(payload)
             except Exception as exc:
+                if not self._is_current(generation):
+                    break  # disconnect() ran; self._ws may be a newer connection
                 await self._close_quietly()
                 failures += 1
                 if failures == 1:
@@ -660,11 +756,16 @@ class KiwoomWebSocket:
                     )
                 continue
 
-            if not self._running:  # disconnect() ran while we were reconnecting
-                await self._close_quietly()
-                self._ws = None
+            if not self._is_current(generation):  # disconnect() ran and closed our socket
                 return False
             logger.info("Reconnected and restored %d registration(s)", len(payloads))
+            for callback in self._reconnect_callbacks:
+                try:
+                    result = callback()
+                    if inspect.isawaitable(result):
+                        await result
+                except Exception:
+                    logger.exception("on_reconnect callback error")
             return True
         return False
 

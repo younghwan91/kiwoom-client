@@ -107,6 +107,36 @@ class TestSyncTokenCache:
         with KiwoomAuth("key", "secret", BASE, token_cache=cache) as auth:
             assert auth.get_valid_token() == "fresh"
 
+    def test_revoke_keeps_a_newer_token_from_another_process(self, httpx_mock, tmp_path):
+        cache = tmp_path / "token.json"
+        httpx_mock.add_response(url=TOKEN_URL, json=_token_reply("mine"))
+        httpx_mock.add_response(url=TOKEN_URL, json=_token_reply("theirs"))
+        httpx_mock.add_response(url=REVOKE_URL, json={"return_code": 0})
+
+        with (
+            KiwoomAuth("key", "secret", BASE, token_cache=cache) as auth,
+            KiwoomAuth("key", "secret", BASE, token_cache=cache) as other,
+        ):
+            auth.get_valid_token()
+            other.issue_token()
+            auth.revoke_token("mine")
+            assert auth.token is None
+            assert auth.get_valid_token() == "theirs"
+
+        assert _token_requests(httpx_mock) == 2
+
+    async def test_refused_revoke_is_logged(self, httpx_mock, caplog):
+        refusal = {"return_code": 3, "return_msg": "폐기 실패[8015:토큰 폐기에 실패했습니다]"}
+        httpx_mock.add_response(url=REVOKE_URL, json=refusal, is_reusable=True)
+        with KiwoomAuth("key", "secret", BASE) as auth:
+            assert auth.revoke_token("tok") == refusal
+        assert "토큰 폐기가 거부됐습니다" in caplog.text
+        assert "8015" in caplog.text
+        caplog.clear()
+        async with AsyncKiwoomAuth("key", "secret", BASE) as aauth:
+            assert await aauth.revoke_token("tok") == refusal
+        assert "토큰 폐기가 거부됐습니다" in caplog.text
+
     def test_unknown_expiry_is_not_persisted(self, httpx_mock, tmp_path):
         cache = tmp_path / "token.json"
         httpx_mock.add_response(url=TOKEN_URL, json={"token": "no-expiry", "return_code": 0})

@@ -148,6 +148,8 @@ await ws.send(api.condition_search.condition_list())
 await ws.send(api.condition_search.condition_search_realtime(seq="1"))
 ```
 
+A reconnect restores only what `subscribe()` registered. Send a real-time condition search again from `ws.on_reconnect(callback)` ([example](cookbook/condition-search-realtime.md)).
+
 > **Verification status**: the LOGIN handshake, PING frame and REG acknowledgement are
 > confirmed against the live server (api.kiwoom.com). The REAL frame's per-item field
 > names (`item`/`values`) are still unconfirmed, since the market was closed during testing.

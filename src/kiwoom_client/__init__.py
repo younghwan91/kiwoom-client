@@ -458,6 +458,8 @@ class KiwoomAPI(ModuleRegistry[dict[str, Any]]):
             auth.get_valid_token(), self._is_mock,
             # Reconnects call this, so a socket outliving its token logs in again.
             token_provider=lambda: asyncio.to_thread(auth.get_valid_token),
+            # A token revoked elsewhere still looks valid here; only LOGIN can tell.
+            token_refresher=lambda stale: asyncio.to_thread(auth.refresh_token, stale),
             market=market,
         )
 
@@ -862,6 +864,7 @@ class AsyncKiwoomAPI(ModuleRegistry[Awaitable[dict[str, Any]]]):
             await self._auth.get_valid_token(), self._is_mock,
             # Reconnects call this, so a socket outliving its token logs in again.
             token_provider=self._auth.get_valid_token,
+            token_refresher=self._auth.refresh_token,
             market=market,
         )
 
