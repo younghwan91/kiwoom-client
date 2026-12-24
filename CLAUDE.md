@@ -60,4 +60,5 @@ uv run --extra dev --extra mcp mypy                      # files = src/kiwoom_cl
 
 - Work PRs (`feat/`, `fix/`, `docs/`, `chore/`) target `develop` and squash-merge.
 - `main` takes only `release/x.y.z` (merge commit, then tag `vx.y.z`) and `hotfix/` (then merge `main` back into `develop`).
+- Merge `main` back into `develop` with a merge commit (`gh pr merge --merge`), never squash. A squash leaves `main` out of `develop`'s history and the next release PR conflicts in every version file (0.7.1, #240).
 - Both branches are protected by rulesets ("main via PR", "develop via PR"), with strict status checks; direct pushes are rejected.
