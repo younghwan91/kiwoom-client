@@ -83,6 +83,7 @@ def write(path: Path, text: str) -> Path:
         f"python -c 'api = KiwoomAPI.{FROM_PROFILE}(\"main\"); api.order.buy_order()'",
         f"python -c 'KiwoomAPI.{FROM_KEYCHAIN}(profile=\"x\").logout()'",
         f"python -c 'api.order.sell_order()' {PROFILE} main",
+        f"python -c 'c.request(URL, \"kt50000\", {{}})' {ENV_FILE} x",  # 금현물 매수
         # MCP 도구 이름과 서버 조립, 이름이 다른 키 파일.
         f"python -c 'call(\"place_order\")' {ENV_FILE} x",
         f"python -c 'call(\"credit_order_margin_buy_order\")' {ENV_FILE} x",

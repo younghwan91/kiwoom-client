@@ -56,7 +56,7 @@ import os
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -66,10 +66,12 @@ from kiwoom_client._completion import render as render_completion
 from kiwoom_client._console import tolerate_legacy_encoding
 from kiwoom_client._errors import KiwoomError
 from kiwoom_client.parsing import _unsigned_number, extract_records
+from kiwoom_client.stocks import NAME_MARKETS
 
 __all__ = ["READ_ONLY_METHODS", "READ_ONLY_MODULES", "CallRefused", "call_target", "main"]
 
-_CODE = re.compile(r"^(?=.*\d)[0-9A-Z]{6}(?:_NX|_AL)?$")
+#: A code with at least one digit; balances put an A/J/Q in front of it.
+_CODE = re.compile(r"^[AJQ]?((?=.*\d)[0-9A-Z]{6}(?:_NX|_AL)?)$")
 
 _CHART_KINDS = {
     "daily": "stock_daily_chart",
@@ -392,17 +394,23 @@ def _resolve_code(api: Any, text: str) -> str:
     Args:
         api: The client, used for the name lookup (ka10099).
         text: A 6-character code (optionally ``_NX``/``_AL``) or an exact name.
+            KOSPI and KOSDAQ are searched first, then ETFs too.
 
     Returns:
-        The upper-cased code, or the code found for the name.
+        The upper-cased code without an A/J/Q prefix, or the code found for
+        the name.
 
     Raises:
         LookupError: If no stock or several stocks have that exact name.
     """
     candidate = text.strip().upper()
-    if _CODE.match(candidate):
-        return candidate
-    return str(api.stock_code(text))
+    match = _CODE.match(candidate)
+    if match:
+        return match.group(1)
+    try:
+        return str(api.stock_code(text))
+    except LookupError:  # the listings already read are cached
+        return str(api.stock_code(text, markets=NAME_MARKETS))
 
 
 # --- subcommands -------------------------------------------------------------
@@ -432,8 +440,8 @@ def _cmd_quote(api: Any, args: argparse.Namespace) -> None:
 
 
 def _today() -> str:
-    """Today's local date as ``YYYYMMDD``."""
-    return date.today().strftime("%Y%m%d")
+    """Today in Korea as ``YYYYMMDD``, whatever the computer's time zone."""
+    return datetime.now(timezone(timedelta(hours=9))).strftime("%Y%m%d")
 
 
 def _cmd_chart(api: Any, args: argparse.Namespace) -> None:

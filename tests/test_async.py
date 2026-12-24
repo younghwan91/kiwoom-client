@@ -48,8 +48,10 @@ class TestAsyncRateLimiter:
                 await asyncio.sleep(0.005)
                 ticks += 1
 
-        await asyncio.gather(limiter.acquire("k"), ticker())
-        assert ticks == 5
+        background = asyncio.create_task(ticker())
+        await limiter.acquire("k")  # 약 50ms 기다린다
+        assert ticks > 0  # 기다리는 '동안' 돌았는지 — 다 끝난 뒤에 세면 항상 참이다
+        await background
 
 
 class TestAsyncAuth:

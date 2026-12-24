@@ -10,9 +10,11 @@ import json
 
 import httpx
 import pytest
+import websockets
 
 from kiwoom_client import AsyncKiwoomAPI
 from kiwoom_client.mcp.condition_search_session import ConditionSearchSession
+from kiwoom_client.mcp.intents.orders import get_orders
 from kiwoom_client.mcp.intents.portfolio import HOLDINGS_KEY
 from kiwoom_client.mcp.intents.rebalance import Position, normalize_weights, plan_rebalance
 from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate
@@ -123,6 +125,20 @@ class TestErrorsReachTheAgent:
         text = await refused(app, "condition_search_condition_list", {})
         assert "로그인 실패" in text
 
+    @pytest.mark.parametrize(
+        "error",
+        [ConnectionRefusedError(111, "Connect call failed"), websockets.InvalidHandshake("503")],
+        ids=lambda e: type(e).__name__,
+    )
+    async def test_websocket_that_cannot_connect(self, api, error):
+        async def connect():
+            raise error
+
+        session = ConditionSearchSession(connect=connect)
+        app, _ = build_server(api, allow_live_orders=False, session=session)
+        text = await refused(app, "condition_search_condition_list", {})
+        assert "키움 서버 통신 실패" in text and type(error).__name__ in text
+
     async def test_failed_name_lookup_says_nothing_was_sent(self, httpx_mock, api):
         httpx_mock.add_exception(httpx.ReadTimeout("slow"), url=STKINFO, is_reusable=True)
         text = await refused(
@@ -141,6 +157,17 @@ class TestCutOffLists:
         cut = await ok(app, "get_orders", {"count": 2})
         assert (cut["count"], cut["more_available"]) == (2, True)
         assert (await ok(app, "get_orders", {"count": 3}))["more_available"] is False
+
+    async def test_get_orders_says_more_when_kiwoom_has_a_next_page(self):
+        class Account:
+            async def unfilled_orders(self, **_):
+                rows = [{"ord_no": str(i), "stk_cd": "005930", "oso_qty": "1"} for i in (1, 2)]
+                return {"return_code": 0, "oso": rows, "cont-yn": "Y", "next-key": "k"}
+
+        class Api:
+            account = Account()
+
+        assert (await get_orders(Api(), count=2))["more_available"] is True
 
     async def test_account_summary_says_more_pages_exist(self, httpx_mock, api):
         page = {"return_code": 0, HOLDINGS_KEY: [{"stk_cd": "A005930", "rmnd_qty": "1"}]}

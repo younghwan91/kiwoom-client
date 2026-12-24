@@ -27,6 +27,10 @@ _SNAPSHOT_FIELDS = (
     "250hgst", "250lwst", "oyr_hgst", "oyr_lwst",
 )  # fmt: skip
 
+#: Units a reader cannot guess from the number (ka10001 field descriptions; the
+#: catalog says 천원 for flo_stk, 상장주식, which can only be thousands of shares).
+SNAPSHOT_UNITS = {"mac": "억원", "flo_stk": "천주"}
+
 #: Prices whose sign is the direction of the move, not part of the value.
 _PRICE_FIELDS = frozenset({
     "cur_prc", "open_pric", "high_pric", "low_pric", "base_pric", "upl_pric", "lst_pric",
@@ -118,8 +122,8 @@ async def stock_snapshot(api: Any, stk_cd: str) -> dict[str, Any]:
         stk_cd: Stock code.
 
     Returns:
-        ``source`` plus the snapshot fields (Kiwoom field ids as keys, numbers
-        converted).
+        ``source`` and ``units`` plus the snapshot fields (Kiwoom field ids as
+        keys, numbers converted).
 
     Raises:
         ValueError: if ``stk_cd`` is blank.
@@ -128,7 +132,11 @@ async def stock_snapshot(api: Any, stk_cd: str) -> dict[str, Any]:
     if not stk_cd:
         raise ValueError("stk_cd(종목코드) 또는 stock(종목명)이 필요합니다")
     resp = await api.stock_info.basic_stock_info(stk_cd=stk_cd)
-    return {"source": "ka10001 주식기본정보요청", **_pick(resp, _SNAPSHOT_FIELDS, numbers=True)}
+    return {
+        "source": "ka10001 주식기본정보요청",
+        "units": SNAPSHOT_UNITS,
+        **_pick(resp, _SNAPSHOT_FIELDS, numbers=True),
+    }
 
 
 #: Said when kt00018 has more pages than the one this tool reads.

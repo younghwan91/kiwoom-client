@@ -301,7 +301,7 @@ class DemoConnection:
                 "10": f"{bar.close:09d}",
                 "25": sign_code(bar.change),
                 "11": f"{bar.change:+010d}" if bar.change else f"{0:010d}",
-                "12": f"{bar.change_pct:+013.2f}" if bar.change else "0.00",
+                "12": f"{round(bar.change_pct * 1000):09d}",  # "000001500" is +1.50%
                 "13": f"{bar.volume:012d}",
                 "16": f"{bar.open:09d}",
                 "17": f"{bar.high:09d}",

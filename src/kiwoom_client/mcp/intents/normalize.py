@@ -3,6 +3,7 @@
 Kiwoom sends every value as a string, in several shapes:
 
 - signed and grouped: ``"+70000"``, ``"-1,200"``
+- with a doubled minus on some falling values: ``"--44900"`` is -44900
 - zero-padded, sign first: ``"000000070000"``, ``"-00000001200"``
 - a price whose sign is the *direction* of the move, not a negative price
   (``cur_prc="-70000"`` on a falling stock)
@@ -17,14 +18,14 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?$")
+_NUMBER = re.compile(r"^(?:--|[+-])?\d+(\.\d+)?$")
 
 
 def num(value: Any) -> int | float | None:
     """Kiwoom numeric string → int/float, sign kept; ``None`` if blank or not a number.
 
     ``"+70,000"`` → 70000, ``"-00000001200"`` → -1200, ``"000000070000"`` → 70000,
-    ``"-1.25"`` → -1.25, ``"12.50%"`` → 12.5.
+    ``"-1.25"`` → -1.25, ``"12.50%"`` → 12.5, ``"--44900"`` → -44900.
 
     Args:
         value: A Kiwoom value; ints and floats pass through, bools are rejected.
@@ -39,6 +40,8 @@ def num(value: Any) -> int | float | None:
     text = str(value).strip().replace(",", "").rstrip("%").strip()
     if not _NUMBER.match(text):
         return None
+    if text.startswith("--"):
+        text = text[1:]
     if "." in text:
         return float(text)
     return int(text)

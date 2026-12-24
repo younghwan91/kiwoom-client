@@ -17,11 +17,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+import httpx
+
+from kiwoom_client._errors import KiwoomError
 from kiwoom_client.mcp.intents.portfolio import fetch_portfolio
 from kiwoom_client.mcp.intents.quotes import MAX_STOCKS, fetch_quotes
 from kiwoom_client.mcp.intents.registry import IntentContext, read_only_tool, register
 from kiwoom_client.mcp.intents.resolve import resolve_stock
 from kiwoom_client.mcp.local_tools import LocalTool
+from kiwoom_client.mcp.order_preview import cached_instrument
+from kiwoom_client.stocks import StockListMarket
 from kiwoom_client.tick_size import is_on_tick, round_to_tick, round_up_to_tick
 
 #: Target keys that mean "keep this share in cash" rather than a stock.
@@ -124,18 +129,20 @@ def normalize_weights(raw: dict[str, Any]) -> tuple[dict[str, float], float]:
     return stocks, cash
 
 
-def _limit_price(price: float, side: str) -> int:
+def _limit_price(price: float, side: str, *, stock_ticks: bool = True) -> int:
     """A KRX tick-valid limit price near ``price``.
 
     Args:
         price: Current price (원).
         side: ``buy`` (round down) or ``sell`` (round up).
+        stock_ticks: ``False`` for an ETF/ETN/ELW: the stock tick table does
+            not apply, and a traded price is already on the instrument's tick.
 
     Returns:
         ``price`` itself when already on a tick, else the rounded tick price.
     """
     value = Decimal(str(price))
-    if is_on_tick(value):
+    if not stock_ticks or is_on_tick(value):
         return int(value)
     return int(round_to_tick(value) if side == "buy" else round_up_to_tick(value))
 
@@ -163,6 +170,7 @@ def plan_rebalance(
     cash_buffer: float = 0,
     sell_unlisted: bool = False,
     exchange: str = "KRX",
+    other_ticks: frozenset[str] = frozenset(),
 ) -> Plan:
     """Quantities to trade so each target stock ends near its weight. Pure.
 
@@ -180,6 +188,8 @@ def plan_rebalance(
         cash_buffer: Cash (원) to keep after trading.
         sell_unlisted: Whether to sell holdings not in ``targets``.
         exchange: ``dmst_stex_tp`` put in each ``order_preview_args``.
+        other_ticks: Codes (ETF/ETN/ELW) whose price the stock tick table must
+            not round.
 
     Returns:
         The plan. Sells are capped at the sellable quantity; buys are trimmed,
@@ -232,6 +242,7 @@ def plan_rebalance(
         current_qty = position.qty if position else 0
         weight = targets.get(code, 0.0)
         side_price = price_of[code]
+        stock_ticks = code not in other_ticks
         target_qty = math.floor(weight * investable / side_price)
         row: dict[str, Any] = {
             "code": code,
@@ -253,10 +264,12 @@ def plan_rebalance(
             if qty == 0:
                 plan.holds.append(row)
                 continue
-            row.update(action="sell", qty=qty, price=_limit_price(side_price, "sell"))
+            limit = _limit_price(side_price, "sell", stock_ticks=stock_ticks)
+            row.update(action="sell", qty=qty, price=limit)
             sells.append(row)
         elif delta > 0:
-            row.update(action="buy", qty=delta, price=_limit_price(side_price, "buy"))
+            limit = _limit_price(side_price, "buy", stock_ticks=stock_ticks)
+            row.update(action="buy", qty=delta, price=limit)
             buys.append(row)
         else:
             plan.holds.append(row)
@@ -370,6 +383,12 @@ async def rebalance_plan(
         for h in holdings
     ]
     cash = float(portfolio["totals"].get("cash_d2") or 0)
+    unknown_ticks = None
+    try:
+        # A code alone does not say it is an ETF; the listing does (cached after this).
+        await api.stock_list((StockListMarket.ETF,))
+    except (KiwoomError, httpx.HTTPError) as exc:
+        unknown_ticks = f"ETF 목록을 읽지 못해 ETF 가격도 주식 호가단위로 맞췄습니다: {exc}"
     plan = plan_rebalance(
         positions,
         cash,
@@ -379,7 +398,12 @@ async def rebalance_plan(
         cash_buffer=max(buffer, 0.0),
         sell_unlisted=sell_unlisted,
         exchange=exchange,
+        other_ticks=frozenset(
+            code for code in {*codes, *(p.code for p in positions)} if cached_instrument(api, code)
+        ),
     )
+    if unknown_ticks:
+        plan.warnings.append(unknown_ticks)
     return {
         "sent": False,
         "note": NOTE,

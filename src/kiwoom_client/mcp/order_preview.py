@@ -35,13 +35,15 @@ from kiwoom_client.mcp.orders.checks import market_checks
 from kiwoom_client.mcp.orders.confirm import normalize_params
 from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate, order_facts
 from kiwoom_client.mcp.tools import discover_rest_tools
-from kiwoom_client.stocks import StockCache
+from kiwoom_client.stocks import NAME_MARKETS, StockCache
 from kiwoom_client.tick_size import round_to_tick, tick_size
 
 TOOL_NAME = "order_preview"
 
 _SIDES = {"buy": ("매수", "order_buy_order"), "sell": ("매도", "order_sell_order")}
-_STOCK_CODE = re.compile(r"^[0-9A-Z]{6}$")
+#: A KRX short code (at least one digit, so a six-letter name such as SIMPAC is
+#: looked up), optionally with the A/J/Q prefix Kiwoom puts on it in balances.
+_STOCK_CODE = re.compile(r"^[AJQ]?((?=.*\d)[0-9A-Z]{6})$")
 
 #: ``action`` values. ``new`` (default) is a buy/sell; the others act on an
 #: open order (``order_no``).
@@ -704,8 +706,9 @@ def preview_any(
 async def resolve_stock(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
     """Turn ``stock`` (a name or a code) into ``stk_cd``.
 
-    A 6-character code is used as is (no request). A name needs an exact,
-    unique match (:meth:`AsyncKiwoomAPI.stock_code`, ka10099 — cached).
+    A 6-character code is used as is (no request); ``A005930`` loses its
+    prefix. A name needs an exact, unique match (ka10099 — cached): KOSPI and
+    KOSDAQ first, then ETFs too.
 
     Args:
         api: The server's ``AsyncKiwoomAPI``, or ``None`` without a connection.
@@ -722,14 +725,21 @@ async def resolve_stock(api: Any, arguments: dict[str, Any]) -> dict[str, Any]:
     if arguments.get("stk_cd") not in (None, ""):
         return arguments
     stock = str(arguments.get("stock") or "").strip()
-    if not stock or _STOCK_CODE.match(stock.upper()):
+    if not stock:
         return arguments
+    match = _STOCK_CODE.match(stock.upper())
+    if match:
+        code = match.group(1)
+        return arguments if code == stock.upper() else {**arguments, "stk_cd": code}
     if api is None:
         raise ValueError(
             f"종목명 {stock!r} 을 코드로 바꾸려면 서버 연결이 필요합니다 — 종목코드를 넣으세요"
         )
     try:
-        code = await api.stock_code(stock)
+        try:
+            code = await api.stock_code(stock)
+        except LookupError:  # the listings already read are cached
+            code = await api.stock_code(stock, markets=NAME_MARKETS)
     except LookupError as exc:
         raise ValueError(str(exc)) from exc
     return {**arguments, "stk_cd": code}

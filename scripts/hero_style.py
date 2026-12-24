@@ -30,8 +30,6 @@ from matplotlib import font_manager
 
 from brand_tokens import P  # 색 토큰의 정본은 brand_tokens.py
 
-SERIES = ["blue", "amber", "green", "violet"]  # 범주 색 고정 순서
-
 
 def _font():
     """시스템 글꼴 파일을 직접 등록한다 (matplotlib 캐시가 OTF 를 놓치는 경우 대비)."""

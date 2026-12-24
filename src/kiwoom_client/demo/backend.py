@@ -1133,13 +1133,15 @@ class DemoBackend:
 
         Raises:
             DemoRefusal: If the price is missing (0 or less), outside the daily
-                limits, or not a multiple of its tick.
+                limits, or (stocks only) not a multiple of its tick.
         """
         upper, lower = self.market.limits(code)
         if price <= 0:
             raise DemoRefusal("지정가 주문은 주문단가(ord_uv)가 필요합니다")
         if not lower <= price <= upper:
             raise DemoRefusal(f"주문단가가 하한가({lower:,})~상한가({upper:,}) 밖입니다: {price:,}")
+        if self._require_stock(code).market == "8":  # an ETF: not on the stock tick table
+            return
         if price % int(tick_size(price)):
             raise DemoRefusal(
                 f"호가단위({int(tick_size(price))}원)에 맞지 않는 단가입니다: {price:,}"
