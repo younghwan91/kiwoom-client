@@ -31,6 +31,7 @@ import inspect
 import json
 import logging
 import random
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Literal
 
@@ -41,6 +42,9 @@ from kiwoom_client._errors import KiwoomError, parse_error_code
 from kiwoom_client.config import SERVERS, WEBSOCKET
 
 logger = logging.getLogger(__name__)
+
+# While LOGIN keeps being refused, ask for another token only this often (seconds).
+REISSUE_COOLDOWN = 600.0
 
 # The websockets library logs every frame at DEBUG — LOGIN carries the token.
 # Its own logger, held at INFO, keeps the token out of an app-wide DEBUG log.
@@ -219,9 +223,10 @@ class KiwoomWebSocket:
             hosts, port 10000), whose items are :func:`us_item` maps.
             Ignored for the URL when ``ws_url`` is given. 실서버 미검증 for ``"us"``.
         token_refresher: Async callable that takes the refused token and
-            returns a new one. Used at most once per :meth:`connect` or
-            outage, and only when the server refuses LOGIN because of the
-            token (``return_code`` 3, or 8003/8005/8103 in the message) —
+            returns a new one. Used once per :meth:`connect` or outage (again
+            after ``REISSUE_COOLDOWN`` seconds of refusals), and only when the
+            server refuses LOGIN because of the token (``return_code`` 3, or
+            8003/8005/8103 in the message) —
             ``token_provider`` alone keeps returning a token that was revoked
             elsewhere until its recorded expiry. ``api.create_websocket()``
             passes the client's token refresh.
@@ -280,8 +285,9 @@ class KiwoomWebSocket:
         self._registered: dict[tuple[str, str, str], Item] = {}
         # Reconnect attempts since a frame last arrived; drives the backoff.
         self._reconnect_attempts = 0
-        # A refused token was already replaced since the last connect()/frame.
-        self._token_refreshed = False
+        # When a refused token was last replaced (time.monotonic()); None since
+        # connect() or a received frame.
+        self._token_reissued_at: float | None = None
         self._running = False
         # Bumped by disconnect(), so a listen() still sleeping in its backoff
         # does not come back to life when connect()/listen() are called again.
@@ -307,7 +313,7 @@ class KiwoomWebSocket:
             KiwoomWebSocketError: If the server rejects the token or does not
                 answer LOGIN within ``login_timeout`` seconds.
         """
-        self._token_refreshed = False
+        self._token_reissued_at = None
         try:
             await self._open()
         except BaseException:
@@ -320,7 +326,8 @@ class KiwoomWebSocket:
         """Refresh the token if a provider is set, connect and log in.
 
         When the server refuses the token itself, ``token_refresher`` replaces
-        it and LOGIN is tried once more — once per connect() or outage.
+        it and LOGIN is tried once more. If that one is refused too, the next
+        replacement waits ``REISSUE_COOLDOWN`` seconds.
 
         Args:
             generation: For a reconnect, the listener's generation: once
@@ -335,10 +342,12 @@ class KiwoomWebSocket:
         try:
             await self._dial(generation)
         except KiwoomWebSocketError as exc:
-            if not exc.token_rejected or self.token_refresher is None or self._token_refreshed:
+            last = self._token_reissued_at
+            waiting = last is not None and time.monotonic() - last < REISSUE_COOLDOWN
+            if not exc.token_rejected or self.token_refresher is None or waiting:
                 raise
             logger.warning("WebSocket LOGIN refused the token. Reissuing it once...")
-            self._token_refreshed = True
+            self._token_reissued_at = time.monotonic()
             self.access_token = await self.token_refresher(self.access_token)
             await self._dial(generation)
 
@@ -685,7 +694,7 @@ class KiwoomWebSocket:
             # A frame arrived, so the connection works: the next drop starts
             # the backoff from the beginning again.
             self._reconnect_attempts = 0
-            self._token_refreshed = False
+            self._token_reissued_at = None
             try:
                 data = json.loads(raw)
             except (TypeError, ValueError):

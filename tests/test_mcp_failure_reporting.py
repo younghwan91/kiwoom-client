@@ -10,6 +10,7 @@ import json
 
 import httpx
 import pytest
+import websockets
 
 from kiwoom_client import AsyncKiwoomAPI
 from kiwoom_client.mcp.condition_search_session import ConditionSearchSession
@@ -123,6 +124,20 @@ class TestErrorsReachTheAgent:
         app, _ = build_server(api, allow_live_orders=False, session=session)
         text = await refused(app, "condition_search_condition_list", {})
         assert "로그인 실패" in text
+
+    @pytest.mark.parametrize(
+        "error",
+        [ConnectionRefusedError(111, "Connect call failed"), websockets.InvalidHandshake("503")],
+        ids=lambda e: type(e).__name__,
+    )
+    async def test_websocket_that_cannot_connect(self, api, error):
+        async def connect():
+            raise error
+
+        session = ConditionSearchSession(connect=connect)
+        app, _ = build_server(api, allow_live_orders=False, session=session)
+        text = await refused(app, "condition_search_condition_list", {})
+        assert "키움 서버 통신 실패" in text and type(error).__name__ in text
 
     async def test_failed_name_lookup_says_nothing_was_sent(self, httpx_mock, api):
         httpx_mock.add_exception(httpx.ReadTimeout("slow"), url=STKINFO, is_reusable=True)

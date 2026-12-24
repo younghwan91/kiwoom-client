@@ -17,12 +17,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+import httpx
+
+from kiwoom_client._errors import KiwoomError
 from kiwoom_client.mcp.intents.portfolio import fetch_portfolio
 from kiwoom_client.mcp.intents.quotes import MAX_STOCKS, fetch_quotes
 from kiwoom_client.mcp.intents.registry import IntentContext, read_only_tool, register
 from kiwoom_client.mcp.intents.resolve import resolve_stock
 from kiwoom_client.mcp.local_tools import LocalTool
 from kiwoom_client.mcp.order_preview import cached_instrument
+from kiwoom_client.stocks import StockListMarket
 from kiwoom_client.tick_size import is_on_tick, round_to_tick, round_up_to_tick
 
 #: Target keys that mean "keep this share in cash" rather than a stock.
@@ -379,6 +383,12 @@ async def rebalance_plan(
         for h in holdings
     ]
     cash = float(portfolio["totals"].get("cash_d2") or 0)
+    unknown_ticks = None
+    try:
+        # A code alone does not say it is an ETF; the listing does (cached after this).
+        await api.stock_list((StockListMarket.ETF,))
+    except (KiwoomError, httpx.HTTPError) as exc:
+        unknown_ticks = f"ETF 목록을 읽지 못해 ETF 가격도 주식 호가단위로 맞췄습니다: {exc}"
     plan = plan_rebalance(
         positions,
         cash,
@@ -392,6 +402,8 @@ async def rebalance_plan(
             code for code in {*codes, *(p.code for p in positions)} if cached_instrument(api, code)
         ),
     )
+    if unknown_ticks:
+        plan.warnings.append(unknown_ticks)
     return {
         "sent": False,
         "note": NOTE,

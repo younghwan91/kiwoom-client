@@ -111,6 +111,22 @@ class TestRejectedToken:
             await ws.disconnect()
             await asyncio.wait_for(listener, 2.0)
 
+    async def test_a_refused_replacement_is_replaced_after_the_cooldown(self, monkeypatch):
+        """새 토큰까지 거부돼도(다른 프로세스의 캐시 등) 영영 멈추지 않는다."""
+        monkeypatch.setattr("kiwoom_client.websocket.REISSUE_COOLDOWN", 0.05, raising=False)
+        async with RejectingServer(accepted={"t1"}) as server:
+            reissued: list[str] = []
+            ws = self._socket(server, reissued)
+            await ws.connect()
+            listener = asyncio.create_task(ws.listen())
+            server.accepted = {"t3"}
+            for conn in list(server._conns):
+                await conn.close()
+            await _until(lambda: server.tokens[-1] == "t3")
+            assert reissued == ["t1", "t2"]
+            await ws.disconnect()
+            await asyncio.wait_for(listener, 2.0)
+
     async def test_first_connect_also_replaces_a_dead_cached_token(self):
         async with RejectingServer(accepted={"t2"}) as server:
             reissued: list[str] = []

@@ -15,7 +15,7 @@ from kiwoom_client.demo.backend import DemoBackend, DemoRefusal
 from kiwoom_client.mcp import cli as mcp_cli
 from kiwoom_client.mcp import server as server_module
 from kiwoom_client.mcp.doctor import ERROR, diagnose
-from kiwoom_client.mcp.intents.rebalance import Position, plan_rebalance
+from kiwoom_client.mcp.intents.rebalance import Position, plan_rebalance, rebalance_plan
 from kiwoom_client.mcp.intents.resolve import resolve_stock as resolve_for_intents
 from kiwoom_client.mcp.order_preview import cached_instrument
 from kiwoom_client.mcp.order_preview import resolve_stock as resolve_for_orders
@@ -70,6 +70,17 @@ def test_rebalance_leaves_an_etf_price_off_the_stock_tick_table():
     (as_stock,) = plan_rebalance(held, 0, **kwargs).orders
     (as_etf,) = plan_rebalance(held, 0, **kwargs, other_ticks=frozenset({ETF})).orders
     assert (as_stock["price"], as_etf["price"]) == (36900, 36855)
+
+
+@pytest.mark.parametrize("target", ["KODEX 200", ETF])
+async def test_rebalance_plan_knows_an_etf_given_by_code(target, monkeypatch):
+    async def quotes(_api, codes):
+        return {code: {"price": 36855, "name": code} for code in codes}
+
+    monkeypatch.setattr("kiwoom_client.mcp.intents.rebalance.fetch_quotes", quotes)
+    async with AsyncKiwoomAPI.demo() as api:
+        plan = await rebalance_plan(api, {target: 0.5})
+    assert [o["price"] for o in plan["orders"] if o["code"] == ETF] == [36855]
 
 
 def test_demo_accepts_an_etf_price_off_the_stock_tick_table():

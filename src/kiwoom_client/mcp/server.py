@@ -16,6 +16,7 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 import httpx
+import websockets
 from mcp import types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
@@ -282,9 +283,16 @@ def build_server(
         """
         try:
             result = await call_listed_tool(params.name, params.arguments or {})
-        except (KiwoomError, ConditionSearchTimeout, ValueError, httpx.HTTPError) as exc:
+        except (
+            KiwoomError,
+            ConditionSearchTimeout,
+            ValueError,
+            httpx.HTTPError,
+            OSError,  # the WebSocket port refused, DNS failed ...
+            websockets.WebSocketException,
+        ) as exc:
             text = str(exc)
-            if isinstance(exc, httpx.HTTPError):
+            if isinstance(exc, (httpx.HTTPError, OSError, websockets.WebSocketException)):
                 text = f"키움 서버 통신 실패({type(exc).__name__}): {exc}"
             if demo:
                 text = f"[데모] {text}"
