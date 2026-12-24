@@ -13,6 +13,7 @@ import pytest
 
 from kiwoom_client import AsyncKiwoomAPI
 from kiwoom_client.mcp.condition_search_session import ConditionSearchSession
+from kiwoom_client.mcp.intents.orders import get_orders
 from kiwoom_client.mcp.intents.portfolio import HOLDINGS_KEY
 from kiwoom_client.mcp.intents.rebalance import Position, normalize_weights, plan_rebalance
 from kiwoom_client.mcp.orders.gate import OrderCall, OrderGate
@@ -141,6 +142,17 @@ class TestCutOffLists:
         cut = await ok(app, "get_orders", {"count": 2})
         assert (cut["count"], cut["more_available"]) == (2, True)
         assert (await ok(app, "get_orders", {"count": 3}))["more_available"] is False
+
+    async def test_get_orders_says_more_when_kiwoom_has_a_next_page(self):
+        class Account:
+            async def unfilled_orders(self, **_):
+                rows = [{"ord_no": str(i), "stk_cd": "005930", "oso_qty": "1"} for i in (1, 2)]
+                return {"return_code": 0, "oso": rows, "cont-yn": "Y", "next-key": "k"}
+
+        class Api:
+            account = Account()
+
+        assert (await get_orders(Api(), count=2))["more_available"] is True
 
     async def test_account_summary_says_more_pages_exist(self, httpx_mock, api):
         page = {"return_code": 0, HOLDINGS_KEY: [{"stk_cd": "A005930", "rmnd_qty": "1"}]}
