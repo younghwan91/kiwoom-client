@@ -1,0 +1,1 @@
+- MCP 도구가 네트워크·WebSocket·토큰 오류를 "Internal server error" 대신 원인과 함께 돌려줍니다. `place_order` 의 종목 조회가 실패하면 전송하지 않았다고 알리고, `watch` 는 거부된 실시간 등록을 "체결 없음" 이 아니라 오류로 알립니다 (#243)

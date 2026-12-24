@@ -204,7 +204,8 @@ async def watch(
 
     Raises:
         ValueError: no session, no or too many stocks, a stock that can't be
-            resolved, or a bad ``seconds``/``until``.
+            resolved, a bad ``seconds``/``until``, or Kiwoom refusing the
+            real-time registration.
     """
     if session is None:
         raise ValueError("이 서버에는 WebSocket 세션이 없어 실시간 감시를 할 수 없습니다")
@@ -232,6 +233,11 @@ async def watch(
                 item = await asyncio.wait_for(queue.get(), remaining)
             except asyncio.TimeoutError:
                 break
+            if item.get("trnm") == "REG":
+                raise ValueError(
+                    "키움이 실시간 등록을 거부했습니다: "
+                    f"return_code={item.get('return_code')} {item.get('return_msg') or ''}".rstrip()
+                )
             code = stock_code(item.get("item"))
             values = item.get("values")
             if code not in stats or not isinstance(values, dict):

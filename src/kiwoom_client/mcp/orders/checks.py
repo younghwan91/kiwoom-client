@@ -30,6 +30,7 @@ import httpx
 
 from kiwoom_client.base import KiwoomAPIError
 from kiwoom_client.mcp.intents.normalize import price as to_price
+from kiwoom_client.mcp.intents.normalize import stock_code
 
 #: A limit price within this many percent of 상한가/하한가 gets a warning.
 NEAR_LIMIT_PCT = Decimal("2")
@@ -197,13 +198,16 @@ async def _sellable(api: Any, stk_cd: str, qty: int, exchange: str, out: CheckRe
         exchange: ``dmst_stex_tp`` for the balance lookup.
         out: Result to add facts, errors or warnings to.
     """
+    if exchange not in ("KRX", "NXT"):  # kt00018 has no SOR; KRX lists the same holdings
+        exchange = "KRX"
     try:
         resp = await api.account.evaluation_balance_detail(qry_tp="1", dmst_stex_tp=exchange)
     except (KiwoomAPIError, httpx.HTTPError) as exc:
         out.warnings.append(f"매도가능수량 확인 실패(kt00018): {exc} — 검사하지 못했습니다")
         return
     rows = [r for r in resp.get("acnt_evlt_remn_indv_tot") or [] if isinstance(r, dict)]
-    held = [r for r in rows if str(r.get("stk_cd", "")).strip().lstrip("A") == stk_cd]
+    # kt00018 prefixes the code with its kind: A stock, J ELW, Q ETN.
+    held = [r for r in rows if stock_code(r.get("stk_cd")) == stock_code(stk_cd)]
     if not held:
         if rows and resp.get("cont-yn") != "Y" and resp.get("cont_yn") != "Y":
             out.errors.append(f"{stk_cd} 를 보유하고 있지 않습니다(kt00018 잔고)")

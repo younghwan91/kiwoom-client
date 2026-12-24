@@ -131,6 +131,10 @@ async def stock_snapshot(api: Any, stk_cd: str) -> dict[str, Any]:
     return {"source": "ka10001 주식기본정보요청", **_pick(resp, _SNAPSHOT_FIELDS, numbers=True)}
 
 
+#: Said when kt00018 has more pages than the one this tool reads.
+MORE_HOLDINGS = "보유 종목 첫 쪽만 담았습니다 — 전체는 get_portfolio (totals 는 계좌 전체)"
+
+
 async def account_summary(api: Any, dmst_stex_tp: str) -> dict[str, Any]:
     """Serve ``account_summary``: account totals and holdings (kt00018, first page).
 
@@ -140,7 +144,8 @@ async def account_summary(api: Any, dmst_stex_tp: str) -> dict[str, Any]:
 
     Returns:
         ``{"source", "totals", "holdings_count", "holdings"}`` with Kiwoom
-        field ids as keys and numbers converted.
+        field ids as keys and numbers converted; plus ``more_available: True``
+        and a ``note`` when Kiwoom has further pages of holdings.
     """
     resp = await api.account.evaluation_balance_detail(qry_tp="1", dmst_stex_tp=dmst_stex_tp)
     holdings = [
@@ -148,10 +153,12 @@ async def account_summary(api: Any, dmst_stex_tp: str) -> dict[str, Any]:
         for row in resp.get("acnt_evlt_remn_indv_tot") or []
         if isinstance(row, dict)
     ]
+    more = resp.get("cont-yn") == "Y"
     return {
         "source": "kt00018 계좌평가잔고내역요청 (합산)",
         "totals": _pick(resp, _ACCOUNT_TOTAL_FIELDS, numbers=True),
         "holdings_count": len(holdings),
+        **({"more_available": True, "note": MORE_HOLDINGS} if more else {}),
         "holdings": holdings,
     }
 

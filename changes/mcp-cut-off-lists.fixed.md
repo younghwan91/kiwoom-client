@@ -1,0 +1,1 @@
+- `get_orders` 가 `more_available` 로 목록이 잘렸는지 알립니다. `account_summary`·`get_portfolio` 는 읽지 못한 보유 종목이 남으면 표시하고, `rebalance_plan` 은 그때 계획을 세우지 않습니다 (#243)

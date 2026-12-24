@@ -166,3 +166,19 @@ async def test_without_a_session_it_refuses():
     app, _specs = build_server(api=None, allow_live_orders=False)
     is_error, text = await call(app, "watch", {"stocks": ["005930"]})
     assert is_error is True and "WebSocket" in text
+
+
+async def test_refused_registration_is_an_error_not_silence(monkeypatch):
+    class RefusingServer(FakeRealtimeServer):
+        async def _handler(self, conn) -> None:
+            with contextlib.suppress(websockets.ConnectionClosed):
+                async for raw in conn:
+                    msg = json.loads(raw)
+                    code = 105 if msg["trnm"] == "REG" else 0
+                    reply = {"trnm": msg["trnm"], "return_code": code, "return_msg": "등록 실패"}
+                    await conn.send(json.dumps(reply))
+
+    async with RefusingServer([]) as server, _app(server) as app:
+        is_error, text = await call(app, "watch", {"stocks": ["005930"], "seconds": 30})
+    assert is_error is True
+    assert "105" in text and "등록 실패" in text
