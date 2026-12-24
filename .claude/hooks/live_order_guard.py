@@ -6,7 +6,7 @@
 그대로 실주문이 나간다. 라이브러리 가드(`KIWOOM_MCP_ALLOW_LIVE_ORDERS`)는 MCP 경로에만 있다.
 
 막는 것: 코드를 실행하는 Bash 명령 중, 명령 본문이나 명령이 가리키는 .py 파일에
-  (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, /api/dostk/(crd)ordr,
+  (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, 금현물 kt50000~kt50003, /api/dostk/(crd)ordr,
       미국주식 ust200xx·/api/us/ordr, 환전 신청 request_exchange·ust31302) 또는
       토큰 폐기(logout(, revoke_token, /oauth2/revoke) 가 있고
   (2) 키를 불러오는 흔적(.env·--env-file·KIWOOM_APP_KEY·--profile·from_profile·from_keychain)
@@ -26,7 +26,7 @@ import sys
 
 ORDER = re.compile(
     r"\b(?:(?:gold_spot_|margin_)?(?:buy|sell|modify|cancel)_order)\b"
-    r"|\bkt1000[0-9]\b|/api/dostk/(?:crd)?ordr\b"
+    r"|\bkt1000[0-9]\b|\bkt5000[0-3]\b|/api/dostk/(?:crd)?ordr\b"
     r"|\bust200[0-9]{2}\b|/api/us/ordr\b|\brequest_exchange\b|\bust31302\b"
     r"|\blogout\s*\(|\brevoke_token\b|/oauth2/revoke\b"
     # MCP 도구 이름(order_buy_order 는 `_` 때문에 위 \b 에 안 걸린다)과 서버를 직접 조립하는 코드.

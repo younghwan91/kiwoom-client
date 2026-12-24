@@ -27,8 +27,10 @@ from kiwoom_client.mcp.demo import ENV_VAR as DEMO_ENV_VAR
 from kiwoom_client.mcp.demo import demo_from_env
 from kiwoom_client.mcp.guard import ENV_VAR as LIVE_ORDERS_ENV_VAR
 from kiwoom_client.mcp.guard import READ_ONLY_ENV, order_tools_allowed, read_only
+from kiwoom_client.mcp.masking import mask_from_env
 from kiwoom_client.mcp.modes import ENV_VAR as MODE_ENV_VAR
 from kiwoom_client.mcp.modes import parse_mode
+from kiwoom_client.mcp.orders.policy import OrderPolicy
 from kiwoom_client.mcp.response_size import ENV_VAR as MAX_ROWS_ENV_VAR
 from kiwoom_client.mcp.response_size import parse_max_rows
 from kiwoom_client.mcp.spec_only import ENV_VAR as SPEC_ONLY_ENV_VAR
@@ -361,6 +363,8 @@ def diagnose(
     is_mock = settings["is_mock"] or demo  # demo orders are paper trades
     try:
         locked = read_only(dict(env))
+        OrderPolicy.from_env(is_mock=is_mock, env=env)  # the server refuses to start on these
+        mask_from_env(env)
     except ValueError as exc:
         report.add(ERROR, str(exc))
         return report
@@ -411,7 +415,7 @@ def diagnose(
                 creds = resolve_profile(profile.name, path=default_profiles_path(env))
                 app_key, app_secret = creds.app_key, creds.app_secret
             else:
-                app_key, app_secret = env[ENV_APP_KEY], env[ENV_APP_SECRET]
+                app_key, app_secret = env[ENV_APP_KEY].strip(), env[ENV_APP_SECRET].strip()
             asyncio.run(issue_token(app_key, app_secret, is_mock=is_mock))
         except Exception as exc:  # report any failure; the message never holds the keys
             report.add(ERROR, f"인증: 토큰 발급 실패 — {type(exc).__name__}: {exc}")

@@ -28,7 +28,11 @@ __all__ = ["DEFAULT_MARKETS", "StockCache", "pick_stock_code", "search_stocks"]
 #: Markets fetched by default: 코스피, 코스닥.
 DEFAULT_MARKETS: tuple[StockListMarket, ...] = (StockListMarket.KOSPI, StockListMarket.KOSDAQ)
 
-STOCK_LIST_URL = "/api/dostk/stkinfo"
+#: Markets the CLI and the MCP tools search for a name someone typed: also ETF.
+#: ``find_stock()``/``stock_code()`` keep :data:`DEFAULT_MARKETS`.
+NAME_MARKETS: tuple[StockListMarket, ...] = (*DEFAULT_MARKETS, StockListMarket.ETF)
+
+STOCK_LIST_URL ="/api/dostk/stkinfo"
 STOCK_LIST_API_ID = "ka10099"
 STOCK_LIST_KEY = "list"
 

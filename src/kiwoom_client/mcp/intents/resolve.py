@@ -15,9 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kiwoom_client.mcp.intents.normalize import stock_code
-
-#: ka10099 mrkt_tp values searched for names: 코스피, 코스닥, ETF.
-NAME_MARKETS: tuple[str, ...] = ("0", "10", "8")
+from kiwoom_client.stocks import NAME_MARKETS
 
 #: How many candidates an ambiguity error lists.
 MAX_CANDIDATES = 8
