@@ -12,7 +12,7 @@ HTS(영웅문)에서 만들어 저장한 **조건식**으로 종목을 검색하
 
 응답 모양(공식 스펙):
 
-- `CNSRLST` → `data`: `[{"seq": ..., "name": ...}, ...]`
+- `CNSRLST` → `data`: `[{"seq": ..., "name": ...}, ...]` — 명세는 이렇지만 `[["0", "조건식 이름"], ...]` 처럼 쌍으로 올 수도 있어(데모가 그렇습니다) 아래 코드는 둘 다 받습니다
 - `CNSRREQ`(실시간) → 처음 한 번 `data`: `[{"jmcode": "A005930"}, ...]` — 종목코드 앞에 접두어 1자리(A 주식 · J ELW · Q ETN)
 - 이후 편입·이탈은 `REAL` 프레임으로 오고, 항목의 `values` 에 `841` 일련번호 · `9001` 종목코드 · `843` 삽입삭제 구분(`I` 편입 / `D` 이탈) · `20` 체결시간 이 들어 있습니다.
 
@@ -26,6 +26,12 @@ CONDITION_NAME = "내 조건식"  # HTS 에 저장한 조건식 이름
 members: set[str] = set()
 
 
+def seq_and_name(entry) -> tuple[str, str]:
+    if isinstance(entry, dict):
+        return entry["seq"], entry["name"]
+    return entry[0], entry[1]
+
+
 async def main():
     api = KiwoomAPI.from_env(is_mock=True)
     ws = api.create_websocket()
@@ -34,14 +40,15 @@ async def main():
     found = asyncio.get_running_loop().create_future()
 
     def on_list(frame: dict) -> None:
-        names = {c["name"]: c["seq"] for c in frame.get("data") or []}
+        pairs = [seq_and_name(entry) for entry in frame.get("data") or []]
+        names = {name: seq for seq, name in pairs}
         print("조건식:", list(names))
         if not found.done():
             found.set_result(names.get(CONDITION_NAME))
 
     def on_result(frame: dict) -> None:
         for row in frame.get("data") or []:
-            members.add(row["jmcode"])
+            members.add(row.get("jmcode") or row["9001"])
         print("처음 결과", len(members), "종목")
 
     def on_frame(frame: dict) -> None:

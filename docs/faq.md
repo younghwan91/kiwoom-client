@@ -77,13 +77,14 @@ print(spec.get("ka10081").required_fields)  # 필수 요청 필드
 `kiwoom_client.codes.exchange_stock_code("005930", "NXT")` 가 만들어 줍니다. 모의투자는 KRX 만 됩니다.
 
 **Q. 해외주식은요?**
-이 라이브러리는 국내주식 API(REST 182개 + 조건검색 + 실시간)만 감쌉니다. 금현물 시세·주문 TR 은 들어 있습니다.
+미국주식 REST 121개(`api.us.*`)와 미국주식 실시간·조건검색(`create_websocket(market="us")`)이 있습니다. 공식 명세대로 만들었고
+실서버로는 아직 확인하지 않았습니다. MCP 서버는 국내주식 TR 만 도구로 냅니다. 금현물 시세·주문 TR 도 들어 있습니다.
 
 ## 주문과 안전
 
 **Q. 주문 코드를 돌려도 안전한가요?**
-`is_mock=True` 면 모의투자 서버라 실제 체결이 없습니다. `is_mock=False`(기본값)의 `api.order.*` · `api.credit_order.*` 는
-**실계좌에 그대로 주문을 냅니다.** 파이썬 API 에는 이를 막는 장치가 없으니 실전에서는 수량·가격을 한 번 더 확인하는 코드를 두세요.
+`is_mock=True` 면 모의투자 서버라 실제 체결이 없습니다. `is_mock=False`(기본값)의 `api.order.*` · `api.credit_order.*` · `api.us.order.*` 는
+**실계좌에 그대로 주문을 내고**, 환전 신청(`api.us.currency_exchange.request_exchange`)도 그대로 처리됩니다. 파이썬 API 에는 이를 막는 장치가 없으니 실전에서는 수량·가격을 한 번 더 확인하는 코드를 두세요.
 
 **Q. 지정가 주문이 거부돼요.**
 가격이 호가단위의 배수가 아니면 거부되거나 다른 가격이 됩니다. `round_to_tick()` 으로 맞추세요 — [지정가 주문 레시피](cookbook/limit-order.md).

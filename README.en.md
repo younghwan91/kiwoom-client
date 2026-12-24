@@ -85,7 +85,7 @@ pip install 'kiwoom-client[mcp]'       # adds the MCP server
 pip install 'kiwoom-client[keychain]'  # read keys saved by kiwoomcli setup
 ```
 
-- **`.env` and environment variables**: Put `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET`, and `KIWOOM_IS_MOCK=true` in `.env` (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) so `KiwoomAPI.from_env(".env", is_mock=True)`, the `kiwoom` CLI, and the MCP server share the same keys.
+- **`.env` and environment variables**: Put `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET`, and `KIWOOM_IS_MOCK=true` in `.env` (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) and read it with `KiwoomAPI.from_env(".env", is_mock=True)` or `kiwoom --env-file .env`. The file is never picked up on its own; give the MCP server its keys through the client config's `env` block or a profile (below).
 - **Named account profiles**: Register accounts with `kiwoom profiles add paper --env-file ... --mock` and select them via `KiwoomAPI.from_profile("paper", is_mock=True)`, `kiwoom --profile paper`, or `kiwoom-client-mcp --profile paper` ([profiles guide](https://younghwan91.github.io/kiwoom-client/en/api-key/#several-accounts-profiles)).
 - **Read-only CLI and diagnostics**: Query quotes with `kiwoom --env-file .env --mock quote 삼성전자` and check MCP setup with `uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp doctor`.
 

@@ -87,7 +87,7 @@ pip install 'kiwoom-client[mcp]'       # MCP 서버 포함
 pip install 'kiwoom-client[keychain]'  # kiwoomcli setup 으로 저장한 키 읽기
 ```
 
-- **`.env`와 환경변수**: 작업 폴더에 `.env`([`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example))를 두고 `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET`, `KIWOOM_IS_MOCK=true`를 넣으면 `KiwoomAPI.from_env(".env", is_mock=True)`와 `kiwoom` CLI·MCP 서버가 함께 읽습니다.
+- **`.env`와 환경변수**: 작업 폴더에 `.env`([`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example))를 두고 `KIWOOM_APP_KEY`, `KIWOOM_APP_SECRET`, `KIWOOM_IS_MOCK=true`를 넣으면 `KiwoomAPI.from_env(".env", is_mock=True)`와 `kiwoom --env-file .env`가 읽습니다. 파일을 저절로 찾아 읽지는 않으며, MCP 서버에는 클라이언트 설정의 `env`나 아래 프로필로 키를 넘깁니다.
 - **여러 계좌 프로필**: `kiwoom profiles add paper --env-file ... --mock`으로 계좌별 프로필을 등록하고 `KiwoomAPI.from_profile("paper", is_mock=True)`, `kiwoom --profile paper`, `kiwoom-client-mcp --profile paper`로 골라 씁니다([프로필 안내](https://younghwan91.github.io/kiwoom-client/api-key/#계좌가-여럿이면-프로필)).
 - **조회 CLI와 설정 점검**: `kiwoom --env-file .env --mock quote 삼성전자`로 시세를 확인하고, `uvx --from 'kiwoom-client[mcp]' kiwoom-client-mcp doctor`로 MCP 설정을 점검합니다.
 

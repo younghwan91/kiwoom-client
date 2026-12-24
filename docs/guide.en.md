@@ -190,7 +190,8 @@ Endpoints with large result sets return paginated data (`cont-yn="Y"`). `request
 ```python
 all_data = api.request_all(
     "/api/dostk/acnt", "ka10076",
-    data_key="filled_list",  # key name of list items in response
+    {"qry_tp": "0", "sell_tp": "0", "stex_tp": "0"},
+    data_key="cntr",  # key name of list items in response
 )
 ```
 
@@ -198,7 +199,11 @@ Pass the endpoint method instead to get the rows lazily, one at a time — the l
 (`api.paginate()` yields whole pages; see the [pagination cookbook](cookbook/pagination.md)).
 
 ```python
-for row in api.paginate_rows(api.chart.stock_daily_chart, stk_cd="005930", max_pages=10):
+for row in api.paginate_rows(
+    api.chart.stock_daily_chart,
+    stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1",
+    max_pages=10,
+):
     print(row["dt"], row["cur_prc"])
 ```
 
@@ -272,7 +277,7 @@ pip install 'kiwoom-client[keychain]'  # read keys saved by kiwoomcli setup
 uv add kiwoom-client                   # if you use uv
 ```
 
-Keep a `.env` in your working folder (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) so scripts, the CLI, and the MCP server share the same keys:
+Keep a `.env` in your working folder (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) and read it with `from_env(".env")` in Python or `--env-file .env` on the CLI. It is never picked up on its own. Give the MCP server its keys through the client config's `env` block or a [profile](api-key.md#several-accounts-profiles).
 
 ```bash
 kiwoom --demo quote 삼성전자                              # a quote on synthetic data, no key

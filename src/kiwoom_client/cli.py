@@ -5,7 +5,7 @@
     kiwoom quote 005930              # 현재가·등락률·거래량
     kiwoom quote 삼성전자 --mock     # 이름도 된다 (ka10099 로 코드 찾기)
     kiwoom chart 005930 --daily -n 10
-    kiwoom chart 005930 --minute 5
+    kiwoom chart 005930 --minute --scope 5
     kiwoom balance                   # 계좌평가잔고 (kt00018)
     kiwoom find 하이닉스
     kiwoom endpoints 체결            # 어떤 메서드가 어떤 TR 인지 (키 필요 없음)

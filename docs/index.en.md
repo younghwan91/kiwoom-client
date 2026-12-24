@@ -42,7 +42,7 @@ hide:
 
     ---
 
-    Against a live (실전투자) account the 12 order tools are **not even registered** until you set
+    Against a live (실전투자) account the 15 order tools are **not even registered** until you set
     `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true`. The agent never learns they exist.
 
 </div>

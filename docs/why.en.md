@@ -88,7 +88,7 @@ Only things you can check in the code and tests.
   [guide](guide.en.md#sharing-the-token-across-processes)).
 - **Real-time fields by name.** `ws.on("0B", cb, named=True)` gives you `values["현재가"]` (current price) instead of
   `values["10"]`.
-- **Agents never see live orders by default.** On the live server the built-in MCP server does **not register** its 12
+- **Agents never see live orders by default.** On the live server the built-in MCP server does **not register** its 15
   order tools until `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true`. On the mock server they are always available.
   If you use Kiwoom's official MCP server or plugin and also want the order *content* checked (amount and quantity caps,
   market buys, repeated submits, daily counts), pair it with the same author's Claude Code hook
@@ -107,7 +107,7 @@ Only things you can check in the code and tests.
   maintenance notice). kiwoom-client's MCP server is local stdio only.
 - You want **attribute-style response models**: look at kiwoompy. kiwoom-client returns Kiwoom's JSON as dicts and
   converts on request with `to_dataframe()`.
-- You want **tools maintained by Kiwoom itself**, or the **US-stock APIs**: use the [official repository](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) and `kwcli` (or kiwoom-cli, which wraps 29 US-stock APIs). kiwoom-client wraps the domestic (Korean) REST API only.
+- You want **tools maintained by Kiwoom itself**: use the [official repository](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) and `kwcli`. kiwoom-client also has 121 US-stock REST endpoints (`api.us.*`), not yet checked against the live server.
 - You depend on something **only OpenAPI+ has**: you may still need an OCX wrapper such as pykiwoom.
 - You are on **Python 3.8 or 3.9**: kiwoom-client needs 3.10+.
 

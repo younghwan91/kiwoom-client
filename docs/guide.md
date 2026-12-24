@@ -220,7 +220,8 @@ await ws.listen()
 ```python
 all_data = api.request_all(
     "/api/dostk/acnt", "ka10076",
-    data_key="filled_list",  # 응답에서 리스트 데이터의 키 이름
+    {"qry_tp": "0", "sell_tp": "0", "stex_tp": "0"},
+    data_key="cntr",  # 응답에서 리스트 데이터의 키 이름
 )
 ```
 
@@ -228,7 +229,11 @@ all_data = api.request_all(
 (`api.paginate()` 는 쪽 단위, 자세한 것은 [연속조회 쿡북](cookbook/pagination.md)).
 
 ```python
-for row in api.paginate_rows(api.chart.stock_daily_chart, stk_cd="005930", max_pages=10):
+for row in api.paginate_rows(
+    api.chart.stock_daily_chart,
+    stk_cd="005930", base_dt="20260326", upd_stkpc_tp="1",
+    max_pages=10,
+):
     print(row["dt"], row["cur_prc"])
 ```
 
@@ -302,7 +307,8 @@ pip install 'kiwoom-client[keychain]'  # kiwoomcli setup 으로 저장한 키 �
 uv add kiwoom-client                   # uv 프로젝트
 ```
 
-작업 폴더에 `.env` 를 두면([`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example) 참고) 환경변수와 CLI·MCP 서버가 같은 키를 씁니다.
+작업 폴더에 `.env` 를 두고([`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example) 참고) 파이썬에서는 `from_env(".env")`, CLI 에서는 `--env-file .env` 로 읽습니다.
+파일을 저절로 찾아 읽지는 않습니다. MCP 서버에는 클라이언트 설정의 `env` 나 [프로필](api-key.md#계좌가-여럿이면-프로필)로 키를 넘깁니다.
 
 ```bash
 kiwoom --demo quote 삼성전자                              # 키 없이 가상 데이터로 시세 확인

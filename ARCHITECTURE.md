@@ -238,7 +238,9 @@ mcp/orders/*    → mcp.codes, orders.{audit, confirm, fields, policy}, base, mc
 | `KIWOOM_APP_KEY` · `KIWOOM_APP_SECRET` | 필수(데모 제외) | 앱키 · 시크릿키 |
 | `KIWOOM_IS_MOCK` | 없음 → `False` = **실전 서버** | 엄격한 bool (`true/false/1/0/yes/no/y/n/on/off`) |
 | `KIWOOM_TOKEN_CACHE` | 없음 = 메모리만 | 토큰 캐시 파일 경로 (`from_env` 만) |
+| `KIWOOM_PROFILES_FILE` | `~/.kiwoom-client/profiles.json` | 프로필 파일 경로 (키가 아니라 키 위치만 적는다) |
 | `KIWOOM_MCP_DEMO` | `false` | bool 또는 `auto` (키가 없으면 데모) |
+| `KIWOOM_MCP_SPEC_ONLY` | `false` | 명세 도구 4개만 등록, 키움에 연결하지 않음 |
 | `KIWOOM_MCP_MODE` | `smart` | `smart` / `full` / `discovery` |
 | `KIWOOM_MCP_TOOLSETS` | 전부 | 쉼표로 구분한 `MODULE_NAMES` |
 | `KIWOOM_MCP_MAX_ROWS` | 제한 없음 | 기본 행 수 제한 (양의 정수) |

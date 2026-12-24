@@ -23,7 +23,7 @@ api = KiwoomAPI.from_env(".env", is_mock=True)  # also reads a .env file (no new
 | `KIWOOM_APP_SECRET` | Secret key (required) |
 | `KIWOOM_IS_MOCK` | `true` mock trading / `false` live trading |
 
-- The names are the same as the MCP server's, so one `.env` serves both.
+- The variable names are the same as the MCP server's. The server does not read a `.env` file itself: use the client config's `env` block or `--profile`.
 - Precedence: the `is_mock=` argument > process environment variables > the `.env` file.
 - `KIWOOM_IS_MOCK` accepts only `true/false`, `1/0`, `yes/no`, `on/off`. A typo like `ture` does not fall through to
   live trading; it raises `ValueError`.

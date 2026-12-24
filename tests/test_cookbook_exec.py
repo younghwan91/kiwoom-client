@@ -5,7 +5,8 @@
 여기서는 페이지마다 python 블록을 위에서부터 한 이름공간에서 돌리고, HTTP 는 pytest-httpx 가 받아
 ``kiwoom_client.spec`` 의 응답 필드 정의대로 채운 JSON 을 돌려준다. 네트워크·실키는 쓰지 않는다.
 
-- WebSocket 을 여는 블록(``create_websocket``)은 실행하지 않는다 — 문법·이름 검사만.
+- WebSocket 을 여는 블록(``create_websocket``)은 여기서 실행하지 않는다 — 문법·이름 검사만.
+  조건검색 페이지는 데모 소켓에 대고 따로 돌린다(``test_condition_search_page_runs_on_the_demo``).
 - 실행에서 빼려면 블록 바로 위 줄에 ``<!-- docs-test: no-exec -->``
   (예: 추가 패키지가 필요한 저장 예제).
 """
@@ -20,7 +21,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from kiwoom_client import rate_limiter, spec
+from kiwoom_client import KiwoomAPI, rate_limiter, spec
 
 ROOT = Path(__file__).resolve().parent.parent
 COOKBOOK = ROOT / "docs" / "cookbook"
@@ -143,3 +144,19 @@ def test_fake_body_follows_spec_shape():
     assert isinstance(body["stk_dt_pole_chart_qry"], list)
     assert {"dt", "cur_prc"} <= set(body["stk_dt_pole_chart_qry"][0])
     json.dumps(body)
+
+
+@pytest.mark.parametrize("page", ["", ".en"])
+def test_condition_search_page_runs_on_the_demo(page, monkeypatch, capsys):
+    page = f"condition-search-realtime{page}.md"
+    text = (COOKBOOK / page).read_text(encoding="utf-8")
+    (code,) = re.findall(r"```python\n(.*?)```", text, re.S)
+    code, named = re.subn(r'CONDITION_NAME = ".*?"', 'CONDITION_NAME = "급등주"', code)
+    code, slept = re.subn(r"asyncio\.sleep\(300\)", "asyncio.sleep(0.2)", code)
+    assert (named, slept) == (1, 1)
+    monkeypatch.setattr(KiwoomAPI, "from_env", lambda **_: KiwoomAPI.demo())
+
+    exec(compile(code, page, "exec"), {"__name__": "__cookbook__"})
+
+    found = re.search(r"(?:처음 결과|first result:) (\d+)", capsys.readouterr().out)
+    assert found and int(found.group(1)) > 0

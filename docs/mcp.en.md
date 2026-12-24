@@ -18,8 +18,8 @@ Common requests in the default (smart) mode and the tools the agent calls. No ap
 | "Show my balance and returns" | `account_summary` | 1 |
 | "Daily chart trend for SK hynix" | `get_chart` (day/week/month/minute, with moving averages and period return) | 1 |
 | "What's EcoPro's ticker?" | `stock_search` | 1 |
-| "Stocks with a volume spike today" | `search_tools` → `describe_tool` → `call_tool` (`ranking_sudden_volume_increase`) | 3 |
-| "Foreign investors' trading in Samsung Electronics" | `search_tools` → `describe_tool` → `call_tool` (`foreign_institution_foreign_trading_trend`) | 3 |
+| "Stocks with a volume spike today" | `market_movers` (`kind=volume_spike`) | 1 |
+| "Foreign investors' trading in Samsung Electronics" | `investor_flow` | 1 |
 | "Buy 10 Samsung Electronics at 70,000" | `order_preview` → user confirms → `place_order` (`confirm_token`) | 2 |
 | "Cancel my unfilled order" | `call_tool` (`account_unfilled_orders`, plus 2 calls to find its name and input) → `order_preview` → user confirms → `cancel_order` | 3–5 |
 
