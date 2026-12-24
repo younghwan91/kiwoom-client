@@ -116,7 +116,7 @@ print(info["stk_nm"])
     `KiwoomAPI(...)` defaults to `is_mock=False`, the live server. With a live key, `api.order.*` places real orders.
     Pass `is_mock=True` when you use a mock-trading key.
 
-The library gets the access token on the first call and renews it before it expires (after 24 hours).
+The library gets the access token on the first call and renews it before it expires.
 
 ### Several accounts: profiles
 

@@ -23,6 +23,7 @@ from kiwoom_client.spec.validation import check_params
 from tests.test_docs_code_blocks import PY_BLOCKS, ROOT, Block, _attribute_calls, _tree
 
 _PAGING = {"cont_yn", "next_key"}
+_HELPER_ARGS = {"max_pages", "strict", "data_key"}  # paginate·paginate_rows 자신의 인자
 
 EXAMPLE_FILES = [
     Block(p.relative_to(ROOT).as_posix(), 1, "python", p.read_text(encoding="utf-8"))
@@ -48,6 +49,28 @@ def _calls_with_fields(block):
         fields = request_fields(tr.api_id, fields)  # from_= → from, 메서드와 같은 번역
         line = block.line + node.lineno - 1
         yield line, ".".join(chain), tr.api_id, fields, _is_placeholder(node)
+    yield from _paging_calls(block)
+
+
+def _paging_calls(block):
+    """``api.paginate[_rows](api.x.y, 필드=...)`` 와 ``api.request_all(url, api_id, {...})``."""
+    for node, chain in _attribute_calls(_tree(block)):
+        if chain[0] != "api" or len(chain) != 2 or not node.args:
+            continue
+        line = block.line + node.lineno - 1
+        if chain[1] in ("paginate", "paginate_rows"):
+            target = ast.unparse(node.args[0]).split(".")
+            if len(target) != 3 or target[0] != "api":
+                continue
+            tr = spec.for_method(target[1], target[2])
+            fields = {kw.arg: "" for kw in node.keywords if kw.arg and kw.arg not in _HELPER_ARGS}
+            placeholder = any(kw.arg is None for kw in node.keywords)
+            yield line, chain[1], tr.api_id, request_fields(tr.api_id, fields), placeholder
+        elif chain[1] == "request_all" and len(node.args) >= 2:
+            api_id = ast.literal_eval(node.args[1])
+            body = node.args[2] if len(node.args) > 2 else ast.Dict([], [])
+            if isinstance(body, ast.Dict):
+                yield line, chain[1], api_id, {ast.literal_eval(k): "" for k in body.keys}, False
 
 
 def _problems(block, kind):
@@ -74,6 +97,22 @@ def test_example_requests_have_required_fields(block):
     bad = _problems(block, "missing")
     head = f"{block}: 공식 명세의 필수 요청 필드가 빠졌다 (api.describe(api_id) 로 확인) —\n"
     assert not bad, head + "\n".join(bad)
+
+
+@pytest.mark.parametrize("block", CHECKED, ids=str)
+def test_example_data_key_is_a_list_field(block):
+    """``request_all(..., data_key=)`` 가 그 TR 의 리스트 필드인지. 틀리면 조용히 ``[]`` 다."""
+    for node, chain in _attribute_calls(_tree(block)):
+        key = next((kw.value for kw in node.keywords if kw.arg == "data_key"), None)
+        if chain[-1] != "request_all" or len(node.args) < 2 or not isinstance(key, ast.Constant):
+            continue
+        tr = spec.get(ast.literal_eval(node.args[1]))
+        lists = [f.id for f in tr.response if f.type == "list"]
+        assert key.value in lists, f"{block}: {tr.api_id} 의 리스트 필드는 {lists}"
+
+
+def test_paging_helper_calls_are_checked():
+    assert sum(1 for b in CHECKED for _ in _paging_calls(b)) >= 5
 
 
 def test_some_examples_were_checked():

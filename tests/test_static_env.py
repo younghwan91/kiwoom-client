@@ -7,6 +7,7 @@ process environment (which may hold live keys) is never read.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -191,3 +192,11 @@ class TestResolveCredentialsEdges:
 )
 def test_comments_and_export_with_any_whitespace(tmp_path, line, expected):
     assert read_env_file(_env_file(tmp_path, line + "\n")) == expected
+
+
+def test_env_example_has_no_quotes():
+    """``docker run --env-file`` 은 이 파서와 달리 따옴표를 값에 넣을 수 있다 — 따옴표 없이 둔다."""
+    example = Path(__file__).resolve().parent.parent / ".env.example"
+    lines = example.read_text(encoding="utf-8").splitlines()
+    values = [line for line in lines if line and not line.startswith("#")]
+    assert values and not [line for line in values if '"' in line or "'" in line]

@@ -92,7 +92,8 @@ uv run python scripts/build_stubs.py     # src/kiwoom_client/domestic/*.pyi
 ## PR 절차
 
 1. 이슈가 있으면 먼저 연결합니다(버그·기능 제안·엔드포인트 요청 템플릿이 있습니다).
-2. `main` 에서 브랜치를 만듭니다 — 이름은 `feat/…`, `fix/…`, `docs/…`, `chore/…`, `ci/…` 처럼.
+2. `develop` 에서 브랜치를 만들고 PR 도 `develop` 으로 보냅니다 — 이름은 `feat/…`, `fix/…`, `docs/…`, `chore/…`, `ci/…` 처럼.
+   `main` 은 릴리스(`release/x.y.z`)와 긴급 수정(`hotfix/`)만 받습니다.
 3. 커밋 메시지는 [Conventional Commits](https://www.conventionalcommits.org/ko/) 형식
    (`feat(order): …`, `fix(auth): …`). 한국어·영어 모두 좋습니다.
 4. 새 동작에는 단위 테스트를 붙이고, 위 명령이 모두 통과하는지 확인합니다.

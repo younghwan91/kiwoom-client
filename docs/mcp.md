@@ -18,8 +18,8 @@ description: "kiwoom-client-mcp 로 Claude Code·Claude Desktop·Cursor·Codex �
 | "내 잔고랑 수익률 보여 줘" | `account_summary` | 1 |
 | "SK하이닉스 일봉으로 최근 추세 봐 줘" | `get_chart` (일·주·월·분봉, 이동평균·기간 수익률 포함) | 1 |
 | "에코프로 종목코드가 뭐야?" | `stock_search` | 1 |
-| "오늘 거래량 급등 종목" | `search_tools` → `describe_tool` → `call_tool`(`ranking_sudden_volume_increase`) | 3 |
-| "삼성전자 외국인 매매 추이" | `search_tools` → `describe_tool` → `call_tool`(`foreign_institution_foreign_trading_trend`) | 3 |
+| "오늘 거래량 급등 종목" | `market_movers` (`kind=volume_spike`) | 1 |
+| "삼성전자 외국인 매매 추이" | `investor_flow` | 1 |
 | "삼성전자 10주 7만원에 사 줘" | `order_preview` → 사용자 확인 → `place_order`(`confirm_token`) | 2 |
 | "미체결 주문 취소해 줘" | `call_tool`(`account_unfilled_orders`, 이름·입력을 찾는 데 2회 더) → `order_preview` → 사용자 확인 → `cancel_order` | 3–5 |
 
