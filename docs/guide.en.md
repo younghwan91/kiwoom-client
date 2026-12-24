@@ -277,7 +277,7 @@ pip install 'kiwoom-client[keychain]'  # read keys saved by kiwoomcli setup
 uv add kiwoom-client                   # if you use uv
 ```
 
-Keep a `.env` in your working folder (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) and read it with `from_env(".env")` in Python or `--env-file .env` on the CLI. It is never picked up on its own. Give the MCP server its keys through the client config's `env` block or a [profile](api-key.md#several-accounts-profiles).
+Keep a `.env` in your working folder (see [`.env.example`](https://github.com/younghwan91/kiwoom-client/blob/main/.env.example)) and read it with `from_env(".env")` in Python or `--env-file .env` on the CLI. It is never picked up on its own. Give the MCP server its keys through the client config's `env` block or a [profile](api-key.en.md#several-accounts-profiles).
 
 ```bash
 kiwoom --demo quote 삼성전자                              # a quote on synthetic data, no key
