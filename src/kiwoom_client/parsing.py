@@ -506,7 +506,7 @@ def _oldest_first(stamps: list[str]) -> list[int]:
 
     Tick charts carry many rows per second. Kiwoom sends newest first, so
     rows sharing a stamp are reversed too; rows that already come oldest
-    first keep their order.
+    first, or all share one stamp (direction unknown), keep their order.
 
     Args:
         stamps: Raw time stamps of one width, in response order; not empty.
@@ -515,7 +515,7 @@ def _oldest_first(stamps: list[str]) -> list[int]:
         Indexes into ``stamps``.
     """
     order = list(range(len(stamps)))
-    if stamps[0] >= stamps[-1]:
+    if stamps[0] > stamps[-1]:
         order.reverse()
     return sorted(order, key=lambda i: stamps[i])
 
