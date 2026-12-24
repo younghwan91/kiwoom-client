@@ -61,6 +61,7 @@
       "title": "앱키 (App Key)",
       "description": "키움 REST API 포털에서 발급한 앱키. 모의투자 서버를 쓰면 모의투자용 키를 넣습니다. 비워 두면 데모 모드(가상 데이터)로 동작합니다.",
       "sensitive": true,
+      "default": "",
       "required": false
     },
     "app_secret": {
@@ -68,6 +69,7 @@
       "title": "시크릿키 (App Secret)",
       "description": "앱키와 함께 발급한 시크릿키. 비워 두면 데모 모드입니다.",
       "sensitive": true,
+      "default": "",
       "required": false
     },
     "is_mock": {

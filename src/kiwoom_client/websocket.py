@@ -42,6 +42,11 @@ from kiwoom_client.config import SERVERS, WEBSOCKET
 
 logger = logging.getLogger(__name__)
 
+# The websockets library logs every frame at DEBUG — LOGIN carries the token.
+# Its own logger, held at INFO, keeps the token out of an app-wide DEBUG log.
+_transport_logger = logging.getLogger(__name__ + ".transport")
+_transport_logger.setLevel(logging.INFO)
+
 #: Callback for a real-time item or a raw frame. May be sync or async.
 Callback = Callable[[dict[str, Any]], Any | Awaitable[Any]]
 
@@ -349,7 +354,7 @@ class KiwoomWebSocket:
             KiwoomWebSocketError: If the LOGIN handshake fails, or
                 :meth:`disconnect` ran while a reconnect was connecting.
         """
-        ws = await websockets.connect(self.ws_url)
+        ws = await websockets.connect(self.ws_url, logger=_transport_logger)
         if generation is not None and generation != self._generation:
             with contextlib.suppress(Exception):
                 await ws.close()

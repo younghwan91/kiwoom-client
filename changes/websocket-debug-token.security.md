@@ -1,0 +1,1 @@
+- 앱 전체를 DEBUG 로 로깅하면 `websockets` 라이브러리가 LOGIN 프레임을 적어 접근토큰이 로그에 남던 문제를 고쳤습니다. 전송 로그는 `kiwoom_client.websocket.transport` 로거(기본 INFO)로 따로 나갑니다 (#244)
