@@ -641,6 +641,12 @@ by Kiwoom FID numbers (``"10"`` = 현재가) unless ``named=True``::
     ws.on("0B", lambda d: print(d["values"]["현재가"]), named=True)
     # {'체결시간': '165208', '현재가': '-20800', '거래량': '+120', ...}
 
+Keep callbacks short. :meth:`listen` runs them one at a time and
+answers the server's PING in the same loop, so a callback that waits
+(a database write, a REST call) delays every later tick and the PING
+reply. Put slow work on your own ``asyncio.Queue`` and handle it in
+another task.
+
 Args:
     data_type: Real-time data type code (e.g., "0B" for 주식체결;
         "FE" 미국주식 실시간 체결가 on a ``market="us"`` socket).

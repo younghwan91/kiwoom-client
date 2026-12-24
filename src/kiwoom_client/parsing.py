@@ -194,6 +194,16 @@ def normalize(
         A new structure of the same shape; the input is not mutated.
     """
     skip = frozenset(exclude or ())
+    # Rows repeat the same few field names: decide once per name, not per cell.
+    # True/False = to_number's ``padded``; None = leave the value alone.
+    rules: dict[str, bool | None] = {}
+
+    def _rule(key: str) -> bool | None:
+        """How to read the values of field ``key``."""
+        if key not in rules:
+            keep = key in skip or is_textual_key(key)
+            rules[key] = None if keep else not _is_code_key(key)
+        return rules[key]
 
     def _walk(node: Any, key: str | None = None) -> Any:
         """Convert one node; list items inherit the field name of their list."""
@@ -203,9 +213,8 @@ def normalize(
             return [_walk(item, key) for item in node]
         if key is None:
             return to_number(node)
-        if key in skip or is_textual_key(key):
-            return node
-        return to_number(node, padded=not _is_code_key(key))
+        padded = _rule(key)
+        return node if padded is None else to_number(node, padded=padded)
 
     return _walk(data)
 
@@ -334,7 +343,7 @@ def to_dataframe(
     pd = _import_pandas()
     _, records = extract_records(response, key)
     if numeric:
-        records = [normalize(record) for record in records]
+        records = normalize(records)
     return pd.DataFrame(records)
 
 

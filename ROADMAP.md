@@ -19,9 +19,7 @@ kiwoom-client 의 다음 작업 방향입니다. 출발점은 2026-12-07 정적 
 
 이슈로 만들지 않고 측정한 뒤 판단할 것:
 
-- 실시간 `named=True` 콜백이 REAL 항목마다 필드 이름표를 다시 만듭니다(`spec.label`). 0D 호가를 많이 구독할 때만 의미가 있습니다.
-- `discover_rest_tools()`·`is_textual_key`·`search_stocks` 의 반복 계산 — 각각 밀리초 단위라 프로파일에서 보일 때 캐시합니다.
-- 중복 창을 0 으로 끈 MCP 서버에서 `_recent` 가 정리되지 않습니다(주문 건수 규모라 작음).
+- `discover_rest_tools()`·`search_stocks` 의 반복 계산 — 각각 밀리초 단위라 프로파일에서 보일 때 캐시합니다.
 - 테스트에서만 쓰는 `mcp.modes.discovery_from_env`, `mcp.orders.fields.order_tool_names` — 반공개 이름이라 지금은 둡니다.
 
 ## 구조 방향

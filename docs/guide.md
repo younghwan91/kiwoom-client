@@ -157,6 +157,7 @@ async def main():
     await ws.subscribe(["0B", "0D"], ["005930", "000660", "035420"])
 
     # PING 응답과 재연결(재로그인·구독 복원)은 listen()이 알아서 처리합니다
+    # 콜백은 하나씩 차례로 돌고 그동안 PING 응답도 기다립니다 — DB 저장 같은 느린 일은 asyncio.Queue 로 넘기세요
     await ws.listen()
 
 asyncio.run(main())

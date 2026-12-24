@@ -133,6 +133,7 @@ async def main():
     ws.on("0B", lambda d: print(f"Trade {d['item']}: {d['values'].get('10')}"))
 
     await ws.subscribe("0B", ["005930", "000660"])
+    # Callbacks run one at a time and hold up the PING reply: hand slow work (a DB write) to an asyncio.Queue
     await ws.listen()  # answers PING, reconnects and re-subscribes on drop
 
 asyncio.run(main())
