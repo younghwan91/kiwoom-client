@@ -163,7 +163,8 @@ def _host_env(monkeypatch, values: dict[str, str]) -> None:
         if key is None:
             monkeypatch.setenv(name, template)
             continue
-        default = USER_CONFIG[key.group(1)].get("default", "")
+        # A field the user left blank and that has no default stays as literal text.
+        default = USER_CONFIG[key.group(1)].get("default", template)
         fallback = str(default).lower() if isinstance(default, bool) else str(default)
         monkeypatch.setenv(name, values.get(key.group(1), fallback))
 

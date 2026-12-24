@@ -5,7 +5,7 @@
 (워크트리에서 `cd <wt> && uv run pytest tests/x.py` 가 세션 cwd 의 옛 파일 때문에 막히던 것).
 
 훅을 서브프로세스로 돌려 stdin JSON → stdout 결정만 본다. 아무것도 실행하지 않는다.
-키 로드 표시(ENV·KEY·SECRET·ENV_FILE)는 조각을 이어 만든다 — 이 파일을 경로로 넘겨
+키 로드 표시(ENV·KEY·SECRET·ENV_FILE·PROFILE…)는 조각을 이어 만든다 — 이 파일을 경로로 넘겨
 `uv run pytest tests/test_live_order_guard_hook.py` 를 돌릴 때 훅이 이 파일 글자에 걸리지 않게.
 """
 
@@ -22,6 +22,10 @@ ENV = "." + "env"
 KEY = "KIWOOM_APP" + "_KEY"
 SECRET = "KIWOOM_APP" + "_SECRET"
 ENV_FILE = "--env" + "-file"
+PROFILE = "--pro" + "file"
+FROM_PROFILE = "from" + "_profile"
+FROM_KEYCHAIN = "from" + "_keychain"
+RESOLVE_PROFILE = "resolve" + "_profile"
 
 HOOK = Path(__file__).resolve().parent.parent / ".claude" / "hooks" / "live_order_guard.py"
 
@@ -76,9 +80,15 @@ def write(path: Path, text: str) -> Path:
         f"uv run python -c '{SECRET}; c.request(\"/api/us/ordr\", \"ust20000\", {{}})'",
         f"python -c 'c.request(\"/api/us/exchange\", \"ust31302\", {{}})' {ENV_FILE} x",
         # Named profiles (#201) and kiwoomcli keychain entries load real keys too.
-        "python -c 'api = KiwoomAPI.from_profile(\"main\"); api.order.buy_order()'",
-        "python -c 'KiwoomAPI.from_keychain(profile=\"x\").logout()'",
-        "python -c 'api.order.sell_order()' --profile main",
+        f"python -c 'api = KiwoomAPI.{FROM_PROFILE}(\"main\"); api.order.buy_order()'",
+        f"python -c 'KiwoomAPI.{FROM_KEYCHAIN}(profile=\"x\").logout()'",
+        f"python -c 'api.order.sell_order()' {PROFILE} main",
+        # MCP 도구 이름과 서버 조립, 이름이 다른 키 파일.
+        f"python -c 'call(\"place_order\")' {ENV_FILE} x",
+        f"python -c 'call(\"credit_order_margin_buy_order\")' {ENV_FILE} x",
+        f"python -c 'build_server(api, allow_live_orders=True)' {ENV_FILE} x",
+        f"set -a; . ./{ENV}_live; set +a; python -c 'api.order.buy_order()'",
+        f"python -c 'c = {RESOLVE_PROFILE}(\"main\"); api.order.buy_order()'",
     ],
 )
 def test_inline_key_load_with_order_or_logout_is_denied(command, tree):
@@ -94,6 +104,16 @@ def test_inline_key_load_with_order_or_logout_is_denied(command, tree):
         "FOO=1 KIWOOM_MCP_ALLOW_LIVE_ORDERS='true' kiwoom-client-mcp",
         "KIWOOM_MCP_ALLOW_LIVE_ORDERS=\"true\" kiwoom-client-mcp",
         "ls; KIWOOM_MCP_ALLOW_LIVE_ORDERS=true kiwoom-client-mcp",
+        # 서버를 띄우거나 등록하는 명령이면 opt-in 이 어디에 숨어 있어도 막는다.
+        "FOO='a b' KIWOOM_MCP_ALLOW_LIVE_ORDERS=true kiwoom-client-mcp",
+        "env -u FOO KIWOOM_MCP_ALLOW_LIVE_ORDERS=true kiwoom-client-mcp",
+        "KIWOOM_MCP_ALLOW_LIVE_ORDERS=' true' kiwoom-client-mcp",
+        "KIWOOM_MCP_ALLOW_LIVE_ORDERS=\\true kiwoom-client-mcp",
+        "if true; then KIWOOM_MCP_ALLOW_LIVE_ORDERS=true kiwoom-client-mcp; fi",
+        "bash -c 'KIWOOM_MCP_ALLOW_LIVE_ORDERS=true python -m kiwoom_client.mcp'",
+        "claude mcp add kiwoom -e KIWOOM_MCP_ALLOW_LIVE_ORDERS=true -- uvx x",
+        "declare -x KIWOOM_MCP_ALLOW_LIVE_ORDERS=true; kiwoom-client-mcp",
+        "time KIWOOM_MCP_ALLOW_LIVE_ORDERS=true kiwoom-client-mcp",
     ],
 )
 def test_mcp_live_order_opt_in_is_denied(command, tree):

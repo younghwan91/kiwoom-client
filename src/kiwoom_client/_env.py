@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
+
+from kiwoom_client._redact import masked_repr
 
 # The variable names are defined (and documented) in kiwoom_client.config;
 # importing them here keeps ``kiwoom_client._env.ENV_APP_KEY`` & co. working.
@@ -43,6 +46,10 @@ class EnvCredentials(NamedTuple):
     #: ``KIWOOM_TOKEN_CACHE`` — path of the on-disk token cache, or None.
     token_cache: str | None = None
 
+    def __repr__(self) -> str:
+        """The fields with the key masked and the secret hidden."""
+        return masked_repr(self)
+
 
 def read_env_file(path: str | os.PathLike[str]) -> dict[str, str]:
     """Parse a ``.env`` file into a dict.
@@ -69,13 +76,12 @@ def read_env_file(path: str | os.PathLike[str]) -> dict[str, str]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        if line.startswith("export "):
-            line = line[len("export ") :].lstrip()
+        line = re.sub(r"^export\s+", "", line)
         key, sep, value = line.partition("=")
         key = key.strip()
         if not sep or not key:
             continue
-        values[key] = _unquote(value.strip())
+        values[key] = _unquote(value)
     return values
 
 
@@ -84,15 +90,19 @@ def _unquote(value: str) -> str:
 
     ``"v" # note`` is ``v``: the comment after a closing quote is cut before
     the quotes are taken off, while ``#`` inside the quotes stays
-    (``"a # b"`` is ``a # b``). Unquoted values lose a `` #`` comment;
-    lone or mismatched quotes are kept as written.
+    (``"a # b"`` is ``a # b``). Unquoted values lose a ``#`` comment that
+    follows a space or tab, so ``KEY= # note`` is empty; lone or mismatched
+    quotes are kept as written.
 
     Args:
-        value: The stripped text after ``=``.
+        value: The text after ``=``.
 
     Returns:
         The value.
     """
+    comment = re.search(r"\s#", value)
+    unquoted = (value[: comment.start()] if comment else value).strip()
+    value = value.strip()
     if value[:1] in ("'", '"'):
         close = value.find(value[0], 1)
         if close != -1:
@@ -101,8 +111,7 @@ def _unquote(value: str) -> str:
                 return value[1:close]
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
         return value[1:-1]
-    comment = value.find(" #")
-    return value[:comment].rstrip() if comment != -1 else value
+    return unquoted
 
 
 def parse_bool(value: str, name: str = ENV_IS_MOCK) -> bool:

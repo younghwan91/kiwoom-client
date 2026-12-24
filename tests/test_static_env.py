@@ -175,3 +175,19 @@ class TestResolveCredentialsEdges:
     def test_missing_env_file_raises_even_with_full_environ(self, tmp_path):
         with pytest.raises(FileNotFoundError):
             resolve_credentials(tmp_path / "nope.env", is_mock=True, environ=dict(KEYS))
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("A= # note", {"A": ""}),
+        ("A=\t# note", {"A": ""}),
+        ("A=PSfake\t# note", {"A": "PSfake"}),
+        ("A=#abc", {"A": "#abc"}),  # 앞에 공백이 없으면 값이다
+        ("export\tA=v", {"A": "v"}),
+        ("export   A=v", {"A": "v"}),
+        ("exported=v", {"exported": "v"}),
+    ],
+)
+def test_comments_and_export_with_any_whitespace(tmp_path, line, expected):
+    assert read_env_file(_env_file(tmp_path, line + "\n")) == expected

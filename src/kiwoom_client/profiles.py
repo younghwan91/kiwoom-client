@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from kiwoom_client._errors import KiwoomError
+from kiwoom_client._redact import masked_repr
 from kiwoom_client.config import ENV_IS_MOCK, ENV_PROFILES_FILE, PROFILES_FILE
 
 __all__ = [
@@ -157,6 +158,10 @@ class ProfileCredentials(NamedTuple):
     is_mock: bool
     token_cache: str | None
     profile: Profile
+
+    def __repr__(self) -> str:
+        """The fields with the key masked and the secret hidden."""
+        return masked_repr(self)
 
 
 def default_profiles_path(environ: Mapping[str, str] | None = None) -> Path:
