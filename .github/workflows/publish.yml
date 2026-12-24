@@ -23,10 +23,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # 아래에서 main 에 든 커밋인지 본다
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      # PyPI 업로드는 되돌릴 수 없다. 태그가 버전과 다르거나 main 밖의 커밋이면 올리기 전에 멈춘다.
+      - name: Tag matches the version and is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          test "$TAG" = "v$version" || { echo "::error::태그 $TAG 와 pyproject 버전 $version 이 다르다"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA 가 main 에 없다"; exit 1; }
 
       - name: Install build
         run: pip install build
