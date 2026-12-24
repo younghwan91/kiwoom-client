@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from kiwoom_client.mcp.intents.common import date_arg, fetch_rows, today_kst
+from kiwoom_client.mcp.intents.common import date_arg, fetch_rows_more, today_kst
 from kiwoom_client.mcp.intents.limits import count_schema, row_count
 from kiwoom_client.mcp.intents.normalize import date, num, pct, pick, price, stock_code, text
 from kiwoom_client.mcp.intents.registry import IntentContext, read_only_tool, register
@@ -190,7 +190,8 @@ async def get_orders(
         count: Rows wanted (default :data:`DEFAULT_ROWS`, max :data:`MAX_ROWS`).
 
     Returns:
-        ``{"status", "date", "source", "count", "orders"}``.
+        ``{"status", "date", "source", "count", "more_available", "orders"}``;
+        ``more_available`` is true when orders beyond ``count`` exist.
 
     Raises:
         ValueError: for an unknown ``status``, a bad ``count`` or date, or a
@@ -223,13 +224,15 @@ async def get_orders(
         if code:
             params["stk_cd"] = code
     method = getattr(api.account, method_name)
-    _first, records = await fetch_rows(method, key, params, want=want)
+    _first, records, more = await fetch_rows_more(method, key, params, want=want)
     rows = [_order_row(r, fields, open_=status == "open") for r in records[:want]]
     return {
         "status": status,
         "date": date(day) if day else None,
         "source": source,
         "count": len(rows),
+        # Without this a cut-off list reads as "no such order" — and invites a resend.
+        "more_available": more,
         "orders": rows,
     }
 
@@ -353,7 +356,8 @@ def order_tools(_context: IntentContext) -> list[LocalTool]:
                 "계좌의 미체결(open) 또는 체결(filled) 주문을 주문번호·종목·매수/매도·수량·단가·"
                 "체결량·미체결량·시간과 함께 돌려준다(오늘: ka10075/ka10076, 다른 날: kt00007). "
                 "'미체결 있어?', '오늘 뭐 체결됐어?'에 쓴다. 미체결 행의 cancel_preview_args 를 "
-                "order_preview 에 넘기면 취소 미리보기가 된다(이 도구는 취소하지 않는다)."
+                "order_preview 에 넘기면 취소 미리보기가 된다(이 도구는 취소하지 않는다). "
+                "more_available=true 면 목록이 잘린 것이니 stock 으로 좁히거나 count 를 늘린다."
             ),
             properties={
                 "status": {"type": "string", "enum": list(STATUSES), "default": "open"},

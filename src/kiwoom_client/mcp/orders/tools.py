@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from mcp import types
 
 from kiwoom_client.mcp.local_tools import LocalTool
@@ -185,6 +186,10 @@ def order_tools(gate: OrderGate) -> list[LocalTool]:
                 raise OrderRejected(f"주문 거부(전송 안 함): {reason}")
             try:
                 call = await build_call(api, tool, clean)
+            except httpx.HTTPError as exc:  # the stock lookup, not the order
+                reason = f"종목 조회 실패({type(exc).__name__}: {exc})"
+                gate.audit_refused(tool, clean, [reason], token_given=token is not None)
+                raise OrderRejected(f"주문 거부(전송 안 함): {reason}") from exc
             except Exception as exc:  # no order could be built: refused before the checks
                 gate.audit_refused(tool, clean, [str(exc)], token_given=token is not None)
                 raise

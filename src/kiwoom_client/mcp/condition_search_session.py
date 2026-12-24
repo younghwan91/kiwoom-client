@@ -71,6 +71,7 @@ class ConditionSearchSession:
         self._dispatched_trnms: set[str] = set()
         self._realtime_types: set[str] = set()
         self._watchers: set[asyncio.Queue[dict[str, Any]]] = set()
+        self._watches_reg = False
         self._realtime_lock = asyncio.Lock()
         # Parallel first calls must share one connection, not open one each.
         self._connect_lock = asyncio.Lock()
@@ -105,6 +106,7 @@ class ConditionSearchSession:
         self._ws = self._listen_task = None
         self._dispatched_trnms.clear()
         self._realtime_types.clear()
+        self._watches_reg = False
         if task is not None and task.done() and not task.cancelled():
             exc = task.exception()
             if exc is not None:
@@ -217,6 +219,24 @@ class ConditionSearchSession:
 
         ws.on(data_type, _dispatch)
 
+    def _ensure_reg_dispatcher(self, ws: KiwoomWebSocket) -> None:
+        """Hand a refused registration to the active watchers' queues.
+
+        Args:
+            ws: The connected WebSocket.
+        """
+        if self._watches_reg:
+            return
+        self._watches_reg = True
+
+        def _dispatch(data: dict[str, Any]) -> None:
+            """Queue a REG reply whose ``return_code`` is not 0."""
+            if data.get("return_code") not in (None, 0, "0"):
+                for queue in list(self._watchers):
+                    queue.put_nowait(data)
+
+        ws.on_trnm("REG", _dispatch)
+
     @contextlib.asynccontextmanager
     async def realtime(
         self, types: Sequence[str], items: Sequence[str], *, grp_no: str = "9"
@@ -224,7 +244,9 @@ class ConditionSearchSession:
         """Register real-time ``types`` for ``items`` while the block runs.
 
         Yields a queue that receives every REAL item of those types (each a
-        dict with ``type``, ``item``, ``values``). On exit the registration
+        dict with ``type``, ``item``, ``values``) — and, if Kiwoom refuses the
+        registration, its REG reply (``trnm``, ``return_code``, ``return_msg``).
+        On exit the registration
         is removed. One watch at a time: a second caller waits, so one
         caller's REMOVE can't drop the other's items.
 
@@ -238,6 +260,7 @@ class ConditionSearchSession:
         """
         async with self._realtime_lock:
             ws = await self._ensure_connected()
+            self._ensure_reg_dispatcher(ws)
             for data_type in types:
                 self._ensure_realtime_dispatcher(ws, data_type)
             queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
