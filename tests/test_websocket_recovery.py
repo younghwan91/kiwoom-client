@@ -78,6 +78,25 @@ class TestRejectedToken:
             await ws.disconnect()
             await asyncio.wait_for(listener, 2.0)
 
+    async def test_a_later_outage_reissues_again(self):
+        async with RejectingServer(accepted={"t1"}) as server:
+            reissued: list[str] = []
+            ws = self._socket(server, reissued)
+            await ws.connect()
+            listener = asyncio.create_task(ws.listen())
+            for n in (2, 3):
+                server.accepted = {f"t{n}"}
+                for conn in list(server._conns):
+                    await conn.close()
+                await _until(lambda n=n: server.tokens[-1] == f"t{n}")
+                await server._conns[-1].send('{"trnm": "PING"}')  # 프레임을 받으면 끊김이 끝난다
+                await _until(
+                    lambda n=n: [m["trnm"] for m in server.received].count("PING") == n - 1
+                )
+            assert reissued == ["t1", "t2"]
+            await ws.disconnect()
+            await asyncio.wait_for(listener, 2.0)
+
     async def test_one_reissue_per_outage(self):
         async with RejectingServer(accepted={"t1"}) as server:
             reissued: list[str] = []
@@ -89,6 +108,22 @@ class TestRejectedToken:
                 await conn.close()
             await _until(lambda: server.logins >= 6)
             assert reissued == ["t1"], "계속 거부돼도 재발급을 되풀이하지 않는다"
+            await ws.disconnect()
+            await asyncio.wait_for(listener, 2.0)
+
+    async def test_a_refused_replacement_is_replaced_after_the_cooldown(self, monkeypatch):
+        """새 토큰까지 거부돼도(다른 프로세스의 캐시 등) 영영 멈추지 않는다."""
+        monkeypatch.setattr("kiwoom_client.websocket.REISSUE_COOLDOWN", 0.05, raising=False)
+        async with RejectingServer(accepted={"t1"}) as server:
+            reissued: list[str] = []
+            ws = self._socket(server, reissued)
+            await ws.connect()
+            listener = asyncio.create_task(ws.listen())
+            server.accepted = {"t3"}
+            for conn in list(server._conns):
+                await conn.close()
+            await _until(lambda: server.tokens[-1] == "t3")
+            assert reissued == ["t1", "t2"]
             await ws.disconnect()
             await asyncio.wait_for(listener, 2.0)
 

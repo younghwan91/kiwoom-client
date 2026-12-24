@@ -6,7 +6,7 @@
 그대로 실주문이 나간다. 라이브러리 가드(`KIWOOM_MCP_ALLOW_LIVE_ORDERS`)는 MCP 경로에만 있다.
 
 막는 것: 코드를 실행하는 Bash 명령 중, 명령 본문이나 명령이 가리키는 .py 파일에
-  (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, /api/dostk/(crd)ordr,
+  (1) 주문 식별자(buy/sell/modify/cancel 주문 메서드, kt10000~kt10009, 금현물 kt50000~kt50003, /api/dostk/(crd)ordr,
       미국주식 ust200xx·/api/us/ordr, 환전 신청 request_exchange·ust31302) 또는
       토큰 폐기(logout(, revoke_token, /oauth2/revoke) 가 있고
   (2) 키를 불러오는 흔적(.env·--env-file·KIWOOM_APP_KEY·--profile·from_profile·from_keychain)
@@ -26,18 +26,24 @@ import sys
 
 ORDER = re.compile(
     r"\b(?:(?:gold_spot_|margin_)?(?:buy|sell|modify|cancel)_order)\b"
-    r"|\bkt1000[0-9]\b|/api/dostk/(?:crd)?ordr\b"
+    r"|\bkt1000[0-9]\b|\bkt5000[0-3]\b|/api/dostk/(?:crd)?ordr\b"
     r"|\bust200[0-9]{2}\b|/api/us/ordr\b|\brequest_exchange\b|\bust31302\b"
     r"|\blogout\s*\(|\brevoke_token\b|/oauth2/revoke\b"
+    # MCP 도구 이름(order_buy_order 는 `_` 때문에 위 \b 에 안 걸린다)과 서버를 직접 조립하는 코드.
+    r"|\bplace_order\b|\b(?:credit_)?order_\w+_order\b|\ballow_live_orders\s*=\s*True\b"
 )
 # 프로필(--profile·from_profile)과 kiwoomcli 키체인(from_keychain)도 실키를 불러온다.
 CREDS = re.compile(
-    r"\.env\b|--env-file|KIWOOM_APP_KEY|KIWOOM_APP_SECRET"
+    r"\.env(?![A-Za-z])|--env-file|KIWOOM_APP_KEY|KIWOOM_APP_SECRET"  # .env_live·.env2 도
     r"|--profile\b|\bfrom_profile\b|\bfrom_keychain\b|KIWOOM_PROFILES_FILE"
+    r"|\bresolve_profile\s*\(|\bread_keychain\s*\("
 )
 EXECS = re.compile(r"\b(?:python3?|ipython|uv\s+run|uvx|pytest|kiwoom-client-mcp|curl|wget|http|httpie)\b")
 # opt-in 을 '켜는' 위치만: 명령 앞 환경변수 대입이나 export. grep 패턴·커밋 메시지·문서 heredoc 은 아님.
 MCP_LIVE = re.compile(r"(?:^|[;&|\n(]\s*|\bexport\s+|\benv\s+)(?:[A-Za-z_]\w*=\S*\s+)*KIWOOM_MCP_ALLOW_LIVE_ORDERS=['\"]?true", re.I)
+# MCP 서버를 띄우거나 등록하는 명령이면 opt-in 이 어디에 있든(따옴표 안·`bash -c`·`-e VAR=`·`then` 뒤) 막는다.
+MCP_SERVER = re.compile(r"kiwoom-client-mcp|kiwoom_client\.mcp|\bmcp\s+add")
+MCP_LIVE_ANYWHERE = re.compile(r"KIWOOM_MCP_ALLOW_LIVE_ORDERS\s*=[\s\\'\"]*true", re.I)
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)\n\2(?:\n|$)", re.S)
 # Windows 경로(`C:\Users\...\live.py`)도 잡도록 백슬래시·콜론 포함.
 PYFILE = re.compile(r"(?:^|[\s'\"=])([\w./\\:~-]+\.py)\b")
@@ -58,11 +64,15 @@ def deny(reason: str) -> None:
     sys.exit(0)
 
 
+def strip_heredocs(cmd: str) -> str:
+    """파일에 쓰는 heredoc 본문을 지운다. 셸·파이썬에 먹이는 heredoc 은 명령이라 남긴다."""
+    return HEREDOC.sub(lambda m: "" if not re.search(r"\b(?:bash|sh|python3?|uv\s+run)\b[^\n]*$", cmd[: m.start()].split("\n")[-1]) else m.group(0), cmd)
+
+
 def strip_docs(cmd: str) -> str:
     """따옴표 안 글자와 파일에 쓰는 heredoc 본문을 지운다 — 명령이 아니라 글이다."""
-    cmd = HEREDOC.sub(lambda m: "" if not re.search(r"\b(?:bash|sh|python3?|uv\s+run)\b[^\n]*$", cmd[: m.start()].split("\n")[-1]) else m.group(0), cmd)
     # `VAR='true'` 처럼 대입 값을 감싼 따옴표는 남긴다 — 지우면 opt-in 검사를 빠져나간다.
-    return re.sub(r"(?<!=)'[^']*'|(?<!=)\"[^\"]*\"", "''", cmd)
+    return re.sub(r"(?<!=)'[^']*'|(?<!=)\"[^\"]*\"", "''", strip_heredocs(cmd))
 
 
 def _cd_dirs(cmd: str, cwd: str) -> list[tuple[int, str]]:
@@ -107,7 +117,10 @@ def main() -> None:
     if data.get("tool_name") != "Bash":
         return
     cmd = (data.get("tool_input") or {}).get("command") or ""
-    if MCP_LIVE.search(strip_docs(cmd)):
+    bare = strip_heredocs(cmd)
+    if MCP_LIVE.search(strip_docs(cmd)) or (
+        MCP_SERVER.search(bare) and MCP_LIVE_ANYWHERE.search(bare)
+    ):
         deny("MCP 실주문 opt-in(KIWOOM_MCP_ALLOW_LIVE_ORDERS=true)을 켜는 명령.")
     if not EXECS.search(cmd):
         return

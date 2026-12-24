@@ -17,11 +17,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+import httpx
+
+from kiwoom_client._errors import KiwoomError
 from kiwoom_client.mcp.intents.portfolio import fetch_portfolio
 from kiwoom_client.mcp.intents.quotes import MAX_STOCKS, fetch_quotes
 from kiwoom_client.mcp.intents.registry import IntentContext, read_only_tool, register
 from kiwoom_client.mcp.intents.resolve import resolve_stock
 from kiwoom_client.mcp.local_tools import LocalTool
+from kiwoom_client.mcp.order_preview import cached_instrument
+from kiwoom_client.stocks import StockListMarket
 from kiwoom_client.tick_size import is_on_tick, round_to_tick, round_up_to_tick
 
 #: Target keys that mean "keep this share in cash" rather than a stock.
@@ -75,7 +80,8 @@ def normalize_weights(raw: dict[str, Any]) -> tuple[dict[str, float], float]:
     """``{stock: weight}`` → fractions, plus the cash share named explicitly.
 
     Weights may be fractions (0.3) or percents (30); if any weight is above
-    1 they are all read as percents. The stock and cash weights may not add
+    1 they are all read as percents. A weight written with ``%`` is always a
+    percent (``"1%"`` is 0.01, not everything). The stock and cash weights may not add
     up to more than 100%.
 
     Args:
@@ -86,20 +92,32 @@ def normalize_weights(raw: dict[str, Any]) -> tuple[dict[str, float], float]:
         ``(stock fractions keyed by the stripped key, explicit cash fraction)``.
 
     Raises:
-        ValueError: negative, non-numeric or over-100% weights, or no stocks.
+        ValueError: negative, non-numeric or over-100% weights, no stocks, or
+            ``%`` weights mixed with fractions (0.3 could mean either).
     """
     if not isinstance(raw, dict) or not raw:
         raise ValueError('targets 는 {"종목": 비중} 형태여야 합니다 (예: {"삼성전자": 0.5})')
     values: dict[str, float] = {}
+    percent_signs: list[bool] = []
     for key, value in raw.items():
+        text = str(value).strip()
         try:
-            weight = float(str(value).strip().rstrip("%"))
+            weight = float(text.rstrip("%"))
         except ValueError as exc:
             raise ValueError(f"비중은 숫자여야 합니다: {key}={value!r}") from exc
         if weight < 0 or math.isnan(weight):
             raise ValueError(f"비중은 0 이상이어야 합니다: {key}={value!r}")
         values[str(key).strip()] = weight
-    scale = 100.0 if any(v > 1 for v in values.values()) else 1.0
+        percent_signs.append(text.endswith("%"))
+    percents = any(percent_signs) or any(v > 1 for v in values.values())
+    if any(percent_signs) and any(
+        0 < v <= 1 and not sign for v, sign in zip(values.values(), percent_signs, strict=True)
+    ):
+        raise ValueError(
+            "비중에 '%' 와 1 이하 숫자를 섞으면 뜻이 모호합니다 — 모두 '%' 로 적거나 모두 "
+            '소수로 적으세요 (예: {"삼성전자": "50%", "000660": "0.5%"})'
+        )
+    scale = 100.0 if percents else 1.0
     fractions = {k: v / scale for k, v in values.items()}
     cash = sum(v for k, v in fractions.items() if k.casefold() in CASH_KEYS)
     stocks = {k: v for k, v in fractions.items() if k.casefold() not in CASH_KEYS}
@@ -111,18 +129,20 @@ def normalize_weights(raw: dict[str, Any]) -> tuple[dict[str, float], float]:
     return stocks, cash
 
 
-def _limit_price(price: float, side: str) -> int:
+def _limit_price(price: float, side: str, *, stock_ticks: bool = True) -> int:
     """A KRX tick-valid limit price near ``price``.
 
     Args:
         price: Current price (원).
         side: ``buy`` (round down) or ``sell`` (round up).
+        stock_ticks: ``False`` for an ETF/ETN/ELW: the stock tick table does
+            not apply, and a traded price is already on the instrument's tick.
 
     Returns:
         ``price`` itself when already on a tick, else the rounded tick price.
     """
     value = Decimal(str(price))
-    if is_on_tick(value):
+    if not stock_ticks or is_on_tick(value):
         return int(value)
     return int(round_to_tick(value) if side == "buy" else round_up_to_tick(value))
 
@@ -150,6 +170,7 @@ def plan_rebalance(
     cash_buffer: float = 0,
     sell_unlisted: bool = False,
     exchange: str = "KRX",
+    other_ticks: frozenset[str] = frozenset(),
 ) -> Plan:
     """Quantities to trade so each target stock ends near its weight. Pure.
 
@@ -167,6 +188,8 @@ def plan_rebalance(
         cash_buffer: Cash (원) to keep after trading.
         sell_unlisted: Whether to sell holdings not in ``targets``.
         exchange: ``dmst_stex_tp`` put in each ``order_preview_args``.
+        other_ticks: Codes (ETF/ETN/ELW) whose price the stock tick table must
+            not round.
 
     Returns:
         The plan. Sells are capped at the sellable quantity; buys are trimmed,
@@ -178,10 +201,14 @@ def plan_rebalance(
     """
     names = dict(names or {})
     held = {p.code: p for p in positions if p.qty > 0}
-    included = {c: p for c, p in held.items() if c in targets or sell_unlisted}
-    untouched = {c: p for c, p in held.items() if c not in included}
     price_of = {c: p.price for c, p in held.items()}
     price_of.update({c: v for c, v in prices.items() if v})
+    # A holding without a price (e.g. suspended) can't be planned: leave it alone.
+    unpriced = [c for c in held if c not in targets and not price_of[c]] if sell_unlisted else []
+    included = {
+        c: p for c, p in held.items() if c in targets or (sell_unlisted and c not in unpriced)
+    }
+    untouched = {c: p for c, p in held.items() if c not in included}
     missing = [c for c in targets if not price_of.get(c)]
     if missing:
         raise ValueError(f"현재가를 알 수 없는 종목: {', '.join(missing)}")
@@ -203,6 +230,11 @@ def plan_rebalance(
         "exchange": exchange,
     }
 
+    if unpriced:
+        plan.warnings.append(
+            f"현재가를 알 수 없어 매도 계획에서 뺐습니다: {', '.join(unpriced)}"
+        )
+
     sells: list[dict[str, Any]] = []
     buys: list[dict[str, Any]] = []
     for code in list(dict.fromkeys([*targets, *included])):
@@ -210,6 +242,7 @@ def plan_rebalance(
         current_qty = position.qty if position else 0
         weight = targets.get(code, 0.0)
         side_price = price_of[code]
+        stock_ticks = code not in other_ticks
         target_qty = math.floor(weight * investable / side_price)
         row: dict[str, Any] = {
             "code": code,
@@ -231,10 +264,12 @@ def plan_rebalance(
             if qty == 0:
                 plan.holds.append(row)
                 continue
-            row.update(action="sell", qty=qty, price=_limit_price(side_price, "sell"))
+            limit = _limit_price(side_price, "sell", stock_ticks=stock_ticks)
+            row.update(action="sell", qty=qty, price=limit)
             sells.append(row)
         elif delta > 0:
-            row.update(action="buy", qty=delta, price=_limit_price(side_price, "buy"))
+            limit = _limit_price(side_price, "buy", stock_ticks=stock_ticks)
+            row.update(action="buy", qty=delta, price=limit)
             buys.append(row)
         else:
             plan.holds.append(row)
@@ -303,6 +338,7 @@ async def rebalance_plan(
     Raises:
         ValueError: bad weights or ``cash_buffer``, targets that can't be
             resolved or repeat a stock, more than :data:`MAX_STOCKS` targets,
+            a balance too long to read to the end,
             or any error from :func:`plan_rebalance`.
     """
     weights, _cash_weight = normalize_weights(targets)  # the rest stays cash anyway
@@ -330,6 +366,8 @@ async def rebalance_plan(
         raise ValueError(f"목표 종목은 {MAX_STOCKS}개까지입니다")
 
     portfolio = await fetch_portfolio(api, exchange)
+    if portfolio.get("more_available"):
+        raise ValueError("보유 종목이 너무 많아 잔고를 끝까지 읽지 못해 계획을 세울 수 없습니다")
     holdings = portfolio["holdings"]
     quotes = await fetch_quotes(api, list(codes))
     prices = {code: q["price"] for code, q in quotes.items() if q.get("price")}
@@ -345,6 +383,12 @@ async def rebalance_plan(
         for h in holdings
     ]
     cash = float(portfolio["totals"].get("cash_d2") or 0)
+    unknown_ticks = None
+    try:
+        # A code alone does not say it is an ETF; the listing does (cached after this).
+        await api.stock_list((StockListMarket.ETF,))
+    except (KiwoomError, httpx.HTTPError) as exc:
+        unknown_ticks = f"ETF 목록을 읽지 못해 ETF 가격도 주식 호가단위로 맞췄습니다: {exc}"
     plan = plan_rebalance(
         positions,
         cash,
@@ -354,7 +398,12 @@ async def rebalance_plan(
         cash_buffer=max(buffer, 0.0),
         sell_unlisted=sell_unlisted,
         exchange=exchange,
+        other_ticks=frozenset(
+            code for code in {*codes, *(p.code for p in positions)} if cached_instrument(api, code)
+        ),
     )
+    if unknown_ticks:
+        plan.warnings.append(unknown_ticks)
     return {
         "sent": False,
         "note": NOTE,

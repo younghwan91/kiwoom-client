@@ -15,15 +15,16 @@ from dataclasses import dataclass
 from typing import Any
 
 from kiwoom_client.mcp.intents.normalize import stock_code
-
-#: ka10099 mrkt_tp values searched for names: 코스피, 코스닥, ETF.
-NAME_MARKETS: tuple[str, ...] = ("0", "10", "8")
+from kiwoom_client.stocks import NAME_MARKETS
 
 #: How many candidates an ambiguity error lists.
 MAX_CANDIDATES = 8
 
 #: A KRX short code: 6 characters, digits and (for newer listings) capitals.
 _CODE = re.compile(r"^[0-9][0-9A-Z]{5}$")
+
+#: ``005930_NX`` (NXT) and ``005930_AL`` (SOR) are other data than ``005930`` (KRX).
+_SUFFIXED = re.compile(r"[0-9A-Z]{6}_(?:NX|AL)$")
 
 
 class StockNotFound(ValueError):
@@ -97,7 +98,7 @@ def looks_like_code(value: str) -> bool:
 async def resolve_stock(api: Any, stock: Any, *, markets: Sequence[str] = NAME_MARKETS) -> Stock:
     """Resolve one ``stock`` argument.
 
-    A code (an instrument prefix or exchange suffix is dropped) is returned
+    A code (its instrument prefix is dropped, an exchange suffix is refused) is returned
     without a request; a name is searched with ``api.find_stock``.
 
     Args:
@@ -109,13 +110,18 @@ async def resolve_stock(api: Any, stock: Any, *, markets: Sequence[str] = NAME_M
         The stock: code only for a code argument, code and name for a name.
 
     Raises:
-        ValueError: blank argument.
+        ValueError: blank argument, or a code with an exchange suffix.
         StockNotFound: nothing matches the name.
         AmbiguousStock: several stocks match and none exactly.
     """
     query = str(stock if stock is not None else "").strip()
     if not query:
         raise ValueError("stock(종목명 또는 종목코드)이 필요합니다")
+    if _SUFFIXED.search(query.upper()):
+        raise ValueError(
+            f"{query!r}: 이 도구는 KRX 기준으로 조회합니다 — 거래소 접미사(_NX·_AL) 없이 넣거나, "
+            "거래소별 시세는 call_tool 로 TR 을 직접 부르세요"
+        )
     code = stock_code(query.upper())
     if code is not None and looks_like_code(code):
         return Stock(code=code)

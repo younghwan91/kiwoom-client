@@ -29,6 +29,7 @@ from types import ModuleType
 from typing import Any, NamedTuple
 
 from kiwoom_client._errors import KiwoomError
+from kiwoom_client._redact import masked_repr
 
 __all__ = [
     "SERVICE_DEMO",
@@ -67,6 +68,10 @@ class KeychainCredentials(NamedTuple):
     service: str
     #: Account alias used, or None for a per-server entry.
     profile: str | None
+
+    def __repr__(self) -> str:
+        """The fields with the key masked and the secret hidden."""
+        return masked_repr(self)
 
 
 def profile_service(alias: str) -> str:

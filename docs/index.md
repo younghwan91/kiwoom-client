@@ -42,7 +42,7 @@ hide:
 
     ---
 
-    실전투자 서버에서는 `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true` 를 켜기 전까지 주문 도구 12개가 **등록조차 되지 않습니다**.
+    실전투자 서버에서는 `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true` 를 켜기 전까지 주문 도구 15개가 **등록조차 되지 않습니다**.
     에이전트는 그런 도구가 있는지도 모릅니다.
 
 </div>

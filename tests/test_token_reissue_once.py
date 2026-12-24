@@ -354,3 +354,12 @@ class TestOddReplies:
             with pytest.raises(KiwoomAPIError, match="JSON 객체가 아닌 응답") as info:
                 await client.request(PATH, "ka10001")
         assert info.value.code == -1
+
+
+def test_a_refused_token_is_not_read_back_from_the_cache_file(httpx_mock, tmp_path):
+    """Memory holds another, expired token while the file still has the refused one."""
+    httpx_mock.add_response(url=TOKEN_URL, json=_reply("new"))
+    with KiwoomAuth("key", "secret", BASE, token_cache=tmp_path / "t.json") as auth:
+        auth._store(_reply("refused"))
+        auth._token, auth._expires_at = "other", time.time() - 1
+        assert auth.refresh_token(stale="refused") == "new"

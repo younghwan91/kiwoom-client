@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -43,7 +45,60 @@ async def _sender():
     return {"return_code": 0}
 
 
+async def _times_out():
+    raise httpx.ReadTimeout("timed out")
+
+
+class TestTimedOutSendIsSpent:
+    """답 없이 끝난 전송 — 주문이 들어갔을 수 있으니 확인 토큰과 하루 한도를 이미 쓴 것으로 본다."""
+
+    async def test_the_confirm_token_is_spent(self):
+        clock = Clock()
+        gate = OrderGate(OrderPolicy(), monotonic=clock)
+        call = OrderCall("order_buy_order", BUY_PARAMS)
+        token = gate.issue(call)["confirm_token"]
+        with pytest.raises(OrderOutcomeUnknown):
+            await gate.send(call, token, require_token=True, sender=_times_out)
+        clock.now += 11  # 중복 창(10초)은 지났고 토큰(120초)은 아직 살아 있다
+        with pytest.raises(OrderRejected, match="이미 쓴"):
+            await gate.send(call, token, require_token=True, sender=_sender)
+
+    async def test_it_counts_toward_the_daily_limit(self):
+        gate = OrderGate(OrderPolicy(require_confirm=False, daily_order_limit=1))
+        call = OrderCall("order_buy_order", BUY_PARAMS)
+        with pytest.raises(OrderOutcomeUnknown):
+            await gate.send(call, None, require_token=False, sender=_times_out)
+        assert any("DAILY_ORDER_LIMIT" in problem for problem in await gate.problems(call))
+
+
+def test_the_daily_limit_resets_at_midnight_in_korea():
+    assert OrderGate(OrderPolicy())._now().utcoffset() == timedelta(hours=9)
+
+
 class TestGate:
+    async def test_same_order_while_the_first_is_in_flight_is_refused(self):
+        gate = OrderGate(OrderPolicy(require_confirm=False))
+        call = OrderCall("order_buy_order", BUY_PARAMS)
+        release, sent = asyncio.Event(), []
+
+        async def slow_sender():
+            sent.append(1)
+            await release.wait()
+            return {"return_code": 0}
+
+        first = asyncio.create_task(
+            gate.send(call, None, require_token=False, sender=slow_sender)
+        )
+        while not sent:
+            await asyncio.sleep(0)
+        with pytest.raises(OrderRejected, match="중복"):
+            await asyncio.wait_for(
+                gate.send(call, None, require_token=False, sender=slow_sender), 2.0
+            )
+        release.set()
+        await first
+        assert sent == [1]
+
     async def test_same_order_within_the_window_is_refused(self):
         clock = Clock()
         gate = OrderGate(OrderPolicy(require_confirm=False), monotonic=clock)

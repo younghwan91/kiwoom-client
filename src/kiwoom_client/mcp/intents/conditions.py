@@ -23,13 +23,27 @@ DEFAULT_COUNT = 50
 MAX_COUNT = 300
 MAX_PAGES = 10
 
+
+def rate_pct(value: Any) -> float | None:
+    """The ka10172 등락율: ``"000001500"`` is +1.50% (catalog), so thousandths.
+
+    Args:
+        value: Field ``12`` of a CNSRREQ row; text with a ``.`` is read as is.
+
+    Returns:
+        The change in percent, or ``None``.
+    """
+    percent = pct(value)
+    return percent if percent is None or "." in str(value) else percent / 1000
+
+
 #: CNSRREQ ``data`` row → result row (field ids from the ka10172 spec).
 ROW_FIELDS: dict[str, tuple[str, Any]] = {
     "code": ("9001", stock_code),
     "name": ("302", text),
     "price": ("10", price),
     "change": ("11", num),
-    "change_pct": ("12", pct),
+    "change_pct": ("12", rate_pct),
     "volume": ("13", price),
     "open": ("16", price),
     "high": ("17", price),

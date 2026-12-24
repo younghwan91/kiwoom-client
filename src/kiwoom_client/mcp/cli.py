@@ -437,8 +437,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write(render_completion(build_parser(), args.shell))
         return
 
-    app_key = os.environ.get("KIWOOM_APP_KEY")
-    app_secret = os.environ.get("KIWOOM_APP_SECRET")
+    # Trimmed like from_env(): a pasted newline or a blank value is not a key.
+    app_key = os.environ.get("KIWOOM_APP_KEY", "").strip()
+    app_secret = os.environ.get("KIWOOM_APP_SECRET", "").strip()
     try:
         spec_only = args.spec_only or spec_only_from_env()
     except ValueError as exc:

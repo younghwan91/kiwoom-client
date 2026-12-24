@@ -72,7 +72,8 @@ jobs:
             RANGE="${{ github.event.before }}..${{ github.sha }}"
           else
             # 새 브랜치/강제 푸시 등 before를 못 쓰는 경우: 최근 50개만
-            RANGE="$(git rev-list -n 50 ${{ github.sha }} | tail -1)^..${{ github.sha }}" || RANGE="${{ github.sha }}"
+            RANGE="$(git rev-list -n 50 ${{ github.sha }} | tail -1)^..${{ github.sha }}"
+            git rev-parse -q --verify "${RANGE%%..*}" >/dev/null || RANGE="${{ github.sha }}"
           fi
 
           echo "검사 범위: $RANGE"
@@ -84,6 +85,9 @@ jobs:
           echo "$ALLOWED" | sed 's/^/  /'
           echo
 
+          # 변수로 먼저 받는다 — 범위를 못 읽으면 set -e 로 실패해야지 "이상 없음" 이 되면 안 된다.
+          LOG=$(git log --format='%H|%ae|%ce|%s' "$RANGE")
+
           BAD=0
           while IFS='|' read -r sha author committer subject; do
             [ -z "$sha" ] && continue
@@ -93,7 +97,7 @@ jobs:
                 BAD=1
               fi
             done
-          done < <(git log --format='%H|%ae|%ce|%s' "$RANGE" 2>/dev/null || true)
+          done <<< "$LOG"
 
           if [ "$BAD" -eq 1 ]; then
             echo

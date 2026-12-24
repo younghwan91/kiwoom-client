@@ -15,12 +15,14 @@ import os
 from collections.abc import Collection, Mapping
 from typing import Any
 
+import httpx
+import websockets
 from mcp import types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
 
 from kiwoom_client import AsyncKiwoomAPI, __version__
-from kiwoom_client.base import KiwoomAPIError
+from kiwoom_client._errors import KiwoomError
 from kiwoom_client.domestic.condition_search import ConditionSearch
 from kiwoom_client.mcp import resources as mcp_resources
 from kiwoom_client.mcp.active_profile import ActiveProfile
@@ -275,13 +277,25 @@ def build_server(
     ) -> types.CallToolResult:
         """Handle ``tools/call``: run the tool and return its result as JSON text.
 
-        Kiwoom errors, condition-search timeouts and ``ValueError`` (order
-        refusals included) become an error result instead of raising.
+        Kiwoom errors (login and WebSocket ones too), network failures,
+        condition-search timeouts and ``ValueError`` (order refusals included)
+        become an error result; the SDK would hide them as "Internal server error".
         """
         try:
             result = await call_listed_tool(params.name, params.arguments or {})
-        except (KiwoomAPIError, ConditionSearchTimeout, ValueError) as exc:
-            text = f"[데모] {exc}" if demo else str(exc)
+        except (
+            KiwoomError,
+            ConditionSearchTimeout,
+            ValueError,
+            httpx.HTTPError,
+            OSError,  # the WebSocket port refused, DNS failed ...
+            websockets.WebSocketException,
+        ) as exc:
+            text = str(exc)
+            if isinstance(exc, (httpx.HTTPError, OSError, websockets.WebSocketException)):
+                text = f"키움 서버 통신 실패({type(exc).__name__}): {exc}"
+            if demo:
+                text = f"[데모] {text}"
             return types.CallToolResult(
                 content=[types.TextContent(type="text", text=text)],
                 is_error=True,

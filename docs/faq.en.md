@@ -84,14 +84,16 @@ Put `KRX`, `NXT` or `SOR` in the order field `dmst_stex_tp`. Quote and chart TRs
 supports KRX only.
 
 **Q. Overseas stocks?**
-This library wraps the domestic-stock API only (182 REST endpoints + condition search + real-time). Gold-spot quote and
-order TRs are included.
+There are 121 US-stock REST endpoints (`api.us.*`), plus US real-time and condition search
+(`create_websocket(market="us")`). They follow the official spec and have not been checked against the live server yet.
+The MCP server exposes domestic TRs only. Gold-spot quote and order TRs are included too.
 
 ## Orders and safety
 
 **Q. Is it safe to run order code?**
 With `is_mock=True` it talks to the paper-trading server and nothing really fills. With `is_mock=False` (the default),
-`api.order.*` and `api.credit_order.*` **place real orders on a real account.** Nothing in the Python API blocks them, so
+`api.order.*`, `api.credit_order.*` and `api.us.order.*` **place real orders on a real account**, and a currency exchange
+request (`api.us.currency_exchange.request_exchange`) goes through as well. Nothing in the Python API blocks them, so
 add your own quantity/price checks before going live.
 
 **Q. My limit order is rejected.**

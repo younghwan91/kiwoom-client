@@ -23,7 +23,7 @@ api = KiwoomAPI.from_env(".env", is_mock=True)  # .env 파일도 읽는다 (새 
 | `KIWOOM_APP_SECRET` | 시크릿키 (필수) |
 | `KIWOOM_IS_MOCK` | `true` 모의투자 / `false` 실전투자 |
 
-- MCP 서버와 같은 이름이라 `.env` 하나로 둘 다 씁니다.
+- 환경변수 이름이 MCP 서버와 같습니다. MCP 서버는 `.env` 파일을 직접 읽지 않으니 클라이언트 설정의 `env` 나 `--profile` 로 넘깁니다.
 - 우선순위: `is_mock=` 인자 > 프로세스 환경변수 > `.env` 파일.
 - `KIWOOM_IS_MOCK` 은 `true/false`, `1/0`, `yes/no`, `on/off` 만 받습니다. `ture` 같은 오타는 실전투자로 넘어가지 않고 `ValueError` 입니다.
 - **어디에도 없으면 실전투자 서버**(`is_mock=False`, 생성자·MCP 서버와 같은 기본값)에 붙고 `kiwoom_client` 로거에 경고를 남깁니다. 처음엔 `is_mock=True` 를 직접 넘기세요.

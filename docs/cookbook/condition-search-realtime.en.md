@@ -13,7 +13,8 @@ WebSocket as real-time quotes — `api.condition_search` only builds the message
 
 Response shapes (official spec):
 
-- `CNSRLST` → `data`: `[{"seq": ..., "name": ...}, ...]`
+- `CNSRLST` → `data`: `[{"seq": ..., "name": ...}, ...]` in the spec, but pairs such as
+  `[["0", "condition name"], ...]` are possible too (the demo sends them), so the code below takes both
 - `CNSRREQ` (real time) → once at first, `data`: `[{"jmcode": "A005930"}, ...]` — the stock code has a one-letter
   prefix (A stock · J ELW · Q ETN)
 - After that, stocks entering and leaving arrive as `REAL` frames, whose items carry in `values`: `841` sequence
@@ -29,6 +30,12 @@ CONDITION_NAME = "my condition"  # the name of a condition saved in the HTS
 members: set[str] = set()
 
 
+def seq_and_name(entry) -> tuple[str, str]:
+    if isinstance(entry, dict):
+        return entry["seq"], entry["name"]
+    return entry[0], entry[1]
+
+
 async def main():
     api = KiwoomAPI.from_env(is_mock=True)
     ws = api.create_websocket()
@@ -37,14 +44,15 @@ async def main():
     found = asyncio.get_running_loop().create_future()
 
     def on_list(frame: dict) -> None:
-        names = {c["name"]: c["seq"] for c in frame.get("data") or []}
+        pairs = [seq_and_name(entry) for entry in frame.get("data") or []]
+        names = {name: seq for seq, name in pairs}
         print("conditions:", list(names))
         if not found.done():
             found.set_result(names.get(CONDITION_NAME))
 
     def on_result(frame: dict) -> None:
         for row in frame.get("data") or []:
-            members.add(row["jmcode"])
+            members.add(row.get("jmcode") or row["9001"])
         print("first result:", len(members), "stocks")
 
     def on_frame(frame: dict) -> None:

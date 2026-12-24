@@ -16,6 +16,7 @@ it and writes its name and mock/live on every audit line
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -348,6 +349,17 @@ class OrderGate:
         if facts.kind in ("new", "modify"):
             if facts.qty is None:
                 found.append("수량을 읽을 수 없어 한도를 검사할 수 없습니다")
+            elif facts.qty < 0 or (facts.qty == 0 and facts.kind == "new"):
+                # A negative quantity is under every limit.
+                found.append(f"수량은 1주 이상이어야 합니다: {facts.qty:,}주")
+            elif facts.qty == 0 and (
+                policy.max_order_qty is not None or policy.max_order_amount is not None
+            ):
+                # Margin modify (kt10008): 0 means the whole open quantity.
+                found.append(
+                    "정정수량 0(잔량 전부)은 실제 수량을 몰라 한도를 검사할 수 없습니다 — "
+                    "수량을 숫자로 적으세요"
+                )
             elif policy.max_order_qty is not None and facts.qty > policy.max_order_qty:
                 found.append(
                     f"수량 {facts.qty:,}주가 한도 {policy.max_order_qty:,}주"
@@ -498,6 +510,9 @@ class OrderGate:
             response = await sender()
         except KiwoomAPIError as exc:  # Kiwoom answered: the outcome is known
             self._audit("failed", call, via, error=f"{type(exc).__name__}: {exc}")
+            raise
+        except asyncio.CancelledError:  # the client gave up; the order may have been placed
+            self._audit("failed", call, via, error="CancelledError", outcome="unknown")
             raise
         except Exception as exc:  # no answer: the order may have been placed
             self._audit("failed", call, via, error=f"{type(exc).__name__}: {exc}",

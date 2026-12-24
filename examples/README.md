@@ -10,7 +10,6 @@ Set your credentials as environment variables:
 ```bash
 export KIWOOM_APP_KEY="your_app_key"
 export KIWOOM_APP_SECRET="your_app_secret"
-export KIWOOM_ACCOUNT_NO="your_account_number"  # required for account/order examples
 ```
 
 ## Scripts
@@ -64,8 +63,7 @@ Turn API responses into pandas DataFrames with `to_dataframe()` — the payload 
 you and `"+70000"`-style strings become numbers.
 
 ```bash
-uv run python -m pip install 'kiwoom-client[pandas]'
-uv run python examples/pandas_usage.py
+uv run --extra pandas python examples/pandas_usage.py
 ```
 
 ### `realtime_websocket.py`

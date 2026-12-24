@@ -80,7 +80,7 @@ MCP 만 놓고 보면, 공식 실행용 서버는 명령 목록(`kiwoom_commands
   토큰을 새로 받지 않고 같은 파일의 토큰을 씁니다(0600, 앱키·시크릿 미저장 — [가이드](guide.md#토큰을-프로세스끼리-나눠-쓰기)).
 - **실시간을 한글 필드명으로.** `ws.on("0B", cb, named=True)` 면 `values["10"]` 대신 `values["현재가"]` 로 받습니다.
 - **에이전트가 실주문을 모르게.** 내장 MCP 서버는 실전투자 서버에서 `KIWOOM_MCP_ALLOW_LIVE_ORDERS=true` 를 켜기 전까지
-  주문 도구 12개를 **등록하지 않습니다**. 모의투자에서는 항상 쓸 수 있습니다.
+  주문 도구 15개를 **등록하지 않습니다**. 모의투자에서는 항상 쓸 수 있습니다.
   키움 공식 MCP·플러그인을 쓰면서 주문 **내용**(금액·수량 상한, 시장가 매수, 반복 전송, 하루 횟수)까지 막고 싶다면
   같은 저자의 Claude Code 훅 [kiwoom-order-guard](https://github.com/younghwan91/kiwoom-order-guard)를 함께 쓰세요.
 - **계산 가능한 응답.** `to_dataframe()`·`to_number()` 가 `"+70000"`, `"1,234,567"` 같은 문자열을 숫자로 바꾸고,
@@ -93,7 +93,7 @@ MCP 만 놓고 보면, 공식 실행용 서버는 명령 목록(`kiwoom_commands
 - **터미널에서 바로 조회·주문하는 CLI** 가 주목적이면 kiwoom-cli 나 pykiwoom-rest 의 CLI 가 더 맞습니다. kiwoom-client 의 `kiwoom` CLI 는 시세·차트·잔고·종목 찾기만 하는 조회 전용이고, 주문·실시간 스트리밍 명령은 일부러 두지 않았습니다.
 - **claude.ai 웹·모바일에서 원격 커넥터**로 쓰려면 HTTP + OAuth 를 지원하는 ChunSam/kiwoom-mcp-server 를 보세요(유지보수 중단 공지 확인). kiwoom-client 의 MCP 서버는 로컬 stdio 전용입니다.
 - **응답을 속성 접근 모델로** 받고 싶다면 kiwoompy 를 보세요. kiwoom-client 는 키움 응답 JSON(dict) 을 그대로 돌려주고, 필요하면 `to_dataframe()` 으로 바꿉니다.
-- **키움증권이 직접 관리하는 도구**, 또는 **미국주식 API** 가 필요하다면 [키움 공식 저장소](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)와 `kwcli`(또는 미국주식 29종을 감싼 kiwoom-cli)를 쓰세요. kiwoom-client 는 국내주식 REST 만 감쌉니다.
+- **키움증권이 직접 관리하는 도구**가 필요하다면 [키움 공식 저장소](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)와 `kwcli` 를 쓰세요. kiwoom-client 에도 미국주식 REST 121개(`api.us.*`)가 있지만 실서버로는 아직 확인하지 않았습니다.
 - **OpenAPI+ 에만 있는 기능**에 의존한다면 아직은 pykiwoom 같은 OCX 래퍼가 필요할 수 있습니다.
 - **파이썬 3.8·3.9** 를 써야 한다면 kiwoom-client(≥ 3.10)는 맞지 않습니다.
 

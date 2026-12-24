@@ -7,9 +7,11 @@ they are long enough that four characters reveal little.
 
 from __future__ import annotations
 
+from typing import Any
+
 from kiwoom_client.config import SERVERS
 
-__all__ = ["mask_secret", "server_label", "token_state"]
+__all__ = ["mask_secret", "masked_repr", "server_label", "token_state"]
 
 _MASK = "****"
 
@@ -36,6 +38,22 @@ def mask_secret(value: str | None, visible: int = 4) -> str:
     if visible <= 0 or len(value) < 16:
         return _MASK
     return _MASK + value[-visible:]
+
+
+def masked_repr(credentials: Any) -> str:
+    """``repr`` of a credentials ``NamedTuple``: app key masked, secret hidden.
+
+    Args:
+        credentials: A named tuple with ``app_key`` and ``app_secret`` fields.
+
+    Returns:
+        ``"Name(app_key='****AbCd', app_secret='****', ...)"``.
+    """
+    fields = credentials._asdict()
+    fields["app_key"] = mask_secret(fields["app_key"])
+    fields["app_secret"] = mask_secret(fields["app_secret"], 0)
+    body = ", ".join(f"{name}={value!r}" for name, value in fields.items())
+    return f"{type(credentials).__name__}({body})"
 
 
 def token_state(token: str | None) -> str:
